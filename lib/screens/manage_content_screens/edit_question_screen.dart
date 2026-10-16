@@ -897,6 +897,33 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     return {};
   }
 
+  /// Copies the non-empty row texts of [from] into [toControllers] in order,
+  /// resizing the target (and its [toFocusNodes]) to match, with at least two
+  /// rows. Does nothing when [from] is empty, so switching away from a blank
+  /// list never wipes rows the target already had.
+  void _copyRows(List<TextEditingController> from,
+      List<TextEditingController> toControllers, List<FocusNode> toFocusNodes) {
+    final texts = [
+      for (final c in from)
+        if (c.text.trim().isNotEmpty) c.text,
+    ];
+    if (texts.isEmpty) return;
+    final targetLength = texts.length < 2 ? 2 : texts.length;
+    while (toControllers.length < targetLength) {
+      final c = TextEditingController();
+      _addTextDirtyListener(c);
+      toControllers.add(c);
+      toFocusNodes.add(FocusNode());
+    }
+    while (toControllers.length > targetLength) {
+      toControllers.removeLast().dispose();
+      toFocusNodes.removeLast().dispose();
+    }
+    for (var i = 0; i < targetLength; i++) {
+      toControllers[i].text = i < texts.length ? texts[i] : '';
+    }
+  }
+
   Future<void> _onAnswerTypeChanged(String newType) async {
     if (newType == _answerType) return;
 
@@ -958,6 +985,14 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       if (newType == 'typed' && _acceptedAnswerControllers.isNotEmpty) {
         _acceptedAnswerControllers.first.text = _flashcardBackTextController.text;
       }
+    }
+
+    // Set and sorting share the same row format (canonical, alternatives…),
+    // so their rows carry over one-to-one in the same order.
+    if (_answerType == 'set' && newType == 'sorting') {
+      _copyRows(_setControllers, _sortingControllers, _sortingFocusNodes);
+    } else if (_answerType == 'sorting' && newType == 'set') {
+      _copyRows(_sortingControllers, _setControllers, _setFocusNodes);
     }
 
     setState(() {
