@@ -75,6 +75,29 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   drift_dev: ^2.21.0
+  flutter_launcher_icons: ^0.14.4
+
+# App icons for Android, iOS and macOS. Regenerate after editing the
+# sources in assets/icons/ with: dart run flutter_launcher_icons
+# Linux is not covered by the tool; it installs leerlus_icon_transparent.png
+# itself (see linux/CMakeLists.txt and linux/runner/my_application.cc).
+flutter_launcher_icons:
+  image_path: "assets/icons/leerlus_icon.png"
+  android: "ic_launcher"
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: "assets/icons/leerlus_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icons/leerlus_icon_monochrome.png"
+  # The foreground/monochrome sources are already padded to the safe zone.
+  adaptive_icon_foreground_inset: 0
+  ios: true
+  remove_alpha_ios: true
+  macos:
+    generate: true
+    image_path: "assets/icons/leerlus_icon_transparent.png"
+  # Windows is built by tool/generate_windows_icon.ps1 instead: the tool only
+  # emits one 256px entry, which looks blurry once Windows shrinks it.
+  windows:
+    generate: false
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
