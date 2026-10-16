@@ -202,8 +202,7 @@ class StreakService {
       }
     }
 
-    // Push the daily reminder to tomorrow so it doesn't fire on a day already studied.
-    if (notifsEnabled && streakEnabled) await _rescheduleForTomorrow();
+    // recomputeFromHistory already dropped today's reminder.
     return event;
   }
 
@@ -298,9 +297,14 @@ class StreakService {
   ///
   /// The run is anchored at the most recent studied day (not "today"), matching
   /// the daily-path semantics where a streak persists until the next practice.
-  Future<void> recomputeFromHistory(Set<DateTime> studiedDays, {DateTime? now}) {
+  ///
+  /// Also re-registers the reminder, since a session here or a sync that
+  /// brought in today's practice from a peer may have just covered today.
+  Future<void> recomputeFromHistory(Set<DateTime> studiedDays,
+      {DateTime? now}) async {
     final today = now ?? DateTime.now();
-    return _persist(_calc(studiedDays, today), now: today);
+    await _persist(_calc(studiedDays, today), now: today);
+    await refreshReminder();
   }
 
   /// Pure derivation of the streak from [studiedDays] as of [today]. See the
@@ -435,6 +439,9 @@ class StreakService {
       DateTime(dt.year, dt.month, dt.day)
           .subtract(Duration(days: dt.weekday - 1));
 
+  /// Every reschedule leaves out today once it has been studied, so a reminder
+  /// never fires on a day the streak was already extended (also when the
+  /// reschedule comes from an app start or a settings change, not a session).
   Future<void> _reschedule() => NotificationService().rescheduleReminder(
         hour: notifsHour,
         minute: notifsMinute,
@@ -442,16 +449,7 @@ class StreakService {
         body: SettingsService().l10n.streakReminderBody,
         sound: notifsSound,
         vibration: notifsVibration,
-      );
-
-  Future<void> _rescheduleForTomorrow() => NotificationService().rescheduleReminder(
-        hour: notifsHour,
-        minute: notifsMinute,
-        title: _notifTitle,
-        body: SettingsService().l10n.streakReminderBody,
-        sound: notifsSound,
-        vibration: notifsVibration,
-        forceNextDay: true,
+        skipToday: lastActivityDate == _dateStr(DateTime.now()),
       );
 
   void _refreshNotifier() {

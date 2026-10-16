@@ -40,8 +40,22 @@ class NotificationService {
   /// fired on release builds.
   String? lastError;
 
-  static const _reminderId = 0;
+  /// The old single repeating reminder. Only cancelled now, so an upgrade
+  /// doesn't leave it firing alongside the one-shot ones.
+  static const _legacyReminderId = 0;
   static const _testId = 1;
+
+  /// The reminder is a run of one-shot notifications, one per day, with ids
+  /// `_reminderBaseId + dayOffset`. A repeating notification can't skip a
+  /// day: on Android the plugin ignores the date it is given whenever
+  /// `matchDateTimeComponents` is set and fires at the next matching time,
+  /// so it went off even on days the streak was already extended.
+  static const _reminderBaseId = 100;
+
+  /// How many days ahead are scheduled. The window is rebuilt on every app
+  /// start and every study session, so it only runs out if the app goes
+  /// unopened for this long.
+  static const reminderWindowDays = 30;
   static const _icon = '@drawable/ic_launcher_monochrome';
   static const _channelPrefix = 'streak_reminder';
   // Shown in the system's notification settings, so it follows the app language.
@@ -183,8 +197,7 @@ class NotificationService {
         linux: const LinuxNotificationDetails(),
       );
 
-  /// Schedules notification [id] at [when] (any time zone). With [daily] it
-  /// repeats every day at the same time of day.
+  /// Schedules one-shot notification [id] at [when] (any time zone).
   Future<void> _schedule({
     required int id,
     required String title,
@@ -192,7 +205,6 @@ class NotificationService {
     required tz.TZDateTime when,
     required bool sound,
     required bool vibration,
-    required bool daily,
   }) async {
     await _plugin.zonedSchedule(
       id,
@@ -203,17 +215,16 @@ class NotificationService {
       androidScheduleMode: await _canScheduleExact()
           ? AndroidScheduleMode.exactAllowWhileIdle
           : AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: daily ? DateTimeComponents.time : null,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
     );
   }
 
-  /// Cancels any existing reminder and schedules a new daily one at [hour]:[minute]
-  /// (local time). Repeats every 24 h at the same UTC-converted time.
-  /// [sound] and [vibration] control the reminder channel (both off = a silent
-  /// heads-up). Set [forceNextDay] to true to skip today entirely (e.g. after
-  /// recording activity). Returns false (and sets [lastError]) on failure.
+  /// Cancels any existing reminders and schedules one at [hour]:[minute] (local
+  /// time) for each of the next [reminderWindowDays] days. [sound] and
+  /// [vibration] control the reminder channel (both off = a silent heads-up).
+  /// Set [skipToday] when the streak was already extended today, so today's
+  /// reminder is left out. Returns false (and sets [lastError]) on failure.
   Future<bool> rescheduleReminder({
     required int hour,
     required int minute,
@@ -221,33 +232,42 @@ class NotificationService {
     required String body,
     required bool sound,
     required bool vibration,
-    bool forceNextDay = false,
+    bool skipToday = false,
   }) async {
     if (!_supported) return false;
     try {
-      await _plugin.cancel(_reminderId);
+      await _cancelReminders();
       await _ensureChannel(sound: sound, vibration: vibration);
 
-      // Convert desired local time to UTC for scheduling.
+      // Built per day from local components, so each one lands on the right
+      // wall-clock time across DST changes.
       final now = DateTime.now();
-      var nextLocal = DateTime(now.year, now.month, now.day, hour, minute);
-      if (forceNextDay || !nextLocal.isAfter(now)) {
-        nextLocal = nextLocal.add(const Duration(days: 1));
+      for (var day = 0; day < reminderWindowDays; day++) {
+        if (day == 0 && skipToday) continue;
+        final local =
+            DateTime(now.year, now.month, now.day + day, hour, minute);
+        if (!local.isAfter(now)) continue;
+        await _schedule(
+          id: _reminderBaseId + day,
+          title: title,
+          body: body,
+          when: tz.TZDateTime.from(local.toUtc(), tz.UTC),
+          sound: sound,
+          vibration: vibration,
+        );
       }
-      await _schedule(
-        id: _reminderId,
-        title: title,
-        body: body,
-        when: tz.TZDateTime.from(nextLocal.toUtc(), tz.UTC),
-        sound: sound,
-        vibration: vibration,
-        daily: true,
-      );
       lastError = null;
       return true;
     } catch (e, st) {
       _recordError('rescheduleReminder', e, st);
       return false;
+    }
+  }
+
+  Future<void> _cancelReminders() async {
+    await _plugin.cancel(_legacyReminderId);
+    for (var day = 0; day < reminderWindowDays; day++) {
+      await _plugin.cancel(_reminderBaseId + day);
     }
   }
 
@@ -272,7 +292,6 @@ class NotificationService {
         when: tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 1)),
         sound: sound,
         vibration: vibration,
-        daily: false,
       );
       final pending = await _plugin.pendingNotificationRequests();
       if (!pending.any((p) => p.id == _testId + 1)) {
@@ -288,7 +307,7 @@ class NotificationService {
   Future<void> cancelReminder() async {
     if (!_supported) return;
     try {
-      await _plugin.cancel(_reminderId);
+      await _cancelReminders();
     } catch (e, st) {
       _recordError('cancelReminder', e, st);
     }
