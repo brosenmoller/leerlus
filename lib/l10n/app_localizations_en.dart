@@ -257,6 +257,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get streakNotifsOptions => 'Notification options';
 
   @override
+  String get streakNotifsTest => 'Send test notification';
+
+  @override
+  String get streakNotifsTestSubtitle =>
+      'Shows one now and another in about a minute';
+
+  @override
+  String get streakNotifsTestBody => 'This is a test reminder from Leerlus.';
+
+  @override
+  String get streakNotifsTestSent =>
+      'Sent — a second one should arrive in about a minute.';
+
+  @override
+  String streakNotifsTestFailed(String error) {
+    return 'Notification failed: $error';
+  }
+
+  @override
   String get streakNotifsSound => 'Sound';
 
   @override

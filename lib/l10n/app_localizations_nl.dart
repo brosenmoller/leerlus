@@ -260,6 +260,25 @@ class AppLocalizationsNl extends AppLocalizations {
   String get streakNotifsOptions => 'Meldingsopties';
 
   @override
+  String get streakNotifsTest => 'Testmelding sturen';
+
+  @override
+  String get streakNotifsTestSubtitle =>
+      'Toont er nu één en nog één over ongeveer een minuut';
+
+  @override
+  String get streakNotifsTestBody => 'Dit is een testherinnering van Leerlus.';
+
+  @override
+  String get streakNotifsTestSent =>
+      'Verstuurd — over ongeveer een minuut volgt er nog één.';
+
+  @override
+  String streakNotifsTestFailed(String error) {
+    return 'Melding mislukt: $error';
+  }
+
+  @override
   String get streakNotifsSound => 'Geluid';
 
   @override

@@ -439,6 +439,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   }
                                 },
                               ),
+                              ListTile(
+                                leading: const Icon(
+                                    Icons.notification_add_outlined),
+                                title: Text(l10n.streakNotifsTest),
+                                subtitle: Text(l10n.streakNotifsTestSubtitle),
+                                onTap: () async {
+                                  final messenger =
+                                      ScaffoldMessenger.of(context);
+                                  final error =
+                                      await _notifs.sendTestNotification(
+                                    title: 'Leerlus',
+                                    body: l10n.streakNotifsTestBody,
+                                    sound: _notifsSound,
+                                    vibration: _notifsVibration,
+                                  );
+                                  messenger.showSnackBar(SnackBar(
+                                    content: Text(error == null
+                                        ? l10n.streakNotifsTestSent
+                                        : l10n.streakNotifsTestFailed(error)),
+                                  ));
+                                },
+                              ),
                             ],
                           ),
                         ),

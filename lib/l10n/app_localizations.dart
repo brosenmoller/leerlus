@@ -560,6 +560,36 @@ abstract class AppLocalizations {
   /// **'Notification options'**
   String get streakNotifsOptions;
 
+  /// No description provided for @streakNotifsTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send test notification'**
+  String get streakNotifsTest;
+
+  /// No description provided for @streakNotifsTestSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows one now and another in about a minute'**
+  String get streakNotifsTestSubtitle;
+
+  /// No description provided for @streakNotifsTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a test reminder from Leerlus.'**
+  String get streakNotifsTestBody;
+
+  /// No description provided for @streakNotifsTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent — a second one should arrive in about a minute.'**
+  String get streakNotifsTestSent;
+
+  /// No description provided for @streakNotifsTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification failed: {error}'**
+  String streakNotifsTestFailed(String error);
+
   /// No description provided for @streakNotifsSound.
   ///
   /// In en, this message translates to:

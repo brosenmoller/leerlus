@@ -100,6 +100,16 @@
   "streakNotifsBlockedWarning": "Reminders are on, but notifications are blocked in your system settings. Tap to fix.",
   "streakNotifsOpenSettings": "Open settings",
   "streakNotifsOptions": "Notification options",
+  "streakNotifsTest": "Send test notification",
+  "streakNotifsTestSubtitle": "Shows one now and another in about a minute",
+  "streakNotifsTestBody": "This is a test reminder from Leerlus.",
+  "streakNotifsTestSent": "Sent — a second one should arrive in about a minute.",
+  "streakNotifsTestFailed": "Notification failed: {error}",
+  "@streakNotifsTestFailed": {
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
   "streakNotifsSound": "Sound",
   "streakNotifsSoundSubtitle": "Play a sound with the reminder",
   "streakNotifsVibration": "Vibration",

@@ -1,4 +1,5 @@
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
@@ -33,7 +34,14 @@ class NotificationService {
 
   bool get isSupported => _supported;
 
+  /// The most recent failure from init/scheduling, for display in the UI.
+  /// Failures used to be swallowed silently, which hid why reminders never
+  /// fired on release builds.
+  String? lastError;
+
   static const _reminderId = 0;
+  static const _testId = 1;
+  static const _icon = '@drawable/ic_launcher_monochrome';
   static const _channelPrefix = 'streak_reminder';
   static const _channelName = 'Daily Reminder';
   static const _channelDescription = 'Daily reminder to keep your study streak';
@@ -50,13 +58,14 @@ class NotificationService {
     try {
       tz_data.initializeTimeZones();
 
-      const android = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const android = AndroidInitializationSettings(_icon);
       const linux = LinuxInitializationSettings(defaultActionName: 'Open');
       const settings = InitializationSettings(android: android, linux: linux);
       await _plugin.initialize(settings);
       _supported = Platform.isAndroid || Platform.isLinux;
-    } catch (_) {
+    } catch (e, st) {
       _supported = false;
+      _recordError('init', e, st);
     }
   }
 
@@ -151,12 +160,58 @@ class NotificationService {
     }
   }
 
+  void _recordError(String where, Object e, StackTrace st) {
+    lastError = '$e';
+    debugPrint('NotificationService.$where failed: $e\n$st');
+  }
+
+  NotificationDetails _details({required bool sound, required bool vibration}) =>
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channelIdFor(sound: sound, vibration: vibration),
+          _channelName,
+          channelDescription: _channelDescription,
+          icon: _icon,
+          importance: Importance.high,
+          priority: Priority.high,
+          playSound: sound,
+          enableVibration: vibration,
+        ),
+        linux: const LinuxNotificationDetails(),
+      );
+
+  /// Schedules notification [id] at [when] (any time zone). With [daily] it
+  /// repeats every day at the same time of day.
+  Future<void> _schedule({
+    required int id,
+    required String title,
+    required String body,
+    required tz.TZDateTime when,
+    required bool sound,
+    required bool vibration,
+    required bool daily,
+  }) async {
+    await _plugin.zonedSchedule(
+      id,
+      title,
+      body,
+      when,
+      _details(sound: sound, vibration: vibration),
+      androidScheduleMode: await _canScheduleExact()
+          ? AndroidScheduleMode.exactAllowWhileIdle
+          : AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: daily ? DateTimeComponents.time : null,
+      uiLocalNotificationDateInterpretation:
+          UILocalNotificationDateInterpretation.absoluteTime,
+    );
+  }
+
   /// Cancels any existing reminder and schedules a new daily one at [hour]:[minute]
   /// (local time). Repeats every 24 h at the same UTC-converted time.
   /// [sound] and [vibration] control the reminder channel (both off = a silent
   /// heads-up). Set [forceNextDay] to true to skip today entirely (e.g. after
-  /// recording activity).
-  Future<void> rescheduleReminder({
+  /// recording activity). Returns false (and sets [lastError]) on failure.
+  Future<bool> rescheduleReminder({
     required int hour,
     required int minute,
     required String title,
@@ -165,9 +220,9 @@ class NotificationService {
     required bool vibration,
     bool forceNextDay = false,
   }) async {
-    if (!_supported) return;
+    if (!_supported) return false;
     try {
-      await _plugin.cancelAll();
+      await _plugin.cancel(_reminderId);
       await _ensureChannel(sound: sound, vibration: vibration);
 
       // Convert desired local time to UTC for scheduling.
@@ -176,47 +231,63 @@ class NotificationService {
       if (forceNextDay || !nextLocal.isAfter(now)) {
         nextLocal = nextLocal.add(const Duration(days: 1));
       }
-      final nextUtc = nextLocal.toUtc();
-      final tzDate = tz.TZDateTime(
-        tz.UTC,
-        nextUtc.year,
-        nextUtc.month,
-        nextUtc.day,
-        nextUtc.hour,
-        nextUtc.minute,
+      await _schedule(
+        id: _reminderId,
+        title: title,
+        body: body,
+        when: tz.TZDateTime.from(nextLocal.toUtc(), tz.UTC),
+        sound: sound,
+        vibration: vibration,
+        daily: true,
       );
+      lastError = null;
+      return true;
+    } catch (e, st) {
+      _recordError('rescheduleReminder', e, st);
+      return false;
+    }
+  }
 
-      await _plugin.zonedSchedule(
-        _reminderId,
-        title,
-        body,
-        tzDate,
-        NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelIdFor(sound: sound, vibration: vibration),
-            _channelName,
-            channelDescription: _channelDescription,
-            importance: Importance.high,
-            priority: Priority.high,
-            playSound: sound,
-            enableVibration: vibration,
-          ),
-          linux: const LinuxNotificationDetails(),
-        ),
-        androidScheduleMode: await _canScheduleExact()
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
+  /// Shows a notification now and schedules a second one a minute out through
+  /// the same path as the daily reminder, so the user can check on-device that
+  /// both delivery and scheduling work. Returns null on success, else the error.
+  Future<String?> sendTestNotification({
+    required String title,
+    required String body,
+    required bool sound,
+    required bool vibration,
+  }) async {
+    if (!_supported) return lastError ?? 'Notifications are not supported';
+    try {
+      await _ensureChannel(sound: sound, vibration: vibration);
+      await _plugin.show(
+          _testId, title, body, _details(sound: sound, vibration: vibration));
+      await _schedule(
+        id: _testId + 1,
+        title: title,
+        body: body,
+        when: tz.TZDateTime.now(tz.UTC).add(const Duration(minutes: 1)),
+        sound: sound,
+        vibration: vibration,
+        daily: false,
       );
-    } catch (_) {}
+      final pending = await _plugin.pendingNotificationRequests();
+      if (!pending.any((p) => p.id == _testId + 1)) {
+        return 'Scheduled notification was not registered';
+      }
+      return null;
+    } catch (e, st) {
+      _recordError('sendTestNotification', e, st);
+      return '$e';
+    }
   }
 
   Future<void> cancelReminder() async {
     if (!_supported) return;
     try {
-      await _plugin.cancelAll();
-    } catch (_) {}
+      await _plugin.cancel(_reminderId);
+    } catch (e, st) {
+      _recordError('cancelReminder', e, st);
+    }
   }
 }
