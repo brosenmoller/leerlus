@@ -56,16 +56,7 @@ void main() async {
   await streakService.reconcileOnOpen(StatisticsService().getActiveDays());
 
   // Restore scheduled reminder after app restart.
-  if (streakService.streakEnabled && streakService.notifsEnabled) {
-    await notificationService.rescheduleReminder(
-      hour: streakService.notifsHour,
-      minute: streakService.notifsMinute,
-      title: 'Leerlus',
-      body: "Don't forget to study — keep your streak alive!",
-      sound: streakService.notifsSound,
-      vibration: streakService.notifsVibration,
-    );
-  }
+  await streakService.refreshReminder();
 
   runApp(Leerlus(db: db));
 }

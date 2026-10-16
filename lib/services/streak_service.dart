@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:leerlus/services/notification_service.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 
 // ── Value types ───────────────────────────────────────────────────────────────
@@ -105,7 +106,6 @@ class StreakService {
   int? pendingLapseNotice;
 
   static const _notifTitle = 'Leerlus';
-  static const _notifBody = "Don't forget to study — keep your streak alive!";
 
   static const maxFreezesPerWeek = 2;
 
@@ -260,6 +260,13 @@ class StreakService {
 
   Future<void> setNotifsVibration(bool v) async {
     await _box.put(_kNotifsVibration, v);
+    if (notifsEnabled && streakEnabled) await _reschedule();
+  }
+
+  /// Re-registers the daily reminder with the current settings. Called on app
+  /// start and after a language change, since the reminder text is baked
+  /// into the scheduled notification.
+  Future<void> refreshReminder() async {
     if (notifsEnabled && streakEnabled) await _reschedule();
   }
 
@@ -432,7 +439,7 @@ class StreakService {
         hour: notifsHour,
         minute: notifsMinute,
         title: _notifTitle,
-        body: _notifBody,
+        body: SettingsService().l10n.streakReminderBody,
         sound: notifsSound,
         vibration: notifsVibration,
       );
@@ -441,7 +448,7 @@ class StreakService {
         hour: notifsHour,
         minute: notifsMinute,
         title: _notifTitle,
-        body: _notifBody,
+        body: SettingsService().l10n.streakReminderBody,
         sound: notifsSound,
         vibration: notifsVibration,
         forceNextDay: true,

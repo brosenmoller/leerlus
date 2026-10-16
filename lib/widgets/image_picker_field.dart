@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'app_image.dart';
 import 'image_browser_dialog.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class ImagePickerField extends StatefulWidget {
   final String? initialPath;
@@ -130,7 +131,7 @@ class ImagePickerFieldState extends State<ImagePickerField> {
               child: OutlinedButton.icon(
                 onPressed: _pickFromExplorer,
                 icon: const Icon(Icons.file_open_outlined, size: 16),
-                label: const Text('New image'),
+                label: Text(AppLocalizations.of(context).imagePickerNew),
                 style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 8)),
               ),
@@ -140,7 +141,7 @@ class ImagePickerFieldState extends State<ImagePickerField> {
               child: OutlinedButton.icon(
                 onPressed: _pickFromExisting,
                 icon: const Icon(Icons.photo_library_outlined, size: 16),
-                label: const Text('Existing image'),
+                label: Text(AppLocalizations.of(context).imagePickerExisting),
                 style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 8)),
               ),

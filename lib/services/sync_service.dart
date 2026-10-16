@@ -44,14 +44,14 @@ class SyncService {
   StreamSubscription<List<SyncPeer>>? _advertiseSub;
 
   final _incomingRequestController = StreamController<String>.broadcast();
-  final _syncProgressController = StreamController<String>.broadcast();
+  final _syncProgressController = StreamController<SyncProgress>.broadcast();
   final _acceptorDoneController = StreamController<SyncResult>.broadcast();
 
   /// Emits the requesting device name when an incoming sync request arrives.
   Stream<String> get incomingRequests => _incomingRequestController.stream;
 
-  /// Emits progress messages during an active sync (initiator side).
-  Stream<String> get syncProgress => _syncProgressController.stream;
+  /// Emits progress steps during an active sync (initiator side).
+  Stream<SyncProgress> get syncProgress => _syncProgressController.stream;
 
   /// Emits once when the initiator signals completion (acceptor side).
   Stream<SyncResult> get acceptorSyncComplete => _acceptorDoneController.stream;
@@ -510,7 +510,7 @@ class SyncService {
   Future<SyncResult> _syncWithImpl(SyncPeer peer, {bool hardSync = false}) async {
     final base = 'http://${peer.host}:${peer.port}';
 
-    _progress('Connecting to ${peer.deviceName}…');
+    _progress(SyncStage.connecting, deviceName: peer.deviceName);
     final reqResp = await http
         .post(
           Uri.parse('$base/sync/request'),
@@ -522,15 +522,18 @@ class SyncService {
     final reqData =
         Map<String, dynamic>.from(jsonDecode(reqResp.body) as Map);
     if (reqData['accepted'] != true) {
-      throw SyncException(reqData['reason'] as String? ?? 'Sync rejected');
+      throw SyncException(reqData['reason'] == 'busy'
+          ? SyncFailure.busy
+          : SyncFailure.rejected);
     }
 
-    _progress('Reading remote inventory…');
+    _progress(SyncStage.readingInventory);
     final manifestResp = await http
         .get(Uri.parse('$base/sync/manifest'))
         .timeout(const Duration(seconds: 30));
     if (manifestResp.statusCode != 200) {
-      throw SyncException('Failed to read remote inventory (${manifestResp.statusCode})');
+      throw SyncException(SyncFailure.readInventory,
+          statusCode: manifestResp.statusCode);
     }
     final remoteManifest = SyncManifest.fromJson(
         Map<String, dynamic>.from(jsonDecode(manifestResp.body) as Map));
@@ -678,7 +681,7 @@ class SyncService {
     final hasContentToSend = toSendFolderIds.isNotEmpty ||
         toSendQuizIds.isNotEmpty ||
         toSendQuestionIds.isNotEmpty;
-    _progress(hasContentToSend ? 'Sending local content…' : 'Syncing…');
+    _progress(hasContentToSend ? SyncStage.sending : SyncStage.syncing);
     final pushPayload = await _buildPayload(
       folderIds: toSendFolderIds,
       quizIds: toSendQuizIds,
@@ -695,7 +698,8 @@ class SyncService {
       body: jsonEncode(pushBody),
     ).timeout(const Duration(seconds: 120));
     if (pushResp.statusCode != 200) {
-      throw SyncException('Remote failed to import content (${pushResp.statusCode})');
+      throw SyncException(SyncFailure.remoteImport,
+          statusCode: pushResp.statusCode);
     }
 
     // Merge the acceptor's non-content state back into us (normal mode only).
@@ -752,7 +756,7 @@ class SyncService {
       if (remoteOnlyFolderIds.isNotEmpty ||
           remoteOnlyQuizIds.isNotEmpty ||
           remoteOnlyQuestionIds.isNotEmpty) {
-        _progress('Removing content from ${peer.deviceName}…');
+        _progress(SyncStage.removing, deviceName: peer.deviceName);
         final hdResp = await http.post(
           Uri.parse('$base/sync/hard-delete'),
           headers: {'content-type': 'application/json'},
@@ -763,8 +767,8 @@ class SyncService {
           }),
         ).timeout(const Duration(seconds: 120));
         if (hdResp.statusCode != 200) {
-          throw SyncException(
-              'Hard delete failed (${hdResp.statusCode})');
+          throw SyncException(SyncFailure.hardDelete,
+              statusCode: hdResp.statusCode);
         }
         final hdData =
             Map<String, dynamic>.from(jsonDecode(hdResp.body) as Map);
@@ -783,7 +787,7 @@ class SyncService {
       if (toFetchFolderIds.isNotEmpty ||
           toFetchQuizIds.isNotEmpty ||
           toFetchQuestionIds.isNotEmpty) {
-        _progress('Fetching remote content…');
+        _progress(SyncStage.fetching);
         final pullResp = await http.post(
           Uri.parse('$base/sync/pull'),
           headers: {'content-type': 'application/json'},
@@ -794,19 +798,19 @@ class SyncService {
           }),
         ).timeout(const Duration(seconds: 120));
         if (pullResp.statusCode != 200) {
-          throw SyncException(
-              'Failed to fetch remote content (${pullResp.statusCode})');
+          throw SyncException(SyncFailure.fetch,
+              statusCode: pullResp.statusCode);
         }
         final fetchedPayload = SyncPayload.fromJson(
             Map<String, dynamic>.from(jsonDecode(pullResp.body) as Map));
 
-        _progress('Downloading images…');
+        _progress(SyncStage.downloadingImages);
         int imagesFailed = 0;
         for (final imgName in fetchedPayload.imageFilenames) {
           if (!await _fetchImage(base, imgName)) imagesFailed++;
         }
 
-        _progress('Importing content…');
+        _progress(SyncStage.importing);
         // Non-content state already round-tripped via the push response above.
         // Tombstones from the acceptor were already applied from its manifest.
         result = (await _importPayload(fetchedPayload,
@@ -851,7 +855,7 @@ class SyncService {
     }
 
     await QuestionService().refresh();
-    _progress('Sync complete!');
+    _progress(SyncStage.complete);
 
     // Signal to the acceptor that the initiator is done so it can show its result.
     try {
@@ -1669,8 +1673,10 @@ class SyncService {
     }
   }
 
-  void _progress(String message) {
-    if (!_syncProgressController.isClosed) _syncProgressController.add(message);
+  void _progress(SyncStage stage, {String? deviceName}) {
+    if (!_syncProgressController.isClosed) {
+      _syncProgressController.add(SyncProgress(stage, deviceName: deviceName));
+    }
   }
 
   void dispose() {
@@ -1683,10 +1689,40 @@ class SyncService {
   }
 }
 
+/// A step of [SyncService.syncWith]. The service reports the step and the
+/// screen words it, so progress follows the app language.
+enum SyncStage {
+  connecting,
+  readingInventory,
+  sending,
+  syncing,
+  removing,
+  fetching,
+  downloadingImages,
+  importing,
+  complete,
+}
+
+class SyncProgress {
+  final SyncStage stage;
+
+  /// The peer's name, for [SyncStage.connecting] and [SyncStage.removing].
+  final String? deviceName;
+
+  const SyncProgress(this.stage, {this.deviceName});
+}
+
+enum SyncFailure { rejected, busy, readInventory, remoteImport, hardDelete, fetch }
+
 class SyncException implements Exception {
-  final String message;
-  const SyncException(this.message);
+  final SyncFailure failure;
+
+  /// The peer's HTTP status, for failures caused by a bad response.
+  final int? statusCode;
+
+  const SyncException(this.failure, {this.statusCode});
 
   @override
-  String toString() => 'SyncException: $message';
+  String toString() =>
+      'SyncException: ${failure.name}${statusCode == null ? '' : ' ($statusCode)'}';
 }

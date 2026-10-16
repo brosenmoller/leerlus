@@ -131,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: const Text('Wipe all content?'),
         content: const Text(
             'This deletes every folder, quiz, question, SRS record, and '
-            'favorite. Content cannot be recovered — re-import packs from '
+            'favorite. Content cannot be recovered. Re-import packs from '
             'the Content Packs screen afterwards.'),
         actions: [
           TextButton(
@@ -191,6 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
               onChanged: (code) async {
                 await _settings.setLanguageCode(code);
+                await _streak.refreshReminder();
                 if (mounted) setState(() {});
               },
             ),

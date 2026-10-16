@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
@@ -43,8 +44,10 @@ class NotificationService {
   static const _testId = 1;
   static const _icon = '@drawable/ic_launcher_monochrome';
   static const _channelPrefix = 'streak_reminder';
-  static const _channelName = 'Daily Reminder';
-  static const _channelDescription = 'Daily reminder to keep your study streak';
+  // Shown in the system's notification settings, so it follows the app language.
+  String get _channelName => SettingsService().l10n.notificationChannelName;
+  String get _channelDescription =>
+      SettingsService().l10n.notificationChannelDescription;
 
   /// Sound/vibration are locked into a channel when it's first created, so each
   /// combination needs its own channel id. The reminder is always high

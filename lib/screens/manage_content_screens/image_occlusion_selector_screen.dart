@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/widgets/app_image.dart';
 import 'package:leerlus/widgets/unsaved_changes_guard.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 enum _Mode { hide, highlight }
 
@@ -326,20 +327,20 @@ class _ImageOcclusionSelectorScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear all occlusions?'),
+        title: Text(AppLocalizations.of(context).occlusionClearDialogTitle),
         content: Text(widget.images.length > 1
-            ? 'All hidden areas and highlights on "${widget.images[_currentIndex].label}" '
-                'will be removed. Other images are not affected.'
-            : 'All hidden areas and highlights on this image will be removed.'),
+            ? AppLocalizations.of(context).occlusionClearDialogBodyNamed(
+                widget.images[_currentIndex].label)
+            : AppLocalizations.of(context).occlusionClearDialogBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade600),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Clear'),
+            child: Text(AppLocalizations.of(context).occlusionClearConfirm),
           ),
         ],
       ),
@@ -358,36 +359,37 @@ class _ImageOcclusionSelectorScreenState
   }
 
   String get _statusText {
+    final l10n = AppLocalizations.of(context);
     if (_mode == _Mode.hide) {
       if (_hideTool == _HideTool.rectangle) {
         return _current.firstRectCorner == null
-            ? 'Tap to place the first corner'
-            : 'Tap to place the opposite corner';
+            ? l10n.selectorTapFirstCorner
+            : l10n.selectorTapOppositeCorner;
       }
       if (_current.drawingPoints.isEmpty) {
         if (_current.hiddenPolygons.isEmpty) {
-          return 'Tap anywhere to start drawing a hidden area';
+          return l10n.occlusionStartHidden;
         }
         if (_current.selectedHideIndex != null) {
-          return 'Shape selected — tap Delete to remove';
+          return l10n.occlusionShapeSelected;
         }
-        return 'Tap a shape to select it, or tap an empty area to draw a new one';
+        return l10n.occlusionSelectOrDraw;
       }
       if (_current.drawingPoints.length < 3) {
-        return 'Keep tapping to add points (${_current.drawingPoints.length}/3 minimum to close)';
+        return l10n.selectorKeepAddingPoints(_current.drawingPoints.length);
       }
-      return 'Tap near ● to close the polygon, or keep adding points';
+      return l10n.selectorClosePolygon;
     } else {
       if (_current.firstHighlightCorner == null) {
         if (_current.highlights.isEmpty) {
-          return 'Tap to place the first corner of a highlight shape';
+          return l10n.occlusionHighlightFirstCorner;
         }
         if (_current.selectedHighlightIndex != null) {
-          return 'Shape selected — tap Delete to remove';
+          return l10n.occlusionShapeSelected;
         }
-        return 'Tap a shape to select it, or tap an empty area to draw a new one';
+        return l10n.occlusionSelectOrDraw;
       }
-      return 'Tap to place the opposite corner';
+      return l10n.selectorTapOppositeCorner;
     }
   }
 
@@ -408,14 +410,14 @@ class _ImageOcclusionSelectorScreenState
   Widget build(BuildContext context) {
     return UnsavedChangesGuard(
       hasChanges: _hasChanges,
-      message: 'Your occlusion area changes will be lost.',
+      message: AppLocalizations.of(context).occlusionDiscardMessage,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Occlusion Areas'),
+          title: Text(AppLocalizations.of(context).occlusionTitle),
           actions: [
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),
-              tooltip: 'Clear all occlusions on this image',
+              tooltip: AppLocalizations.of(context).occlusionClearTooltip,
               onPressed: _canClearCurrent ? _clearCurrentImage : null,
             ),
           ],
@@ -446,7 +448,7 @@ class _ImageOcclusionSelectorScreenState
             child: FilledButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.save),
-              label: const Text('Save'),
+              label: Text(AppLocalizations.of(context).save),
             ),
           ),
         ),
@@ -484,16 +486,16 @@ class _ImageOcclusionSelectorScreenState
           // Mode toggle
           SegmentedButton<_Mode>(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: _Mode.hide,
-                label: Text('Hide'),
-                icon: Icon(Icons.hide_image_outlined),
+                label: Text(AppLocalizations.of(context).occlusionHideMode),
+                icon: const Icon(Icons.hide_image_outlined),
               ),
               ButtonSegment(
                 value: _Mode.highlight,
-                label: Text('Highlight'),
-                icon: Icon(Icons.highlight_alt),
+                label: Text(AppLocalizations.of(context).occlusionHighlightMode),
+                icon: const Icon(Icons.highlight_alt),
               ),
             ],
             selected: {_mode},
@@ -520,16 +522,16 @@ class _ImageOcclusionSelectorScreenState
       children: [
         SegmentedButton<_HideTool>(
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
+          segments: [
             ButtonSegment(
               value: _HideTool.polygon,
-              label: Text('Polygon'),
-              icon: Icon(Icons.pentagon_outlined),
+              label: Text(AppLocalizations.of(context).selectorPolygon),
+              icon: const Icon(Icons.pentagon_outlined),
             ),
             ButtonSegment(
               value: _HideTool.rectangle,
-              label: Text('Rectangle'),
-              icon: Icon(Icons.crop_square),
+              label: Text(AppLocalizations.of(context).selectorRectangle),
+              icon: const Icon(Icons.crop_square),
             ),
           ],
           selected: {_hideTool},
@@ -544,14 +546,14 @@ class _ImageOcclusionSelectorScreenState
           FilledButton.tonal(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             onPressed: _completePolygon,
-            child: const Text('Complete'),
+            child: Text(AppLocalizations.of(context).selectorComplete),
           ),
         if (_isDrawing) ...[
           const SizedBox(width: 4),
           TextButton(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             onPressed: _cancelDrawing,
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
         ],
         if (!_isDrawing && _hasSelection) ...[
@@ -567,16 +569,16 @@ class _ImageOcclusionSelectorScreenState
       children: [
         SegmentedButton<_HighlightTool>(
           style: const ButtonStyle(visualDensity: VisualDensity.compact),
-          segments: const [
+          segments: [
             ButtonSegment(
               value: _HighlightTool.rect,
-              label: Text('Rect'),
-              icon: Icon(Icons.crop_square),
+              label: Text(AppLocalizations.of(context).occlusionShapeRect),
+              icon: const Icon(Icons.crop_square),
             ),
             ButtonSegment(
               value: _HighlightTool.circle,
-              label: Text('Circle'),
-              icon: Icon(Icons.circle_outlined),
+              label: Text(AppLocalizations.of(context).occlusionShapeCircle),
+              icon: const Icon(Icons.circle_outlined),
             ),
           ],
           selected: {_highlightTool},
@@ -611,7 +613,7 @@ class _ImageOcclusionSelectorScreenState
           TextButton(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             onPressed: _cancelDrawing,
-            child: const Text('Cancel'),
+            child: Text(AppLocalizations.of(context).cancel),
           ),
         ],
         if (!_isDrawing && _hasSelection) ...[
@@ -634,7 +636,7 @@ class _ImageOcclusionSelectorScreenState
         children: [
           Icon(Icons.delete_outline, size: 16, color: Colors.red.shade700),
           const SizedBox(width: 4),
-          const Text('Delete'),
+          Text(AppLocalizations.of(context).delete),
         ],
       ),
     );

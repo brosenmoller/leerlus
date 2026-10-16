@@ -6,6 +6,7 @@ import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/media_preview.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 /// Picks an already-stored attachment of one [MediaKind] from the library.
 ///
@@ -35,17 +36,6 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
   String _search = '';
   final TextEditingController _searchController = TextEditingController();
 
-  String get _noun => switch (widget.kind) {
-        MediaKind.image => 'image',
-        MediaKind.audio => 'audio clip',
-        MediaKind.video => 'video',
-      };
-
-  String get _nounPlural => switch (widget.kind) {
-        MediaKind.image => 'images',
-        MediaKind.audio => 'audio clips',
-        MediaKind.video => 'videos',
-      };
 
   @override
   void initState() {
@@ -97,6 +87,7 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: ConstrainedBox(
@@ -108,7 +99,7 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('Choose existing $_noun',
+                    child: Text(l10n.mediaBrowserTitle(widget.kind.name),
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                   ),
@@ -125,7 +116,7 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
                 controller: _searchController,
                 onTap: collapseSelectionOnTap(_searchController),
                 decoration: InputDecoration(
-                  hintText: 'Search $_nounPlural...',
+                  hintText: l10n.mediaBrowserSearchHint(widget.kind.name),
                   prefixIcon: const Icon(Icons.search),
                   border: const OutlineInputBorder(),
                   isDense: true,
@@ -141,8 +132,8 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
                       ? Center(
                           child: Text(
                             _entries.isEmpty
-                                ? 'No $_nounPlural found'
-                                : 'No results for "$_search"',
+                                ? l10n.mediaBrowserEmpty(widget.kind.name)
+                                : l10n.mediaBrowserNoResults(_search),
                             style: const TextStyle(color: Colors.grey),
                           ),
                         )

@@ -31,7 +31,7 @@ void main() {
         answerConfig: const Value('{}'),
       );
 
-  group('Fix 1 — deleteQuestion touchQuizzes flag', () {
+  group('Fix 1: deleteQuestion touchQuizzes flag', () {
     test('touchQuizzes:false leaves the parent quiz updatedAt untouched',
         () async {
       final fId = await db.insertFolder(const FoldersCompanion(title: Value('F')));
@@ -67,7 +67,7 @@ void main() {
     });
   });
 
-  group('Fix 2 — folderHasContentNewerThan / touchFolder', () {
+  group('Fix 2: folderHasContentNewerThan / touchFolder', () {
     final when = DateTime(2026, 6, 1, 12);
     final older = when.subtract(const Duration(hours: 1));
     final newer = when.add(const Duration(minutes: 5));

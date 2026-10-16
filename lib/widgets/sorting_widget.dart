@@ -500,7 +500,7 @@ class _SortingWidgetState extends State<SortingWidget> {
                     children: [
                       Expanded(
                         child: Text(
-                          entered.isEmpty ? '—' : entered,
+                          entered.isEmpty ? '-' : entered,
                           style: TextStyle(
                             color: entered.isEmpty ? Colors.grey : null,
                           ),

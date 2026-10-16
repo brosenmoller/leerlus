@@ -2,6 +2,7 @@
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/widgets/app_image.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class ImageClickWidget extends StatefulWidget {
   final QuestionData question;
@@ -72,10 +73,10 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
     final imagePath = widget.question.imagePath;
 
     if (imagePath == null) {
-      return const Center(
+      return Center(
         child: Text(
-          'No image set for this question.',
-          style: TextStyle(color: Colors.red),
+          AppLocalizations.of(context).imageClickNoImage,
+          style: const TextStyle(color: Colors.red),
         ),
       );
     }

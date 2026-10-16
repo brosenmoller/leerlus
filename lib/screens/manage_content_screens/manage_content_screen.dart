@@ -170,7 +170,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
         context,
         defaultFileName: 'leerlus_export.lus',
         startEncode: db.startExportToLus,
-        shareSubject: 'Leerlus export',
+        shareSubject: AppLocalizations.of(context).exportShareSubject,
       );
 
   // ── Import (.lus) ────────────────────────────────────────────────

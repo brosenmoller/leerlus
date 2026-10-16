@@ -342,7 +342,7 @@ class _FolderTileState extends State<_FolderTile> {
         context,
         defaultFileName: _fileName,
         startEncode: () => db.startExportFolderToLus(f.id),
-        shareSubject: 'Leerlus folder export',
+        shareSubject: AppLocalizations.of(context).exportFolderShareSubject,
       );
 
   Future<void> _confirmDeleteFolder(BuildContext context) async {
@@ -522,7 +522,7 @@ class _QuizTileState extends State<_QuizTile> {
         context,
         defaultFileName: _fileName,
         startEncode: () => db.startExportQuizToLus(q.id),
-        shareSubject: 'Leerlus quiz export',
+        shareSubject: AppLocalizations.of(context).exportQuizShareSubject,
       );
 
   Future<void> _confirmDeleteQuiz(BuildContext context) async {

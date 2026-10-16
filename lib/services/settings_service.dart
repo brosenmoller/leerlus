@@ -1,7 +1,10 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class SettingsService {
   SettingsService._internal();
@@ -39,6 +42,17 @@ class SettingsService {
       await _box.put('languageCode', code);
       localeNotifier.value = Locale(code);
     }
+  }
+
+  /// Strings for code that runs without a BuildContext (notifications).
+  /// Resolves the locale the way MaterialApp does: the saved choice, else
+  /// the system language when it is supported, else English.
+  AppLocalizations get l10n {
+    final locale = localeNotifier.value ?? PlatformDispatcher.instance.locale;
+    final supported = AppLocalizations.supportedLocales
+        .any((l) => l.languageCode == locale.languageCode);
+    return lookupAppLocalizations(
+        supported ? Locale(locale.languageCode) : const Locale('en'));
   }
 
   // ── SRS settings ──────────────────────────────────────────────────────────

@@ -41,7 +41,7 @@ class _SyncScreenState extends State<SyncScreen> {
 
   late final StreamSubscription<List<SyncPeer>> _peersSub;
   late final StreamSubscription<String> _requestSub;
-  late final StreamSubscription<String> _progressSub;
+  late final StreamSubscription<SyncProgress> _progressSub;
   late final StreamSubscription<SyncResult> _acceptorDoneSub;
 
   @override
@@ -51,8 +51,11 @@ class _SyncScreenState extends State<SyncScreen> {
       if (mounted) setState(() => _peers = peers);
     });
     _requestSub = _syncService.incomingRequests.listen(_onIncomingRequest);
-    _progressSub = _syncService.syncProgress.listen((msg) {
-      if (mounted) setState(() => _statusMessage = msg);
+    _progressSub = _syncService.syncProgress.listen((progress) {
+      if (mounted) {
+        setState(() => _statusMessage =
+            _describeProgress(AppLocalizations.of(context), progress));
+      }
     });
     _acceptorDoneSub = _syncService.acceptorSyncComplete.listen((result) {
       if (mounted) setState(() {
@@ -299,14 +302,14 @@ class _SyncScreenState extends State<SyncScreen> {
       if (mounted) {
         setState(() {
           _state = _SyncState.error;
-          _error = e.message;
+          _error = _describeFailure(l10n, e);
         });
       }
     } on TimeoutException {
       if (mounted) {
         setState(() {
           _state = _SyncState.error;
-          _error = 'Connection timed out. Make sure both devices are on the same network and try again.';
+          _error = l10n.syncErrorTimeout;
         });
       }
     } catch (e) {
@@ -317,6 +320,31 @@ class _SyncScreenState extends State<SyncScreen> {
         });
       }
     }
+  }
+
+  static String _describeProgress(AppLocalizations l10n, SyncProgress p) =>
+      switch (p.stage) {
+        SyncStage.connecting => l10n.syncProgressConnecting(p.deviceName ?? ''),
+        SyncStage.readingInventory => l10n.syncProgressReadingInventory,
+        SyncStage.sending => l10n.syncProgressSending,
+        SyncStage.syncing => l10n.syncInProgress,
+        SyncStage.removing => l10n.syncProgressRemoving(p.deviceName ?? ''),
+        SyncStage.fetching => l10n.syncProgressFetching,
+        SyncStage.downloadingImages => l10n.syncProgressDownloadingImages,
+        SyncStage.importing => l10n.syncProgressImporting,
+        SyncStage.complete => l10n.syncProgressComplete,
+      };
+
+  static String _describeFailure(AppLocalizations l10n, SyncException e) {
+    final code = e.statusCode ?? 0;
+    return switch (e.failure) {
+      SyncFailure.rejected => l10n.syncErrorRejected,
+      SyncFailure.busy => l10n.syncErrorBusy,
+      SyncFailure.readInventory => l10n.syncErrorReadInventory(code),
+      SyncFailure.remoteImport => l10n.syncErrorRemoteImport(code),
+      SyncFailure.hardDelete => l10n.syncErrorHardDelete(code),
+      SyncFailure.fetch => l10n.syncErrorFetch(code),
+    };
   }
 
   void _reset() => setState(() {

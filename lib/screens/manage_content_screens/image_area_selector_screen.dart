@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:leerlus/widgets/app_image.dart';
 import 'package:leerlus/widgets/unsaved_changes_guard.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 enum _Tool { polygon, rectangle }
 
@@ -174,37 +175,38 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
   }
 
   String get _statusText {
+    final l10n = AppLocalizations.of(context);
     if (_tool == _Tool.rectangle) {
       return _firstRectCorner == null
-          ? 'Tap to place the first corner'
-          : 'Tap to place the opposite corner';
+          ? l10n.selectorTapFirstCorner
+          : l10n.selectorTapOppositeCorner;
     }
     if (_drawingPoints.isEmpty) {
-      if (_polygons.isEmpty) return 'Tap anywhere to start drawing a polygon';
+      if (_polygons.isEmpty) return l10n.areaSelectorStartPolygon;
       if (_selectedIndex != null) {
-        return 'Shape selected — tap Delete to remove, or tap outside to deselect';
+        return l10n.areaSelectorShapeSelected;
       }
-      return 'Tap a shape to select it, or tap an empty area to start a new polygon';
+      return l10n.areaSelectorSelectOrStart;
     }
     if (_drawingPoints.length < 3) {
-      return 'Keep tapping to add points (${_drawingPoints.length}/3 minimum to close)';
+      return l10n.selectorKeepAddingPoints(_drawingPoints.length);
     }
-    return 'Tap near ● to close the polygon, or keep adding points';
+    return l10n.selectorClosePolygon;
   }
 
   @override
   Widget build(BuildContext context) {
     return UnsavedChangesGuard(
       hasChanges: _hasChanges,
-      message: 'Your area selection changes will be lost.',
+      message: AppLocalizations.of(context).areaSelectorDiscardMessage,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Select Click Areas'),
+          title: Text(AppLocalizations.of(context).areaSelectorTitle),
           actions: [
             TextButton(
               // Direct pop bypasses UnsavedChangesGuard — always saves.
               onPressed: () => Navigator.pop(context, _polygons),
-              child: const Text('Save'),
+              child: Text(AppLocalizations.of(context).save),
             ),
           ],
         ),
@@ -242,16 +244,16 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
             style: const ButtonStyle(
               visualDensity: VisualDensity.compact,
             ),
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: _Tool.polygon,
-                label: Text('Polygon'),
-                icon: Icon(Icons.pentagon_outlined),
+                label: Text(AppLocalizations.of(context).selectorPolygon),
+                icon: const Icon(Icons.pentagon_outlined),
               ),
               ButtonSegment(
                 value: _Tool.rectangle,
-                label: Text('Rectangle'),
-                icon: Icon(Icons.crop_square),
+                label: Text(AppLocalizations.of(context).selectorRectangle),
+                icon: const Icon(Icons.crop_square),
               ),
             ],
             selected: {_tool},
@@ -268,14 +270,14 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
             FilledButton.tonal(
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               onPressed: _completePolygon,
-              child: const Text('Complete'),
+              child: Text(AppLocalizations.of(context).selectorComplete),
             ),
           if (_isDrawing) ...[
             const SizedBox(width: 4),
             TextButton(
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               onPressed: _cancelDrawing,
-              child: const Text('Cancel'),
+              child: Text(AppLocalizations.of(context).cancel),
             ),
           ],
           if (!_isDrawing && _selectedIndex != null) ...[
@@ -292,7 +294,7 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
                 children: [
                   Icon(Icons.delete_outline, size: 16, color: Colors.red.shade700),
                   const SizedBox(width: 4),
-                  const Text('Delete'),
+                  Text(AppLocalizations.of(context).delete),
                 ],
               ),
             ),

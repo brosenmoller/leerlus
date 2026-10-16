@@ -103,7 +103,7 @@
   "streakNotifsTest": "Send test notification",
   "streakNotifsTestSubtitle": "Shows one now and another in about a minute",
   "streakNotifsTestBody": "This is a test reminder from Leerlus.",
-  "streakNotifsTestSent": "Sent — a second one should arrive in about a minute.",
+  "streakNotifsTestSent": "Sent. A second one should arrive in about a minute.",
   "streakNotifsTestFailed": "Notification failed: {error}",
   "@streakNotifsTestFailed": {
     "placeholders": {
@@ -451,7 +451,7 @@
   "multipleCorrectAnswers": "Multiple correct answers",
   "showCorrectCount": "Show answer count",
   "showCorrectCountSubtitle": "Tell students how many answers to select",
-  "checkAnswer": "Check answer",
+  "checkAnswer": "Submit",
   "selectAllThatApply": "Select all that apply",
   "selectNCorrectAnswers": "{count, plural, =1{Select 1 correct answer} other{Select {count} correct answers}}",
   "@selectNCorrectAnswers": {
@@ -824,5 +824,144 @@
   "mediaPlay": "Play",
   "mediaPause": "Pause",
   "mediaReplay": "Replay",
-  "close": "Close"
+  "close": "Close",
+
+  "flashcardFront": "Front",
+  "flashcardBack": "Back",
+  "flashcardCorrect": "Correct",
+  "flashcardFlip": "Flip card",
+  "flashcardTapToFlip": "Tap to flip",
+  "imageClickNoImage": "No image set for this question.",
+  "imagePickerNew": "New image",
+  "imagePickerExisting": "Existing image",
+  "typedAnswerLabel": "Your Answer",
+  "typedCorrectAnswer": "Correct answer: {answers}",
+  "@typedCorrectAnswer": {
+    "placeholders": {
+      "answers": {"type": "String"}
+    }
+  },
+  "quizQuestionCount": "{count, plural, =1{1 question} other{{count} questions}}",
+  "@quizQuestionCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "mediaBrowserTitle": "{kind, select, audio{Choose existing audio clip} video{Choose existing video} other{Choose existing image}}",
+  "@mediaBrowserTitle": {
+    "placeholders": {
+      "kind": {"type": "String"}
+    }
+  },
+  "mediaBrowserSearchHint": "{kind, select, audio{Search audio clips...} video{Search videos...} other{Search images...}}",
+  "@mediaBrowserSearchHint": {
+    "placeholders": {
+      "kind": {"type": "String"}
+    }
+  },
+  "mediaBrowserEmpty": "{kind, select, audio{No audio clips found} video{No videos found} other{No images found}}",
+  "@mediaBrowserEmpty": {
+    "placeholders": {
+      "kind": {"type": "String"}
+    }
+  },
+  "mediaBrowserNoResults": "No results for \"{query}\"",
+  "@mediaBrowserNoResults": {
+    "placeholders": {
+      "query": {"type": "String"}
+    }
+  },
+  "selectorTapFirstCorner": "Tap to place the first corner",
+  "selectorTapOppositeCorner": "Tap to place the opposite corner",
+  "selectorKeepAddingPoints": "Keep tapping to add points ({count}/3 minimum to close)",
+  "@selectorKeepAddingPoints": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "selectorClosePolygon": "Tap near ● to close the polygon, or keep adding points",
+  "selectorPolygon": "Polygon",
+  "selectorRectangle": "Rectangle",
+  "selectorComplete": "Complete",
+  "areaSelectorTitle": "Select Click Areas",
+  "areaSelectorStartPolygon": "Tap anywhere to start drawing a polygon",
+  "areaSelectorShapeSelected": "Shape selected. Tap Delete to remove, or tap outside to deselect",
+  "areaSelectorSelectOrStart": "Tap a shape to select it, or tap an empty area to start a new polygon",
+  "areaSelectorDiscardMessage": "Your area selection changes will be lost.",
+  "occlusionTitle": "Occlusion Areas",
+  "occlusionStartHidden": "Tap anywhere to start drawing a hidden area",
+  "occlusionShapeSelected": "Shape selected. Tap Delete to remove",
+  "occlusionSelectOrDraw": "Tap a shape to select it, or tap an empty area to draw a new one",
+  "occlusionHighlightFirstCorner": "Tap to place the first corner of a highlight shape",
+  "occlusionClearDialogTitle": "Clear all occlusions?",
+  "occlusionClearDialogBodyNamed": "All hidden areas and highlights on \"{label}\" will be removed. Other images are not affected.",
+  "@occlusionClearDialogBodyNamed": {
+    "placeholders": {
+      "label": {"type": "String"}
+    }
+  },
+  "occlusionClearDialogBody": "All hidden areas and highlights on this image will be removed.",
+  "occlusionClearConfirm": "Clear",
+  "occlusionClearTooltip": "Clear all occlusions on this image",
+  "occlusionDiscardMessage": "Your occlusion area changes will be lost.",
+  "occlusionShapeRect": "Rect",
+  "occlusionShapeCircle": "Circle",
+  "occlusionImageLabel": "Image",
+  "occlusionImageLabelNumbered": "Image {number}",
+  "@occlusionImageLabelNumbered": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "streakReminderBody": "Don't forget to study. Keep your streak alive!",
+  "notificationChannelName": "Daily Reminder",
+  "notificationChannelDescription": "Daily reminder to keep your study streak",
+  "exportShareSubject": "Leerlus export",
+  "exportFolderShareSubject": "Leerlus folder export",
+  "exportQuizShareSubject": "Leerlus quiz export",
+  "syncProgressConnecting": "Connecting to {deviceName}…",
+  "@syncProgressConnecting": {
+    "placeholders": {
+      "deviceName": {"type": "String"}
+    }
+  },
+  "syncProgressReadingInventory": "Reading remote inventory…",
+  "syncProgressSending": "Sending local content…",
+  "syncProgressRemoving": "Removing content from {deviceName}…",
+  "@syncProgressRemoving": {
+    "placeholders": {
+      "deviceName": {"type": "String"}
+    }
+  },
+  "syncProgressFetching": "Fetching remote content…",
+  "syncProgressDownloadingImages": "Downloading images…",
+  "syncProgressImporting": "Importing content…",
+  "syncProgressComplete": "Sync complete!",
+  "syncErrorRejected": "Sync rejected",
+  "syncErrorBusy": "The other device is busy with another sync. Try again in a moment.",
+  "syncErrorReadInventory": "Failed to read remote inventory ({statusCode})",
+  "@syncErrorReadInventory": {
+    "placeholders": {
+      "statusCode": {"type": "int"}
+    }
+  },
+  "syncErrorRemoteImport": "Remote failed to import content ({statusCode})",
+  "@syncErrorRemoteImport": {
+    "placeholders": {
+      "statusCode": {"type": "int"}
+    }
+  },
+  "syncErrorHardDelete": "Hard delete failed ({statusCode})",
+  "@syncErrorHardDelete": {
+    "placeholders": {
+      "statusCode": {"type": "int"}
+    }
+  },
+  "syncErrorFetch": "Failed to fetch remote content ({statusCode})",
+  "@syncErrorFetch": {
+    "placeholders": {
+      "statusCode": {"type": "int"}
+    }
+  },
+  "syncErrorTimeout": "Connection timed out. Make sure both devices are on the same network and try again."
 }

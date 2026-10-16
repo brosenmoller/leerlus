@@ -3,6 +3,7 @@ import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/widgets/app_image.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 // Same palette as FolderTile for visual consistency.
 const _kTileColors = [
@@ -198,7 +199,7 @@ class _QuizTileState extends State<QuizTile> {
                         Center(
                           child: _Badge(
                             icon: Icons.quiz_outlined,
-                            label: '$questionCount ${questionCount == 1 ? 'question' : 'questions'}',
+                            label: AppLocalizations.of(context).quizQuestionCount(questionCount),
                           ),
                         ),
                       ],
@@ -298,7 +299,7 @@ class _QuizTileState extends State<QuizTile> {
                                 children: [
                                   _Badge(
                                     icon: Icons.quiz_outlined,
-                                    label: '$questionCount ${questionCount == 1 ? 'question' : 'questions'}',
+                                    label: AppLocalizations.of(context).quizQuestionCount(questionCount),
                                   ),
                                   if (lang != null) ...[
                                     const SizedBox(width: 6),

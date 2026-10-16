@@ -268,7 +268,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streakNotifsTestSent =>
-      'Sent — a second one should arrive in about a minute.';
+      'Sent. A second one should arrive in about a minute.';
 
   @override
   String streakNotifsTestFailed(String error) {
@@ -865,7 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tell students how many answers to select';
 
   @override
-  String get checkAnswer => 'Check answer';
+  String get checkAnswer => 'Submit';
 
   @override
   String get selectAllThatApply => 'Select all that apply';
@@ -1634,4 +1634,258 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get close => 'Close';
+
+  @override
+  String get flashcardFront => 'Front';
+
+  @override
+  String get flashcardBack => 'Back';
+
+  @override
+  String get flashcardCorrect => 'Correct';
+
+  @override
+  String get flashcardFlip => 'Flip card';
+
+  @override
+  String get flashcardTapToFlip => 'Tap to flip';
+
+  @override
+  String get imageClickNoImage => 'No image set for this question.';
+
+  @override
+  String get imagePickerNew => 'New image';
+
+  @override
+  String get imagePickerExisting => 'Existing image';
+
+  @override
+  String get typedAnswerLabel => 'Your Answer';
+
+  @override
+  String typedCorrectAnswer(String answers) {
+    return 'Correct answer: $answers';
+  }
+
+  @override
+  String quizQuestionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count questions',
+      one: '1 question',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserTitle(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'Choose existing audio clip',
+      'video': 'Choose existing video',
+      'other': 'Choose existing image',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserSearchHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'Search audio clips...',
+      'video': 'Search videos...',
+      'other': 'Search images...',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserEmpty(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'No audio clips found',
+      'video': 'No videos found',
+      'other': 'No images found',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserNoResults(String query) {
+    return 'No results for \"$query\"';
+  }
+
+  @override
+  String get selectorTapFirstCorner => 'Tap to place the first corner';
+
+  @override
+  String get selectorTapOppositeCorner => 'Tap to place the opposite corner';
+
+  @override
+  String selectorKeepAddingPoints(int count) {
+    return 'Keep tapping to add points ($count/3 minimum to close)';
+  }
+
+  @override
+  String get selectorClosePolygon =>
+      'Tap near ● to close the polygon, or keep adding points';
+
+  @override
+  String get selectorPolygon => 'Polygon';
+
+  @override
+  String get selectorRectangle => 'Rectangle';
+
+  @override
+  String get selectorComplete => 'Complete';
+
+  @override
+  String get areaSelectorTitle => 'Select Click Areas';
+
+  @override
+  String get areaSelectorStartPolygon =>
+      'Tap anywhere to start drawing a polygon';
+
+  @override
+  String get areaSelectorShapeSelected =>
+      'Shape selected. Tap Delete to remove, or tap outside to deselect';
+
+  @override
+  String get areaSelectorSelectOrStart =>
+      'Tap a shape to select it, or tap an empty area to start a new polygon';
+
+  @override
+  String get areaSelectorDiscardMessage =>
+      'Your area selection changes will be lost.';
+
+  @override
+  String get occlusionTitle => 'Occlusion Areas';
+
+  @override
+  String get occlusionStartHidden =>
+      'Tap anywhere to start drawing a hidden area';
+
+  @override
+  String get occlusionShapeSelected => 'Shape selected. Tap Delete to remove';
+
+  @override
+  String get occlusionSelectOrDraw =>
+      'Tap a shape to select it, or tap an empty area to draw a new one';
+
+  @override
+  String get occlusionHighlightFirstCorner =>
+      'Tap to place the first corner of a highlight shape';
+
+  @override
+  String get occlusionClearDialogTitle => 'Clear all occlusions?';
+
+  @override
+  String occlusionClearDialogBodyNamed(String label) {
+    return 'All hidden areas and highlights on \"$label\" will be removed. Other images are not affected.';
+  }
+
+  @override
+  String get occlusionClearDialogBody =>
+      'All hidden areas and highlights on this image will be removed.';
+
+  @override
+  String get occlusionClearConfirm => 'Clear';
+
+  @override
+  String get occlusionClearTooltip => 'Clear all occlusions on this image';
+
+  @override
+  String get occlusionDiscardMessage =>
+      'Your occlusion area changes will be lost.';
+
+  @override
+  String get occlusionShapeRect => 'Rect';
+
+  @override
+  String get occlusionShapeCircle => 'Circle';
+
+  @override
+  String get occlusionImageLabel => 'Image';
+
+  @override
+  String occlusionImageLabelNumbered(int number) {
+    return 'Image $number';
+  }
+
+  @override
+  String get streakReminderBody =>
+      'Don\'t forget to study. Keep your streak alive!';
+
+  @override
+  String get notificationChannelName => 'Daily Reminder';
+
+  @override
+  String get notificationChannelDescription =>
+      'Daily reminder to keep your study streak';
+
+  @override
+  String get exportShareSubject => 'Leerlus export';
+
+  @override
+  String get exportFolderShareSubject => 'Leerlus folder export';
+
+  @override
+  String get exportQuizShareSubject => 'Leerlus quiz export';
+
+  @override
+  String syncProgressConnecting(String deviceName) {
+    return 'Connecting to $deviceName…';
+  }
+
+  @override
+  String get syncProgressReadingInventory => 'Reading remote inventory…';
+
+  @override
+  String get syncProgressSending => 'Sending local content…';
+
+  @override
+  String syncProgressRemoving(String deviceName) {
+    return 'Removing content from $deviceName…';
+  }
+
+  @override
+  String get syncProgressFetching => 'Fetching remote content…';
+
+  @override
+  String get syncProgressDownloadingImages => 'Downloading images…';
+
+  @override
+  String get syncProgressImporting => 'Importing content…';
+
+  @override
+  String get syncProgressComplete => 'Sync complete!';
+
+  @override
+  String get syncErrorRejected => 'Sync rejected';
+
+  @override
+  String get syncErrorBusy =>
+      'The other device is busy with another sync. Try again in a moment.';
+
+  @override
+  String syncErrorReadInventory(int statusCode) {
+    return 'Failed to read remote inventory ($statusCode)';
+  }
+
+  @override
+  String syncErrorRemoteImport(int statusCode) {
+    return 'Remote failed to import content ($statusCode)';
+  }
+
+  @override
+  String syncErrorHardDelete(int statusCode) {
+    return 'Hard delete failed ($statusCode)';
+  }
+
+  @override
+  String syncErrorFetch(int statusCode) {
+    return 'Failed to fetch remote content ($statusCode)';
+  }
+
+  @override
+  String get syncErrorTimeout =>
+      'Connection timed out. Make sure both devices are on the same network and try again.';
 }

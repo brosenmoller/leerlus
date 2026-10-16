@@ -112,15 +112,16 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   /// imageClick returns empty (not supported). Each entry carries a stable
   /// key ('front'/'back' or image path) and a display label.
   List<OcclusionImageEntry> get _occlusionImages {
+    final l10n = AppLocalizations.of(context);
     if (_answerType == 'imageClick') return [];
     if (_answerType == 'flashcard') {
       return [
         if (_flashcardFrontImagePath?.isNotEmpty == true &&
             mediaKindOf(_flashcardFrontImagePath!).isImage)
-          OcclusionImageEntry(key: 'front', label: 'Front', imagePath: _flashcardFrontImagePath!),
+          OcclusionImageEntry(key: 'front', label: l10n.flashcardFront, imagePath: _flashcardFrontImagePath!),
         if (_flashcardBackImagePath?.isNotEmpty == true &&
             mediaKindOf(_flashcardBackImagePath!).isImage)
-          OcclusionImageEntry(key: 'back', label: 'Back', imagePath: _flashcardBackImagePath!),
+          OcclusionImageEntry(key: 'back', label: l10n.flashcardBack, imagePath: _flashcardBackImagePath!),
       ];
     }
     // Occlusion only makes sense on a still picture, so audio and video
@@ -129,7 +130,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         _imagePathVariants.where((p) => mediaKindOf(p).isImage).toList();
     return images.asMap().entries.map((e) => OcclusionImageEntry(
       key: e.value,
-      label: images.length == 1 ? 'Image' : 'Image ${e.key + 1}',
+      label: images.length == 1
+          ? l10n.occlusionImageLabel
+          : l10n.occlusionImageLabelNumbered(e.key + 1),
       imagePath: e.value,
     )).toList();
   }

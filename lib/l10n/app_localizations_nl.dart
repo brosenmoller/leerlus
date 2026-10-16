@@ -251,7 +251,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get streakNotifsBlockedWarning =>
-      'Herinneringen staan aan, maar meldingen zijn geblokkeerd in je systeeminstellingen. Tik om op te lossen.';
+      'Herinneringen staan aan, maar meldingen zijn geblokkeerd in je systeeminstellingen. Klik om op te lossen.';
 
   @override
   String get streakNotifsOpenSettings => 'Instellingen openen';
@@ -271,7 +271,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get streakNotifsTestSent =>
-      'Verstuurd — over ongeveer een minuut volgt er nog één.';
+      'Verstuurd. Over ongeveer een minuut volgt er nog één.';
 
   @override
   String streakNotifsTestFailed(String error) {
@@ -759,7 +759,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get emptyFolderManage =>
-      'Leeg. Tik op + om een map of quiz toe te voegen.';
+      'Leeg. Klik op + om een map of quiz toe te voegen.';
 
   @override
   String get builtIn => 'Ingebouwd';
@@ -871,7 +871,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Vertel studenten hoeveel antwoorden ze moeten selecteren';
 
   @override
-  String get checkAnswer => 'Antwoord controleren';
+  String get checkAnswer => 'Controleren';
 
   @override
   String get selectAllThatApply => 'Selecteer alles wat van toepassing is';
@@ -1641,4 +1641,262 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get close => 'Sluiten';
+
+  @override
+  String get flashcardFront => 'Voorkant';
+
+  @override
+  String get flashcardBack => 'Achterkant';
+
+  @override
+  String get flashcardCorrect => 'Goed';
+
+  @override
+  String get flashcardFlip => 'Kaart omdraaien';
+
+  @override
+  String get flashcardTapToFlip => 'Klik om om te draaien';
+
+  @override
+  String get imageClickNoImage => 'Deze vraag heeft geen afbeelding';
+
+  @override
+  String get imagePickerNew => 'Nieuwe afbeelding';
+
+  @override
+  String get imagePickerExisting => 'Bestaande afbeelding';
+
+  @override
+  String get typedAnswerLabel => 'Jouw antwoord';
+
+  @override
+  String typedCorrectAnswer(String answers) {
+    return 'Juiste antwoord: $answers';
+  }
+
+  @override
+  String quizQuestionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vragen',
+      one: '1 vraag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserTitle(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'Bestaand audiofragment kiezen',
+      'video': 'Bestaande video kiezen',
+      'other': 'Bestaande afbeelding kiezen',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserSearchHint(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'Audiofragmenten zoeken...',
+      'video': 'Video\'s zoeken...',
+      'other': 'Afbeeldingen zoeken...',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserEmpty(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'audio': 'Geen audiofragmenten gevonden',
+      'video': 'Geen video\'s gevonden',
+      'other': 'Geen afbeeldingen gevonden',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String mediaBrowserNoResults(String query) {
+    return 'Geen resultaten voor \"$query\"';
+  }
+
+  @override
+  String get selectorTapFirstCorner => 'Klik om de eerste hoek te plaatsen';
+
+  @override
+  String get selectorTapOppositeCorner =>
+      'Klik om de tegenoverliggende hoek te plaatsen';
+
+  @override
+  String selectorKeepAddingPoints(int count) {
+    return 'Blijf klikken om punten toe te voegen ($count/3, minimaal 3 om te sluiten)';
+  }
+
+  @override
+  String get selectorClosePolygon =>
+      'Klik  bij ● om de veelhoek te sluiten, of voeg meer punten toe';
+
+  @override
+  String get selectorPolygon => 'Veelhoek';
+
+  @override
+  String get selectorRectangle => 'Rechthoek';
+
+  @override
+  String get selectorComplete => 'Voltooien';
+
+  @override
+  String get areaSelectorTitle => 'Klikgebieden selecteren';
+
+  @override
+  String get areaSelectorStartPolygon =>
+      'Klik ergens om een veelhoek te beginnen';
+
+  @override
+  String get areaSelectorShapeSelected =>
+      'Vorm geselecteerd. Klik op Verwijderen om hem te verwijderen, of klik ernaast om de selectie op te heffen';
+
+  @override
+  String get areaSelectorSelectOrStart =>
+      'Klik op een vorm om hem te selecteren, of klik op een lege plek om een nieuwe veelhoek te beginnen';
+
+  @override
+  String get areaSelectorDiscardMessage =>
+      'Je wijzigingen aan de klikgebieden gaan verloren.';
+
+  @override
+  String get occlusionTitle => 'Occlusiegebieden';
+
+  @override
+  String get occlusionStartHidden =>
+      'Klik ergens om een verborgen gebied te beginnen';
+
+  @override
+  String get occlusionShapeSelected =>
+      'Vorm geselecteerd. Klik op Verwijderen om hem te verwijderen';
+
+  @override
+  String get occlusionSelectOrDraw =>
+      'Klik op een vorm om hem te selecteren, of klik op een lege plek om een nieuwe te tekenen';
+
+  @override
+  String get occlusionHighlightFirstCorner =>
+      'Klik om de eerste hoek van een markering te plaatsen';
+
+  @override
+  String get occlusionClearDialogTitle => 'Alle occlusies wissen?';
+
+  @override
+  String occlusionClearDialogBodyNamed(String label) {
+    return 'Alle verborgen gebieden en markeringen op \"$label\" worden verwijderd. Andere afbeeldingen blijven ongewijzigd.';
+  }
+
+  @override
+  String get occlusionClearDialogBody =>
+      'Alle verborgen gebieden en markeringen op deze afbeelding worden verwijderd.';
+
+  @override
+  String get occlusionClearConfirm => 'Wissen';
+
+  @override
+  String get occlusionClearTooltip =>
+      'Alle occlusies op deze afbeelding wissen';
+
+  @override
+  String get occlusionDiscardMessage =>
+      'Je wijzigingen aan de occlusiegebieden gaan verloren.';
+
+  @override
+  String get occlusionShapeRect => 'Rechthoek';
+
+  @override
+  String get occlusionShapeCircle => 'Cirkel';
+
+  @override
+  String get occlusionImageLabel => 'Afbeelding';
+
+  @override
+  String occlusionImageLabelNumbered(int number) {
+    return 'Afbeelding $number';
+  }
+
+  @override
+  String get streakReminderBody =>
+      'Vergeet niet te studeren. Houd je streak in leven!';
+
+  @override
+  String get notificationChannelName => 'Dagelijkse herinnering';
+
+  @override
+  String get notificationChannelDescription =>
+      'Dagelijkse herinnering om je studiestreak te bewaren';
+
+  @override
+  String get exportShareSubject => 'Leerlus-export';
+
+  @override
+  String get exportFolderShareSubject => 'Leerlus-mapexport';
+
+  @override
+  String get exportQuizShareSubject => 'Leerlus-quizexport';
+
+  @override
+  String syncProgressConnecting(String deviceName) {
+    return 'Verbinden met $deviceName…';
+  }
+
+  @override
+  String get syncProgressReadingInventory =>
+      'Data van het andere apparaat lezen…';
+
+  @override
+  String get syncProgressSending => 'Lokale inhoud versturen…';
+
+  @override
+  String syncProgressRemoving(String deviceName) {
+    return 'Inhoud verwijderen van $deviceName…';
+  }
+
+  @override
+  String get syncProgressFetching => 'Inhoud van het andere apparaat ophalen…';
+
+  @override
+  String get syncProgressDownloadingImages => 'Afbeeldingen downloaden…';
+
+  @override
+  String get syncProgressImporting => 'Inhoud importeren…';
+
+  @override
+  String get syncProgressComplete => 'Synchronisatie voltooid!';
+
+  @override
+  String get syncErrorRejected => 'Synchronisatie geweigerd';
+
+  @override
+  String get syncErrorBusy =>
+      'Het andere apparaat is al bezig met een synchronisatie. Probeer het zo opnieuw.';
+
+  @override
+  String syncErrorReadInventory(int statusCode) {
+    return 'Kon de data van het andere apparaat niet lezen ($statusCode)';
+  }
+
+  @override
+  String syncErrorRemoteImport(int statusCode) {
+    return 'Het andere apparaat kon de inhoud niet importeren ($statusCode)';
+  }
+
+  @override
+  String syncErrorHardDelete(int statusCode) {
+    return 'Verwijderen op het andere apparaat mislukt ($statusCode)';
+  }
+
+  @override
+  String syncErrorFetch(int statusCode) {
+    return 'Kon inhoud van het andere apparaat niet ophalen ($statusCode)';
+  }
+
+  @override
+  String get syncErrorTimeout =>
+      'Verbinding verlopen. Zorg dat beide apparaten op hetzelfde netwerk zitten en probeer het opnieuw.';
 }

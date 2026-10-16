@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/screens/folder_browser_screen.dart';
@@ -20,8 +21,9 @@ class HomeScreen extends StatelessWidget {
     final today = DateTime.now();
     final currentMonday = today.subtract(Duration(days: today.weekday - 1));
     final nextMonday = currentMonday.add(const Duration(days: 7));
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    final restockStr = 'Mon ${months[nextMonday.month - 1]} ${nextMonday.day}';
+    final restockStr =
+        DateFormat.MMMEd(Localizations.localeOf(context).toString())
+            .format(nextMonday);
 
     showDialog(
       context: context,

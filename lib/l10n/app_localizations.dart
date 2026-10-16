@@ -581,7 +581,7 @@ abstract class AppLocalizations {
   /// No description provided for @streakNotifsTestSent.
   ///
   /// In en, this message translates to:
-  /// **'Sent — a second one should arrive in about a minute.'**
+  /// **'Sent. A second one should arrive in about a minute.'**
   String get streakNotifsTestSent;
 
   /// No description provided for @streakNotifsTestFailed.
@@ -1457,7 +1457,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkAnswer.
   ///
   /// In en, this message translates to:
-  /// **'Check answer'**
+  /// **'Submit'**
   String get checkAnswer;
 
   /// No description provided for @selectAllThatApply.
@@ -2623,6 +2623,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get close;
+
+  /// No description provided for @flashcardFront.
+  ///
+  /// In en, this message translates to:
+  /// **'Front'**
+  String get flashcardFront;
+
+  /// No description provided for @flashcardBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get flashcardBack;
+
+  /// No description provided for @flashcardCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get flashcardCorrect;
+
+  /// No description provided for @flashcardFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip card'**
+  String get flashcardFlip;
+
+  /// No description provided for @flashcardTapToFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to flip'**
+  String get flashcardTapToFlip;
+
+  /// No description provided for @imageClickNoImage.
+  ///
+  /// In en, this message translates to:
+  /// **'No image set for this question.'**
+  String get imageClickNoImage;
+
+  /// No description provided for @imagePickerNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New image'**
+  String get imagePickerNew;
+
+  /// No description provided for @imagePickerExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing image'**
+  String get imagePickerExisting;
+
+  /// No description provided for @typedAnswerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Answer'**
+  String get typedAnswerLabel;
+
+  /// No description provided for @typedCorrectAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer: {answers}'**
+  String typedCorrectAnswer(String answers);
+
+  /// No description provided for @quizQuestionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question} other{{count} questions}}'**
+  String quizQuestionCount(int count);
+
+  /// No description provided for @mediaBrowserTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, audio{Choose existing audio clip} video{Choose existing video} other{Choose existing image}}'**
+  String mediaBrowserTitle(String kind);
+
+  /// No description provided for @mediaBrowserSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, audio{Search audio clips...} video{Search videos...} other{Search images...}}'**
+  String mediaBrowserSearchHint(String kind);
+
+  /// No description provided for @mediaBrowserEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, audio{No audio clips found} video{No videos found} other{No images found}}'**
+  String mediaBrowserEmpty(String kind);
+
+  /// No description provided for @mediaBrowserNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results for \"{query}\"'**
+  String mediaBrowserNoResults(String query);
+
+  /// No description provided for @selectorTapFirstCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place the first corner'**
+  String get selectorTapFirstCorner;
+
+  /// No description provided for @selectorTapOppositeCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place the opposite corner'**
+  String get selectorTapOppositeCorner;
+
+  /// No description provided for @selectorKeepAddingPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep tapping to add points ({count}/3 minimum to close)'**
+  String selectorKeepAddingPoints(int count);
+
+  /// No description provided for @selectorClosePolygon.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap near ● to close the polygon, or keep adding points'**
+  String get selectorClosePolygon;
+
+  /// No description provided for @selectorPolygon.
+  ///
+  /// In en, this message translates to:
+  /// **'Polygon'**
+  String get selectorPolygon;
+
+  /// No description provided for @selectorRectangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get selectorRectangle;
+
+  /// No description provided for @selectorComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete'**
+  String get selectorComplete;
+
+  /// No description provided for @areaSelectorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Click Areas'**
+  String get areaSelectorTitle;
+
+  /// No description provided for @areaSelectorStartPolygon.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap anywhere to start drawing a polygon'**
+  String get areaSelectorStartPolygon;
+
+  /// No description provided for @areaSelectorShapeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape selected. Tap Delete to remove, or tap outside to deselect'**
+  String get areaSelectorShapeSelected;
+
+  /// No description provided for @areaSelectorSelectOrStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a shape to select it, or tap an empty area to start a new polygon'**
+  String get areaSelectorSelectOrStart;
+
+  /// No description provided for @areaSelectorDiscardMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your area selection changes will be lost.'**
+  String get areaSelectorDiscardMessage;
+
+  /// No description provided for @occlusionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Occlusion Areas'**
+  String get occlusionTitle;
+
+  /// No description provided for @occlusionStartHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap anywhere to start drawing a hidden area'**
+  String get occlusionStartHidden;
+
+  /// No description provided for @occlusionShapeSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape selected. Tap Delete to remove'**
+  String get occlusionShapeSelected;
+
+  /// No description provided for @occlusionSelectOrDraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap a shape to select it, or tap an empty area to draw a new one'**
+  String get occlusionSelectOrDraw;
+
+  /// No description provided for @occlusionHighlightFirstCorner.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place the first corner of a highlight shape'**
+  String get occlusionHighlightFirstCorner;
+
+  /// No description provided for @occlusionClearDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all occlusions?'**
+  String get occlusionClearDialogTitle;
+
+  /// No description provided for @occlusionClearDialogBodyNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden areas and highlights on \"{label}\" will be removed. Other images are not affected.'**
+  String occlusionClearDialogBodyNamed(String label);
+
+  /// No description provided for @occlusionClearDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All hidden areas and highlights on this image will be removed.'**
+  String get occlusionClearDialogBody;
+
+  /// No description provided for @occlusionClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get occlusionClearConfirm;
+
+  /// No description provided for @occlusionClearTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all occlusions on this image'**
+  String get occlusionClearTooltip;
+
+  /// No description provided for @occlusionDiscardMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your occlusion area changes will be lost.'**
+  String get occlusionDiscardMessage;
+
+  /// No description provided for @occlusionShapeRect.
+  ///
+  /// In en, this message translates to:
+  /// **'Rect'**
+  String get occlusionShapeRect;
+
+  /// No description provided for @occlusionShapeCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get occlusionShapeCircle;
+
+  /// No description provided for @occlusionImageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get occlusionImageLabel;
+
+  /// No description provided for @occlusionImageLabelNumbered.
+  ///
+  /// In en, this message translates to:
+  /// **'Image {number}'**
+  String occlusionImageLabelNumbered(int number);
+
+  /// No description provided for @streakReminderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t forget to study. Keep your streak alive!'**
+  String get streakReminderBody;
+
+  /// No description provided for @notificationChannelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Reminder'**
+  String get notificationChannelName;
+
+  /// No description provided for @notificationChannelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reminder to keep your study streak'**
+  String get notificationChannelDescription;
+
+  /// No description provided for @exportShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus export'**
+  String get exportShareSubject;
+
+  /// No description provided for @exportFolderShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus folder export'**
+  String get exportFolderShareSubject;
+
+  /// No description provided for @exportQuizShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus quiz export'**
+  String get exportQuizShareSubject;
+
+  /// No description provided for @syncProgressConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to {deviceName}…'**
+  String syncProgressConnecting(String deviceName);
+
+  /// No description provided for @syncProgressReadingInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading remote inventory…'**
+  String get syncProgressReadingInventory;
+
+  /// No description provided for @syncProgressSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending local content…'**
+  String get syncProgressSending;
+
+  /// No description provided for @syncProgressRemoving.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing content from {deviceName}…'**
+  String syncProgressRemoving(String deviceName);
+
+  /// No description provided for @syncProgressFetching.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching remote content…'**
+  String get syncProgressFetching;
+
+  /// No description provided for @syncProgressDownloadingImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading images…'**
+  String get syncProgressDownloadingImages;
+
+  /// No description provided for @syncProgressImporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing content…'**
+  String get syncProgressImporting;
+
+  /// No description provided for @syncProgressComplete.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync complete!'**
+  String get syncProgressComplete;
+
+  /// No description provided for @syncErrorRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync rejected'**
+  String get syncErrorRejected;
+
+  /// No description provided for @syncErrorBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The other device is busy with another sync. Try again in a moment.'**
+  String get syncErrorBusy;
+
+  /// No description provided for @syncErrorReadInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to read remote inventory ({statusCode})'**
+  String syncErrorReadInventory(int statusCode);
+
+  /// No description provided for @syncErrorRemoteImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote failed to import content ({statusCode})'**
+  String syncErrorRemoteImport(int statusCode);
+
+  /// No description provided for @syncErrorHardDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard delete failed ({statusCode})'**
+  String syncErrorHardDelete(int statusCode);
+
+  /// No description provided for @syncErrorFetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to fetch remote content ({statusCode})'**
+  String syncErrorFetch(int statusCode);
+
+  /// No description provided for @syncErrorTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timed out. Make sure both devices are on the same network and try again.'**
+  String get syncErrorTimeout;
 }
 
 class _AppLocalizationsDelegate

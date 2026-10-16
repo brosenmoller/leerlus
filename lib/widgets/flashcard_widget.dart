@@ -10,6 +10,7 @@ import 'package:leerlus/widgets/auto_scale_text.dart';
 import 'package:leerlus/widgets/occluded_image.dart';
 import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/widgets/media_player_widget.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class FlashcardWidget extends StatefulWidget {
   final QuestionData question;
@@ -87,8 +88,11 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     final backImagePath = _sidesSwapped
         ? config.frontImagePath
         : config.backImagePath;
-    final frontLabel = _sidesSwapped ? 'Back' : 'Front';
-    final backLabel = _sidesSwapped ? 'Front' : 'Back';
+    final l10n = AppLocalizations.of(context);
+    final frontLabel =
+        _sidesSwapped ? l10n.flashcardBack : l10n.flashcardFront;
+    final backLabel =
+        _sidesSwapped ? l10n.flashcardFront : l10n.flashcardBack;
     final frontOcclusion =
         widget.question.occlusionDataByImage[_sidesSwapped ? 'back' : 'front'];
 
@@ -148,7 +152,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                         ? null
                         : () => widget.onAnswered(true),
                     icon: const Icon(Icons.check),
-                    label: const Text('Correct'),
+                    label: Text(l10n.flashcardCorrect),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.green.shade600,
                     ),
@@ -255,7 +259,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                           child: OutlinedButton.icon(
                             onPressed: widget.locked ? null : _flip,
                             icon: const Icon(Icons.flip),
-                            label: const Text('Flip card'),
+                            label: Text(l10n.flashcardFlip),
                           ),
                         ),
                       ),
@@ -430,7 +434,7 @@ class _CardFaceState extends State<_CardFace> {
                   padding: const EdgeInsets.only(top: 8),
                   child: Center(
                     child: Text(
-                      'Tap to flip',
+                      AppLocalizations.of(context).flashcardTapToFlip,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurface.withValues(
                           alpha: 0.4,

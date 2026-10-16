@@ -310,7 +310,7 @@ class AppDatabase extends _$AppDatabase {
 
         final type = answerTypeFromName(question.answerType);
         assert(type != null,
-            'Unknown answerType "${question.answerType}" — its answer config '
+            'Unknown answerType "${question.answerType}": its answer config '
             'would be dropped from the export');
         if (type != null) questionJson[type.configJsonKey] = config;
 
@@ -351,7 +351,7 @@ class AppDatabase extends _$AppDatabase {
         final answerType = q['answerType'] as String;
         final type = answerTypeFromName(answerType);
         assert(type != null,
-            'Unknown answerType "$answerType" — its answer config cannot be '
+            'Unknown answerType "$answerType": its answer config cannot be '
             'imported and the question would end up unanswerable');
         final rawConfig = type != null ? q[type.configJsonKey] : null;
 

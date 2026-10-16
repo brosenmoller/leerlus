@@ -66,7 +66,7 @@ Widget _statChip(String label, String value, ColorScheme cs) {
 }
 
 String _pct(int correct, int total) {
-  if (total == 0) return '—';
+  if (total == 0) return '-';
   return '${(correct / total * 100).round()}%';
 }
 

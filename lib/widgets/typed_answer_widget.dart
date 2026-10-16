@@ -5,6 +5,7 @@ import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/question_media.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class TypedAnswerWidget extends StatefulWidget {
   final QuestionData question;
@@ -104,7 +105,7 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
                     onSubmitted: (_) => _submit(),
                     onTap: collapseSelectionOnTap(_controller),
                     decoration: InputDecoration(
-                      labelText: 'Your Answer',
+                      labelText: AppLocalizations.of(context).typedAnswerLabel,
                       border: const OutlineInputBorder(),
                       enabledBorder: answered
                           ? OutlineInputBorder(
@@ -138,8 +139,9 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Correct answer: '
-                                '${widget.question.typedAnswerConfig!.acceptedAnswers.join(' / ')}',
+                            AppLocalizations.of(context).typedCorrectAnswer(widget
+                                .question.typedAnswerConfig!.acceptedAnswers
+                                .join(' / ')),
                             style: TextStyle(
                               color: Colors.green.shade700,
                               fontWeight: FontWeight.w600,
@@ -152,7 +154,7 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: widget.locked ? null : _submit,
-                    child: const Text('Submit'),
+                    child: Text(AppLocalizations.of(context).checkAnswer),
                   ),
                     ],
                   ),
