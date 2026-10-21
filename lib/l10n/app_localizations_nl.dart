@@ -982,6 +982,19 @@ class AppLocalizationsNl extends AppLocalizations {
   String get explanationOptional => 'Uitleg (optioneel)';
 
   @override
+  String get explanationTitle => 'Uitleg';
+
+  @override
+  String get showExplanation => 'Uitleg tonen';
+
+  @override
+  String get closeExplanation => 'Uitleg sluiten';
+
+  @override
+  String get explanationMarkdownHint =>
+      'Ondersteunt Markdown: ***vet cursief***, * lijsten, ### kopjes';
+
+  @override
   String get saveQuestion => 'Vraag opslaan';
 
   @override

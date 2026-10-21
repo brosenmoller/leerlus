@@ -7,6 +7,7 @@ import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/screens/question_display/answer_area.dart';
 import 'package:leerlus/screens/question_display/continue_button.dart';
+import 'package:leerlus/screens/question_display/explanation_overlay.dart';
 import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
@@ -44,6 +45,14 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   late final Animation<double> _shakeAnimation;
   late final ConfettiController _confettiController;
   late final FocusNode _continueFocusNode;
+
+  // The SRS rating panel lives in this screen's own Stack rather than a modal
+  // route, so the explanation overlay can slide in above it.
+  bool _showSrsPanel = false;
+
+  // Flashcards advance as soon as they are graded, so their explanation is
+  // offered once the back has been shown instead of after answering.
+  bool _flashcardFlipped = false;
 
   @override
   void initState() {
@@ -102,7 +111,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
 
     if (srsSheetWillAppear) {
       Future.delayed(const Duration(milliseconds: 300), () {
-        if (mounted) _showSrsBottomSheet();
+        if (mounted) setState(() => _showSrsPanel = true);
       });
     }
 
@@ -120,29 +129,50 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     widget.onContinue(wasCorrect, quality);
   }
 
-  void _showSrsBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      isDismissible: false,
-      enableDrag: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-            child: SrsButtons(
-              question: widget.question,
-              onAnswered: (quality) {
-                Navigator.pop(ctx);
-                widget.onContinue(true, quality);
-              },
+  /// The SRS quality buttons after a correct answer: a dimmed barrier over the
+  /// whole screen (app bar included) with the buttons sliding up from below,
+  /// matching the modal bottom sheet this used to be.
+  Widget _buildSrsPanel(BuildContext context) {
+    return Stack(
+      children: [
+        const Positioned.fill(
+          child: ModalBarrier(dismissible: false, color: Colors.black54),
+        ),
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: SettingsService().animationsEnabled
+                ? const Duration(milliseconds: 250)
+                : Duration.zero,
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) => FractionalTranslation(
+              translation: Offset(0, v),
+              child: child,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Material(
+                elevation: 1,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+                    child: SrsButtons(
+                      question: widget.question,
+                      onAnswered: (quality) => widget.onContinue(true, quality),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -215,7 +245,13 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
         !(widget.spacedRepetitionMode && answerState == AnswerState.correct) &&
         widget.question.answerType != AnswerType.flashcard;
 
-    return Scaffold(
+    final explanation = widget.question.explanation?.trim() ?? '';
+    final explanationAvailable = explanation.isNotEmpty &&
+        (answerState != AnswerState.unanswered ||
+            (widget.question.answerType == AnswerType.flashcard &&
+                _flashcardFlipped));
+
+    final scaffold = Scaffold(
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
@@ -277,6 +313,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                         onFlashcardSrsAnswered: widget.spacedRepetitionMode
                             ? _handleFlashcardSrsAnswered
                             : null,
+                        onFlashcardFlipped: () =>
+                            setState(() => _flashcardFlipped = true),
                       ),
                     ),
                   ],
@@ -326,6 +364,21 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
           ),
 
         ],
+      ),
+    );
+
+    return PopScope(
+      // Back stays blocked while the rating panel asks for a quality.
+      canPop: !_showSrsPanel,
+      child: ExplanationOverlay(
+        explanation: explanation,
+        enabled: explanationAvailable,
+        child: Stack(
+          children: [
+            scaffold,
+            if (_showSrsPanel) _buildSrsPanel(context),
+          ],
+        ),
       ),
     );
   }

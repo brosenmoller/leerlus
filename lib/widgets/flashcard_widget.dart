@@ -19,6 +19,9 @@ class FlashcardWidget extends StatefulWidget {
   final Function(SrsQuality quality)? onSrsAnswered;
   final bool spacedRepetitionMode;
 
+  /// Called once, the first time the card is turned to its back.
+  final VoidCallback? onFirstFlip;
+
   const FlashcardWidget({
     super.key,
     required this.question,
@@ -26,6 +29,7 @@ class FlashcardWidget extends StatefulWidget {
     required this.onAnswered,
     this.onSrsAnswered,
     required this.spacedRepetitionMode,
+    this.onFirstFlip,
   });
 
   @override
@@ -68,7 +72,10 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
   // answer is given (which locks it). Taps mid-animation are ignored.
   void _flip() {
     if (widget.locked || _controller.isAnimating) return;
-    if (!_hasFlipped) setState(() => _hasFlipped = true);
+    if (!_hasFlipped) {
+      setState(() => _hasFlipped = true);
+      widget.onFirstFlip?.call();
+    }
     if (_controller.isCompleted) {
       _controller.reverse();
     } else {

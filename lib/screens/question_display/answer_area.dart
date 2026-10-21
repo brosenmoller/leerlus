@@ -17,6 +17,7 @@ class AnswerArea extends StatelessWidget {
   final Function(bool) onAnswered;
   final bool spacedRepetitionMode;
   final Function(SrsQuality)? onFlashcardSrsAnswered;
+  final VoidCallback? onFlashcardFlipped;
 
   const AnswerArea({
     super.key,
@@ -26,6 +27,7 @@ class AnswerArea extends StatelessWidget {
     required this.onAnswered,
     this.spacedRepetitionMode = false,
     this.onFlashcardSrsAnswered,
+    this.onFlashcardFlipped,
   });
 
   @override
@@ -58,6 +60,7 @@ class AnswerArea extends StatelessWidget {
           locked: locked,
           onAnswered: onAnswered,
           onSrsAnswered: onFlashcardSrsAnswered,
+          onFirstFlip: onFlashcardFlipped,
           spacedRepetitionMode: spacedRepetitionMode,
         );
       case AnswerType.sorting:

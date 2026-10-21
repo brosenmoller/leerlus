@@ -99,6 +99,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
   // Focus nodes — kept in sync with their corresponding controller lists.
   late final FocusNode _questionFocusNode;
+
+  // The explanation field shows one line until focused, then grows so long
+  // Markdown explanations can actually be edited.
+  late final FocusNode _explanationFocusNode;
   late final List<FocusNode> _optionFocusNodes;
   late final List<FocusNode> _acceptedAnswerFocusNodes;
   late final List<FocusNode> _sortingFocusNodes;
@@ -325,6 +329,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     }
 
     _questionFocusNode = FocusNode();
+    _explanationFocusNode = FocusNode()
+      ..addListener(() {
+        if (mounted) setState(() {});
+      });
     _optionFocusNodes = List.generate(_optionControllers.length, (_) => FocusNode());
     _acceptedAnswerFocusNodes = List.generate(_acceptedAnswerControllers.length, (_) => FocusNode());
     _sortingFocusNodes = List.generate(_sortingControllers.length, (_) => FocusNode());
@@ -374,6 +382,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     for (final c in _sortingControllers) c.dispose();
     for (final c in _setControllers) c.dispose();
     _questionFocusNode.dispose();
+    _explanationFocusNode.dispose();
     for (final fn in _optionFocusNodes) fn.dispose();
     for (final fn in _acceptedAnswerFocusNodes) fn.dispose();
     for (final fn in _sortingFocusNodes) fn.dispose();
@@ -634,12 +643,21 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
                   const Divider(),
                   const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _explanationController,
-                    onTap: collapseSelectionOnTap(_explanationController),
-                    decoration: InputDecoration(
-                      labelText: l10n.explanationOptional,
-                      border: const OutlineInputBorder(),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 150),
+                    alignment: Alignment.topCenter,
+                    child: TextFormField(
+                      controller: _explanationController,
+                      focusNode: _explanationFocusNode,
+                      onTap: collapseSelectionOnTap(_explanationController),
+                      keyboardType: TextInputType.multiline,
+                      minLines: _explanationFocusNode.hasFocus ? 8 : 1,
+                      maxLines: _explanationFocusNode.hasFocus ? null : 1,
+                      decoration: InputDecoration(
+                        labelText: l10n.explanationOptional,
+                        helperText: l10n.explanationMarkdownHint,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),

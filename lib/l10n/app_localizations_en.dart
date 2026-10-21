@@ -976,6 +976,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explanationOptional => 'Explanation (optional)';
 
   @override
+  String get explanationTitle => 'Explanation';
+
+  @override
+  String get showExplanation => 'Show explanation';
+
+  @override
+  String get closeExplanation => 'Close explanation';
+
+  @override
+  String get explanationMarkdownHint =>
+      'Supports Markdown: ***bold italic***, * lists, ### headings';
+
+  @override
   String get saveQuestion => 'Save Question';
 
   @override

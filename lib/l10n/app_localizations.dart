@@ -1616,6 +1616,30 @@ abstract class AppLocalizations {
   /// **'Explanation (optional)'**
   String get explanationOptional;
 
+  /// No description provided for @explanationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Explanation'**
+  String get explanationTitle;
+
+  /// No description provided for @showExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Show explanation'**
+  String get showExplanation;
+
+  /// No description provided for @closeExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Close explanation'**
+  String get closeExplanation;
+
+  /// No description provided for @explanationMarkdownHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports Markdown: ***bold italic***, * lists, ### headings'**
+  String get explanationMarkdownHint;
+
   /// No description provided for @saveQuestion.
   ///
   /// In en, this message translates to:
