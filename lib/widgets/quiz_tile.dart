@@ -89,6 +89,7 @@ class _QuizTileState extends State<QuizTile> {
     for (final question in questions) {
       await _srsService.setQuestionSrs(question, _isSrsEnabled);
     }
+    if (_isSrsEnabled) await _srsService.releaseNewCards();
   }
 
   @override

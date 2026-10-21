@@ -41,6 +41,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Quick-review batch size; 0 means unlimited (feature off).
   late int _batchSize;
+  late bool _newCardLimitEnabled;
+  late int _newCardLimit;
   late final TextEditingController _defaultLangController;
   final FocusNode _defaultLangFocusNode = FocusNode();
   String? _defaultLangCode;
@@ -57,6 +59,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _animationsEnabled = _settings.animationsEnabled;
     _progressStyle = _settings.sessionProgressStyle;
     _batchSize = _settings.srsBatchSize;
+    _newCardLimitEnabled = _settings.newCardLimitEnabled;
+    _newCardLimit = _settings.srsNewCardLimit;
     _defaultLangCode = _settings.defaultQuizLanguageCode;
     _defaultLangController = TextEditingController(
       text: codeToDisplay(_defaultLangCode),
@@ -165,9 +169,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
-      body: ListView(
+      // Not a lazy ListView: on Windows, children being built and disposed
+      // while scrolling trips the accessibility bridge ("Failed to update
+      // ui::AXTree ... Nodes left pending"). The page is short enough to
+      // build in one go.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
             // ── Language ──────────────────────────────────────────
             DropdownButtonFormField<String?>(
               value: _settings.languageCode,
@@ -528,6 +538,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
 
+            // ── New-question limit ───────────────────────────────
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              clipBehavior: Clip.hardEdge,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(l10n.settingsNewCardLimitToggle),
+                      subtitle: Text(l10n.settingsNewCardLimitToggleDesc),
+                      value: _newCardLimitEnabled,
+                      onChanged: (v) async {
+                        setState(() => _newCardLimitEnabled = v);
+                        await _settings.setNewCardLimitEnabled(v);
+                        // Off releases the whole queue; on starts queueing
+                        // only for cards enrolled from now on.
+                        await SrsService().releaseNewCards();
+                      },
+                    ),
+                    if (_newCardLimitEnabled)
+                      _SrsSliderRow(
+                        key: ValueKey('newcards_$_newCardLimit'),
+                        label: l10n.settingsNewCardLimit,
+                        initialValue: _newCardLimit.toDouble(),
+                        min: 1,
+                        max: 50,
+                        divisions: 49,
+                        formatValue: (v) => l10n.srsQuestionCount(v.round()),
+                        description: l10n.settingsNewCardLimitDesc,
+                        onChangeEnd: (v) async {
+                          setState(() => _newCardLimit = v.round());
+                          await _settings.setSrsNewCardLimit(_newCardLimit);
+                          await SrsService().releaseNewCards();
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
             // ── SRS Algorithm ────────────────────────────────────
             Card(
               margin: const EdgeInsets.only(bottom: 8),
@@ -700,7 +751,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               },
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

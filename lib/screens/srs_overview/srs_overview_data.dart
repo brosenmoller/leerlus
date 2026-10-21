@@ -30,13 +30,14 @@ class SrsFolderNode {
       quizEntries.fold<int>(0, (sum, e) => sum + e.allQuestions.length) +
       subfolders.fold<int>(0, (sum, s) => sum + s.totalCardsRecursive);
 
-  /// The soonest upcoming review across this folder and all descendants — i.e.
-  /// the containing quiz with the shortest "next in" time. Null only if there
-  /// are no SRS questions below (which never happens for a built node).
+  /// The soonest upcoming review across this folder and all descendants, i.e.
+  /// the containing quiz with the shortest "next in" time. Null when every SRS
+  /// question below is still waiting in the new-question queue.
   DateTime? get nextUpcomingRecursive {
     DateTime? best;
     for (final e in quizEntries) {
-      if (best == null || e.nextUpcoming.isBefore(best)) best = e.nextUpcoming;
+      final next = e.nextUpcoming;
+      if (next != null && (best == null || next.isBefore(best))) best = next;
     }
     for (final s in subfolders) {
       final sub = s.nextUpcomingRecursive;
@@ -91,10 +92,16 @@ List<SrsQuizEntry> computeSrsEntries(
         ? null
         : dueDates.reduce((a, b) => a.isBefore(b) ? a : b);
 
-    final upcomingDates =
-        questions.map((q) => srsService.getUserData(q).nextReview);
-    final DateTime nextUpcoming =
-        upcomingDates.reduce((a, b) => a.isBefore(b) ? a : b);
+    // Queued cards have no review scheduled yet, so they don't count here.
+    final upcomingDates = questions
+        .map(srsService.getUserData)
+        .where((d) => !d.queued)
+        .map((d) => d.nextReview);
+    final DateTime? nextUpcoming = upcomingDates.isEmpty
+        ? null
+        : upcomingDates.reduce((a, b) => a.isBefore(b) ? a : b);
+    final queuedCount =
+        questions.where((q) => srsService.getUserData(q).queued).length;
 
     final folderTitle = quiz.parentFolderId != null
         ? questionService.getFolder(quiz.parentFolderId!)?.title
@@ -108,6 +115,7 @@ List<SrsQuizEntry> computeSrsEntries(
       allQuestions: questions,
       oldestDue: oldestDue,
       nextUpcoming: nextUpcoming,
+      queuedCount: queuedCount,
     ));
   }
 
@@ -117,7 +125,13 @@ List<SrsQuizEntry> computeSrsEntries(
     if (aDue && bDue) return a.oldestDue!.compareTo(b.oldestDue!);
     if (aDue) return -1;
     if (bDue) return 1;
-    return a.nextUpcoming.compareTo(b.nextUpcoming);
+    // Fully queued quizzes (nothing scheduled yet) go last.
+    final aNext = a.nextUpcoming;
+    final bNext = b.nextUpcoming;
+    if (aNext == null || bNext == null) {
+      return (aNext == null ? 1 : 0) - (bNext == null ? 1 : 0);
+    }
+    return aNext.compareTo(bNext);
   });
 
   return entries;

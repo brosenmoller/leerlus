@@ -689,6 +689,28 @@
   "settingsQuickReviewSize": "Quick review size",
   "settingsQuickReviewSizeDesc": "How many questions a quick session contains.",
   "settingsQuickReviewSizeUnlimited": "Unlimited",
+  "settingsNewCardLimitToggle": "Limit new questions",
+  "settingsNewCardLimitToggleDesc": "Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.",
+  "settingsNewCardLimit": "New questions per day",
+  "settingsNewCardLimitDesc": "At most this many new questions are added each day, and never more than this many unstudied ones at once.",
+  "srsNewQueued": "{count, plural, =1{1 new question queued} other{{count} new questions queued}}",
+  "@srsNewQueued": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "srsReleaseBatch": "Release {count}",
+  "@srsReleaseBatch": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "srsQueuedTag": "{count} queued",
+  "@srsQueuedTag": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "settingsAnimations": "Animations",
   "settingsAnimationsSubtitle": "Show confetti and other visual effects",
   "settingsSessionProgress": "Session progress",

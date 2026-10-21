@@ -143,7 +143,21 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
     );
   }
 
+  /// True while [_save] runs. It awaits several writes before popping, and a
+  /// second click or Ctrl+S in that window would insert the quiz again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _persist();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _persist() async {
     if (!_formKey.currentState!.validate()) return;
     final title = _titleController.text.trim();
     final languageCode = displayToCode(_languageController.text);

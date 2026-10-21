@@ -1363,6 +1363,41 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsQuickReviewSizeUnlimited => 'Onbeperkt';
 
   @override
+  String get settingsNewCardLimitToggle => 'Nieuwe vragen beperken';
+
+  @override
+  String get settingsNewCardLimitToggleDesc =>
+      'Nieuw toegevoegde herhalingsvragen wachten in een wachtrij en komen er een paar tegelijk bij.';
+
+  @override
+  String get settingsNewCardLimit => 'Nieuwe vragen per dag';
+
+  @override
+  String get settingsNewCardLimitDesc =>
+      'Er komen per dag hooguit zoveel nieuwe vragen bij, en nooit meer dan zoveel ongeoefende tegelijk.';
+
+  @override
+  String srsNewQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nieuwe vragen in de wachtrij',
+      one: '1 nieuwe vraag in de wachtrij',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsReleaseBatch(int count) {
+    return '$count vrijgeven';
+  }
+
+  @override
+  String srsQueuedTag(int count) {
+    return '$count in wachtrij';
+  }
+
+  @override
   String get settingsAnimations => 'Animaties';
 
   @override

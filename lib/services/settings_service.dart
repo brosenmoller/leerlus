@@ -153,6 +153,48 @@ class SettingsService {
   /// would be true for `0` and split every card.
   bool get quickReviewEnabled => srsBatchSize > 0;
 
+  // ── New-question limit ───────────────────────────────────────────────────
+
+  static const _kNewCardLimit = 'srs_new_card_limit';
+  static const _kNewCardLimitEnabled = 'srs_new_card_limit_enabled';
+  static const _kNewReleaseDay = 'srs_new_release_day';
+  static const _kNewReleasedToday = 'srs_new_released_today';
+  static const defaultNewCardLimit = 10;
+
+  /// At most this many never-studied cards are released into rotation per
+  /// day, and at most this many are active at once. See
+  /// [SrsService.releaseNewCards].
+  int get srsNewCardLimit =>
+      (_box.get(_kNewCardLimit) as int?) ?? defaultNewCardLimit;
+
+  Future<void> setSrsNewCardLimit(int value) => _box.put(_kNewCardLimit, value);
+
+  /// Kept apart from [srsNewCardLimit] so switching the limit off and back on
+  /// remembers the chosen number.
+  bool get newCardLimitEnabled =>
+      (_box.get(_kNewCardLimitEnabled) as bool?) ?? true;
+
+  Future<void> setNewCardLimitEnabled(bool value) =>
+      _box.put(_kNewCardLimitEnabled, value);
+
+  /// Cards auto-released today. Local on purpose: the synced `queued` flag
+  /// already caps the active pool across devices.
+  int get newCardsReleasedToday =>
+      _box.get(_kNewReleaseDay) == _dayKey(DateTime.now())
+          ? (_box.get(_kNewReleasedToday) as int?) ?? 0
+          : 0;
+
+  Future<void> addNewCardsReleasedToday(int count) async {
+    final total = newCardsReleasedToday + count;
+    await _box.put(_kNewReleaseDay, _dayKey(DateTime.now()));
+    await _box.put(_kNewReleasedToday, total);
+  }
+
+  static String _dayKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
   // ── Session progress indicator ───────────────────────────────────────────
 
   static const _kSessionProgressStyle = 'session_progress_style';

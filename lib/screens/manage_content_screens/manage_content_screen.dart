@@ -26,17 +26,14 @@ class ManageContentScreen extends StatefulWidget {
 class _ManageContentScreenState extends State<ManageContentScreen> {
   AppDatabase get db => widget.db;
 
-  /// Whether any content packs are listed in the asset index. Null while loading.
-
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   bool _searching = false;
   String _query = '';
 
-  @override
-  void initState() {
-    super.initState();
-  }
+  /// The import/export flow currently running, or null when idle. Blocks a
+  /// second click while the native file dialog is still slow to appear.
+  _LusAction? _busyAction;
 
   @override
   void dispose() {
@@ -118,14 +115,24 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
                   onPressed: _startSearch,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.upload_file),
+                  icon: _busyAction == _LusAction.import
+                      ? const _BusyIcon()
+                      : const Icon(Icons.upload_file),
                   tooltip: l10n.importJsonTooltip,
-                  onPressed: () => _importJson(context),
+                  onPressed: _busyAction != null
+                      ? null
+                      : () => _runExclusive(
+                          _LusAction.import, () => _importJson(context)),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.download),
+                  icon: _busyAction == _LusAction.export
+                      ? const _BusyIcon()
+                      : const Icon(Icons.download),
                   tooltip: l10n.exportJsonTooltip,
-                  onPressed: () => _exportJson(context),
+                  onPressed: _busyAction != null
+                      ? null
+                      : () => _runExclusive(
+                          _LusAction.export, () => _exportJson(context)),
                 ),
               ],
       ),
@@ -164,6 +171,20 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
     );
   }
 
+  /// Runs [run] unless an import/export is already in progress. The early
+  /// return also catches a second click landing before the rebuild disables
+  /// the buttons.
+  Future<void> _runExclusive(
+      _LusAction action, Future<void> Function() run) async {
+    if (_busyAction != null) return;
+    setState(() => _busyAction = action);
+    try {
+      await run();
+    } finally {
+      if (mounted) setState(() => _busyAction = null);
+    }
+  }
+
   // ── .lus export ─────────────────────────────────────────────────
 
   Future<void> _exportJson(BuildContext context) => runLusExport(
@@ -190,4 +211,21 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
       startImport: db.startImportFromLus,
     );
   }
+}
+
+enum _LusAction { import, export }
+
+/// Icon-sized spinner shown on the pressed import/export button.
+class _BusyIcon extends StatelessWidget {
+  const _BusyIcon();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 24,
+        height: 24,
+        child: Padding(
+          padding: EdgeInsets.all(2),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
 }

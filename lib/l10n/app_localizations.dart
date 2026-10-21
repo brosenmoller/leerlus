@@ -2126,6 +2126,48 @@ abstract class AppLocalizations {
   /// **'Unlimited'**
   String get settingsQuickReviewSizeUnlimited;
 
+  /// No description provided for @settingsNewCardLimitToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit new questions'**
+  String get settingsNewCardLimitToggle;
+
+  /// No description provided for @settingsNewCardLimitToggleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.'**
+  String get settingsNewCardLimitToggleDesc;
+
+  /// No description provided for @settingsNewCardLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'New questions per day'**
+  String get settingsNewCardLimit;
+
+  /// No description provided for @settingsNewCardLimitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'At most this many new questions are added each day, and never more than this many unstudied ones at once.'**
+  String get settingsNewCardLimitDesc;
+
+  /// No description provided for @srsNewQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new question queued} other{{count} new questions queued}}'**
+  String srsNewQueued(int count);
+
+  /// No description provided for @srsReleaseBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Release {count}'**
+  String srsReleaseBatch(int count);
+
+  /// No description provided for @srsQueuedTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} queued'**
+  String srsQueuedTag(int count);
+
   /// No description provided for @settingsAnimations.
   ///
   /// In en, this message translates to:

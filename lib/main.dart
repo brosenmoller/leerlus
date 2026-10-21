@@ -41,12 +41,15 @@ void main() async {
   final notificationService = NotificationService();
   final streakService = StreakService();
 
+  // Settings first: SRS enrollment reads the new-question limit.
+  await settingsService.init();
   await srsService.init();
   await questionService.init(db);
   // Back-fill SRS enrollment for questions added to already-enabled quizzes.
   await srsService.reconcileQuizEnrollment();
+  // Daily top-up of the new-question queue.
+  await srsService.releaseNewCards();
   await favoritesService.init();
-  await settingsService.init();
   await notificationService.init();
   await streakService.init();
   await StatisticsService().init();

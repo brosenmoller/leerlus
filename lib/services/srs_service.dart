@@ -58,14 +58,24 @@ class SrsService {
     return userData;
   }
 
+  /// The stored entry for [questionId], or null when it has no SRS data yet.
+  UserQuestionData? getStoredUserData(String questionId) => _box.get(questionId);
+
   /// Sets the User Data's spacedRepetitionEnabled for this question to 'enabled'
   Future<void> setQuestionSrs(QuestionData question, bool enabled) async {
     final userData = getUserData(question);
     userData.spacedRepetitionEnabled = enabled;
     userData.enrollmentChangedAt = DateTime.now();
+    userData.queued = enabled && _shouldQueue(userData);
     await _box.put(question.id, userData);
     enrollmentRevision.value++;
   }
+
+  /// A freshly enrolled card waits in the new-question queue when the limit is
+  /// on and it has never been studied. Re-enrolling a studied card keeps it in
+  /// rotation.
+  bool _shouldQueue(UserQuestionData data) =>
+      SettingsService().newCardLimitEnabled && !data.hasProgress;
 
   /// Enroll [questionId] in SRS iff its quiz already has SRS enabled (any other
   /// question in the quiz is enrolled). Call right after inserting a new question.
@@ -85,7 +95,9 @@ class SrsService {
         );
     data.spacedRepetitionEnabled = true;
     data.enrollmentChangedAt = DateTime.now();
+    data.queued = _shouldQueue(data);
     await _box.put(questionId, data);
+    await releaseNewCards();
   }
 
   /// Back-fill: ensure every question in an SRS-enabled quiz is itself enrolled.
@@ -109,11 +121,94 @@ class SrsService {
             );
         entry.spacedRepetitionEnabled = true;
         entry.enrollmentChangedAt = DateTime.now();
+        entry.queued = _shouldQueue(entry);
         await _box.put(id, entry);
         changed++;
       }
     }
+    if (changed > 0) await releaseNewCards();
     return changed;
+  }
+
+  // ── New-question queue ────────────────────────────────────────────────────
+
+  /// Enrolled cards still waiting in the new-question queue.
+  int get queuedCount => _box.values
+      .where((d) => d.spacedRepetitionEnabled && d.queued)
+      .length;
+
+  /// Moves queued never-studied cards into rotation.
+  ///
+  /// - Limit off: releases the whole queue.
+  /// - [manual]: releases the next batch of `limit` cards, ignoring the daily
+  ///   budget and leaving it untouched.
+  /// - Otherwise (the daily top-up): releases at most `limit` cards per day,
+  ///   and only enough to bring the active never-studied pool back up to
+  ///   `limit`, so unstudied new cards never pile up.
+  ///
+  /// Idempotent within a day, so it is safe to call on every screen visit.
+  /// Returns the number of cards released.
+  Future<int> releaseNewCards({bool manual = false}) async {
+    final settings = SettingsService();
+    final queue = _queueInOrder();
+    if (queue.isEmpty) return 0;
+
+    final int count;
+    if (!settings.newCardLimitEnabled) {
+      count = queue.length;
+    } else {
+      final limit = settings.srsNewCardLimit;
+      if (manual) {
+        count = limit;
+      } else {
+        final activeNew = _box.values
+            .where((d) =>
+                d.spacedRepetitionEnabled && !d.queued && !d.hasProgress)
+            .length;
+        final budget = limit - settings.newCardsReleasedToday;
+        final room = limit - activeNew;
+        count = budget < room ? budget : room;
+      }
+    }
+    if (count <= 0) return 0;
+
+    final now = DateTime.now();
+    final released = queue.take(count).toList();
+    for (final data in released) {
+      data.queued = false;
+      data.nextReview = now;
+      await _box.put(data.questionId, data);
+    }
+    if (!manual && settings.newCardLimitEnabled) {
+      await settings.addNewCardsReleasedToday(released.length);
+    }
+    enrollmentRevision.value++;
+    return released.length;
+  }
+
+  /// Queued cards, oldest enrollment first. Ties (a whole quiz enrolled at
+  /// once) keep the quiz's own question order.
+  List<UserQuestionData> _queueInOrder() {
+    final queue = _box.values
+        .where((d) => d.spacedRepetitionEnabled && d.queued)
+        .toList();
+    if (queue.isEmpty) return queue;
+
+    final position = <String, int>{};
+    for (final quiz in _questionService.getAllQuizzes()) {
+      for (final id in quiz.questionIds) {
+        position.putIfAbsent(id, () => position.length);
+      }
+    }
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    queue.sort((a, b) {
+      final byTime = (a.enrollmentChangedAt ?? epoch)
+          .compareTo(b.enrollmentChangedAt ?? epoch);
+      if (byTime != 0) return byTime;
+      return (position[a.questionId] ?? position.length)
+          .compareTo(position[b.questionId] ?? position.length);
+    });
+    return queue;
   }
 
   /// Puts the Updated User Data into Hive
@@ -214,7 +309,7 @@ class SrsService {
   /// nothing. See [upsertUserData] for the resolution rules.
   UserQuestionData _mergeSrs(
       UserQuestionData existing, UserQuestionData incoming) {
-    bool hasProgress(UserQuestionData d) => d.streak > 0 || d.intervalSeconds > 0;
+    bool hasProgress(UserQuestionData d) => d.hasProgress;
     final incomingNewer = incoming.lastReviewed.isAfter(existing.lastReviewed);
 
     final bool scheduleFromIncoming;
@@ -246,11 +341,18 @@ class SrsService {
     final DateTime? enrollmentChangedAt =
         enrollFromIncoming ? incomingEnroll : existingEnroll;
 
-    if (!scheduleFromIncoming && enabled == existing.spacedRepetitionEnabled) {
+    final schedule = scheduleFromIncoming ? incoming : existing;
+
+    // A release on either device wins, and a studied card is never queued.
+    final bool queued =
+        existing.queued && incoming.queued && !hasProgress(schedule);
+
+    if (!scheduleFromIncoming &&
+        enabled == existing.spacedRepetitionEnabled &&
+        queued == existing.queued) {
       return existing; // nothing the incoming entry brings changes our copy
     }
 
-    final schedule = scheduleFromIncoming ? incoming : existing;
     return UserQuestionData(
       questionId: existing.questionId,
       streak: schedule.streak,
@@ -260,6 +362,7 @@ class SrsService {
       nextReview: schedule.nextReview,
       spacedRepetitionEnabled: enabled,
       enrollmentChangedAt: enrollmentChangedAt,
+      queued: queued,
     );
   }
 

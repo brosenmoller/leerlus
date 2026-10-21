@@ -1038,7 +1038,21 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     }
   }
 
+  /// True while [_save] runs. It awaits several writes before popping, and a
+  /// second click or Ctrl+S in that window would insert the question again.
+  bool _saving = false;
+
   Future<void> _save() async {
+    if (_saving) return;
+    _saving = true;
+    try {
+      await _persist();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _persist() async {
     if (!_formKey.currentState!.validate()) return;
 
     final l10n = AppLocalizations.of(context);

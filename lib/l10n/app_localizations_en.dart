@@ -1356,6 +1356,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsQuickReviewSizeUnlimited => 'Unlimited';
 
   @override
+  String get settingsNewCardLimitToggle => 'Limit new questions';
+
+  @override
+  String get settingsNewCardLimitToggleDesc =>
+      'Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.';
+
+  @override
+  String get settingsNewCardLimit => 'New questions per day';
+
+  @override
+  String get settingsNewCardLimitDesc =>
+      'At most this many new questions are added each day, and never more than this many unstudied ones at once.';
+
+  @override
+  String srsNewQueued(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new questions queued',
+      one: '1 new question queued',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsReleaseBatch(int count) {
+    return 'Release $count';
+  }
+
+  @override
+  String srsQueuedTag(int count) {
+    return '$count queued';
+  }
+
+  @override
   String get settingsAnimations => 'Animations';
 
   @override

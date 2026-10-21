@@ -23,6 +23,7 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
       intervalSeconds: fields[3] as double,
       spacedRepetitionEnabled: fields[6] as bool,
       enrollmentChangedAt: fields[7] as DateTime?,
+      queued: fields[8] == null ? false : fields[8] as bool,
       lastReviewed: fields[4] as DateTime?,
       nextReview: fields[5] as DateTime?,
     );
@@ -31,7 +32,7 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
   @override
   void write(BinaryWriter writer, UserQuestionData obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(9)
       ..writeByte(0)
       ..write(obj.questionId)
       ..writeByte(1)
@@ -47,7 +48,9 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
       ..writeByte(6)
       ..write(obj.spacedRepetitionEnabled)
       ..writeByte(7)
-      ..write(obj.enrollmentChangedAt);
+      ..write(obj.enrollmentChangedAt)
+      ..writeByte(8)
+      ..write(obj.queued);
   }
 
   @override

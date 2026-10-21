@@ -117,6 +117,7 @@ class _FolderTileState extends State<FolderTile> {
       for (final question in questions) {
         await _srsService.setQuestionSrs(question, target);
       }
+      if (target) await _srsService.releaseNewCards();
     } finally {
       _toggling = false;
     }

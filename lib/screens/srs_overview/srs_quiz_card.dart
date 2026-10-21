@@ -24,7 +24,12 @@ class SrsQuizEntry {
   final List<QuestionData> dueQuestions;
   final List<QuestionData> allQuestions;
   final DateTime? oldestDue;
-  final DateTime nextUpcoming;
+
+  /// Soonest scheduled review, or null when every card is still queued.
+  final DateTime? nextUpcoming;
+
+  /// Cards waiting in the new-question queue.
+  final int queuedCount;
 
   const SrsQuizEntry({
     required this.quiz,
@@ -34,6 +39,7 @@ class SrsQuizEntry {
     required this.allQuestions,
     required this.oldestDue,
     required this.nextUpcoming,
+    this.queuedCount = 0,
   });
 }
 
@@ -74,15 +80,18 @@ class SrsQuizCard extends StatelessWidget {
     // IntrinsicHeight, which Flutter does not support.
     final wide = MediaQuery.sizeOf(context).width > 450;
 
-    final String timeLabel;
+    final String? timeLabel;
+    final nextUpcoming = entry.nextUpcoming;
     if (hasDue) {
       final overdue = DateTime.now().difference(entry.oldestDue!);
       timeLabel = wide
           ? l10n.srsOldestOverdue(_fmt(overdue, l10n))
           : _fmt(overdue, l10n);
-    } else {
-      final until = entry.nextUpcoming.difference(DateTime.now());
+    } else if (nextUpcoming != null) {
+      final until = nextUpcoming.difference(DateTime.now());
       timeLabel = l10n.srsNextIn(_fmt(until, l10n));
+    } else {
+      timeLabel = null;
     }
 
     return Padding(
@@ -143,10 +152,17 @@ class SrsQuizCard extends StatelessWidget {
                                       ? colorScheme.error
                                       : colorScheme.outline,
                                 ),
-                                SrsTag(
-                                  label: timeLabel,
-                                  color: timeColor,
-                                ),
+                                if (timeLabel != null)
+                                  SrsTag(
+                                    label: timeLabel,
+                                    color: timeColor,
+                                  ),
+                                if (entry.queuedCount > 0)
+                                  SrsTag(
+                                    label: l10n.srsQueuedTag(entry.queuedCount),
+                                    icon: Icons.inbox_outlined,
+                                    color: colorScheme.outline,
+                                  ),
                               ],
                             ),
                           ),

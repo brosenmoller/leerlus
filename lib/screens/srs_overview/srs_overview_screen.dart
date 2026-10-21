@@ -37,6 +37,19 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    _topUpNewCards();
+  }
+
+  /// Daily top-up of the new-question queue. Cheap and idempotent within a
+  /// day, so it runs on open and whenever a pushed screen returns.
+  Future<void> _topUpNewCards() async {
+    final released = await srsService.releaseNewCards();
+    if (released > 0 && mounted) setState(() {});
+  }
+
+  Future<void> _releaseBatch() async {
+    await srsService.releaseNewCards(manual: true);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -118,6 +131,11 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
             ),
           ),
 
+          if (srsService.queuedCount > 0)
+            SliverToBoxAdapter(
+              child: _centered(child: _buildQueueRow(colorScheme, l10n)),
+            ),
+
           if (entries.isEmpty)
             SliverFillRemaining(
               child: Center(child: Text(l10n.srsNoQuestions)),
@@ -136,6 +154,38 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
             child: SafeArea(
               child: _buildViewToggle(colorScheme, l10n),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Deliberately quiet: a muted line, not a card, so it never competes with
+  /// the due reviews.
+  Widget _buildQueueRow(ColorScheme colorScheme, AppLocalizations l10n) {
+    final queued = srsService.queuedCount;
+    final settings = SettingsService();
+    final batch = settings.newCardLimitEnabled
+        ? settings.srsNewCardLimit.clamp(1, queued)
+        : queued;
+    final style = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: colorScheme.outline);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(Icons.inbox_outlined, size: 16, color: colorScheme.outline),
+          const SizedBox(width: 6),
+          Expanded(child: Text(l10n.srsNewQueued(queued), style: style)),
+          TextButton(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              textStyle: Theme.of(context).textTheme.bodySmall,
+            ),
+            onPressed: _releaseBatch,
+            child: Text(l10n.srsReleaseBatch(batch)),
           ),
         ],
       ),
@@ -265,6 +315,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
       ),
     ).then((_) {
       if (mounted) setState(() {});
+      _topUpNewCards();
     });
   }
 
@@ -286,6 +337,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
       ),
     ).then((_) {
       if (mounted) setState(() {});
+      _topUpNewCards();
     });
   }
 
@@ -297,6 +349,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
       ),
     ).then((_) {
       if (mounted) setState(() {});
+      _topUpNewCards();
     });
   }
 

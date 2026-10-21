@@ -32,6 +32,12 @@ class UserQuestionData extends HiveObject {
   @HiveField(7)
   DateTime? enrollmentChangedAt;
 
+  /// Enrolled but held back by the new-question limit: a never-studied card
+  /// waiting in the queue. Queued cards are never due until released (see
+  /// [SrsService.releaseNewCards]).
+  @HiveField(8, defaultValue: false)
+  bool queued;
+
   UserQuestionData({
     required this.questionId,
     this.streak = 0,
@@ -39,6 +45,7 @@ class UserQuestionData extends HiveObject {
     this.intervalSeconds = 0,
     this.spacedRepetitionEnabled = false,
     this.enrollmentChangedAt,
+    this.queued = false,
     DateTime? lastReviewed,
     DateTime? nextReview,
   })  : lastReviewed = lastReviewed ?? DateTime.now(),
@@ -52,6 +59,7 @@ class UserQuestionData extends HiveObject {
       intervalSeconds: intervalSeconds,
       spacedRepetitionEnabled: spacedRepetitionEnabled,
       enrollmentChangedAt: enrollmentChangedAt,
+      queued: queued,
       lastReviewed: lastReviewed,
       nextReview: nextReview,
     );
@@ -131,13 +139,16 @@ class UserQuestionData extends HiveObject {
     nextReview = now.add(intervalDuration);
   }
 
+  /// True once the card has been answered at least once.
+  bool get hasProgress => streak > 0 || intervalSeconds > 0;
+
   bool get isDue =>
-      spacedRepetitionEnabled && nextReview.isBefore(DateTime.now());
+      spacedRepetitionEnabled && !queued && nextReview.isBefore(DateTime.now());
 
   @override
   String toString() {
     return 'UserQuestionData(questionId: $questionId, spacedRepetitionEnabled: $spacedRepetitionEnabled, '
-        'enrollmentChangedAt: $enrollmentChangedAt, '
+        'enrollmentChangedAt: $enrollmentChangedAt, queued: $queued, '
         'streak: $streak, intervalSeconds: $intervalSeconds, nextReview: $nextReview)';
   }
 }

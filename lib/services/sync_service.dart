@@ -1221,6 +1221,7 @@ class SyncService {
         'nextReview': data.nextReview.toIso8601String(),
         'spacedRepetitionEnabled': data.spacedRepetitionEnabled,
         'enrollmentChangedAt': data.enrollmentChangedAt?.toIso8601String(),
+        'queued': data.queued,
       });
     }
     return out;
@@ -1612,6 +1613,11 @@ class SyncService {
     for (final srsJson in srsData) {
       final questionId = srsJson['questionId'] as String;
       if (await _db!.getQuestionById(questionId) == null) continue;
+      // A peer on an older build sends no `queued`; keep our own state rather
+      // than letting "release wins" flush the local queue.
+      final queued = srsJson['queued'] as bool? ??
+          SrsService().getStoredUserData(questionId)?.queued ??
+          false;
       entries.add(UserQuestionData(
         questionId: questionId,
         streak: (srsJson['streak'] as num).toInt(),
@@ -1621,6 +1627,7 @@ class SyncService {
         enrollmentChangedAt: srsJson['enrollmentChangedAt'] != null
             ? DateTime.parse(srsJson['enrollmentChangedAt'] as String)
             : null,
+        queued: queued,
         lastReviewed: DateTime.parse(srsJson['lastReviewed'] as String),
         nextReview: DateTime.parse(srsJson['nextReview'] as String),
       ));
