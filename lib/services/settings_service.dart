@@ -64,7 +64,11 @@ class SettingsService {
   static const _kEaseEasy = 'srs_ease_easy';
   static const _kInitialEase = 'srs_initial_ease';
   static const _kMaxDays = 'srs_max_days';
-  static const _kEasyMin = 'srs_easy_min_days';
+  static const _kHardMult = 'srs_hard_mult';
+  static const _kEasyBonus = 'srs_easy_bonus';
+  static const _kHardStartMin = 'srs_hard_start_min';
+  static const _kGoodStartDays = 'srs_good_start_days';
+  static const _kEasyStartDays = 'srs_easy_start_days';
 
   SrsSettings get srsSettings => SrsSettings(
     lapseMultiplier:
@@ -81,8 +85,16 @@ class SettingsService {
         (_box.get(_kInitialEase) as double?) ?? SrsSettings.defaultInitialEase,
     maxIntervalDays:
         (_box.get(_kMaxDays) as int?) ?? SrsSettings.defaultMaxIntervalDays,
-    easyMinIntervalDays: (_box.get(_kEasyMin) as int?) ??
-        SrsSettings.defaultEasyMinIntervalDays,
+    hardMultiplier:
+        (_box.get(_kHardMult) as double?) ?? SrsSettings.defaultHardMultiplier,
+    easyBonus:
+        (_box.get(_kEasyBonus) as double?) ?? SrsSettings.defaultEasyBonus,
+    hardStartMinutes: (_box.get(_kHardStartMin) as int?) ??
+        SrsSettings.defaultHardStartMinutes,
+    goodStartDays:
+        (_box.get(_kGoodStartDays) as int?) ?? SrsSettings.defaultGoodStartDays,
+    easyStartDays:
+        (_box.get(_kEasyStartDays) as int?) ?? SrsSettings.defaultEasyStartDays,
   );
 
   Future<void> setSrsSettings(SrsSettings s) async {
@@ -93,7 +105,11 @@ class SettingsService {
     await _box.put(_kEaseEasy, s.easeEasy);
     await _box.put(_kInitialEase, s.initialEase);
     await _box.put(_kMaxDays, s.maxIntervalDays);
-    await _box.put(_kEasyMin, s.easyMinIntervalDays);
+    await _box.put(_kHardMult, s.hardMultiplier);
+    await _box.put(_kEasyBonus, s.easyBonus);
+    await _box.put(_kHardStartMin, s.hardStartMinutes);
+    await _box.put(_kGoodStartDays, s.goodStartDays);
+    await _box.put(_kEasyStartDays, s.easyStartDays);
   }
 
   // ── Default quiz language ─────────────────────────────────────────────────
@@ -221,7 +237,13 @@ class SettingsService {
       _kEaseEasy,
       _kInitialEase,
       _kMaxDays,
-      _kEasyMin,
+      _kHardMult,
+      _kEasyBonus,
+      _kHardStartMin,
+      _kGoodStartDays,
+      _kEasyStartDays,
+      // Retired setting (replaced by the easy start interval).
+      'srs_easy_min_days',
     ]) {
       await _box.delete(key);
     }

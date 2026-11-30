@@ -37,9 +37,9 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   int correctAnswers = 0;
 
   /// Questions answered "Again" this session. They are force-carried into the
-  /// continue pool: [SrsService.updateAfterAnswer] applies `lapseMultiplier` to
-  /// the current interval, so a lapsed card is rescheduled hours-to-days out
-  /// and `getDueQuestions` would otherwise drop it right back out.
+  /// continue pool: a lapsed card is only due again after a short relearn step
+  /// (1 to 10 minutes), so when the session ends quickly `getDueQuestions`
+  /// would otherwise leave it out.
   final Set<String> _againIds = {};
 
   @override

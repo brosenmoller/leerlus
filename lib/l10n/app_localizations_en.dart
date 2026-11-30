@@ -77,7 +77,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get srsAlgoLapseDesc =>
-      'On \"Again\", keep this fraction of the card\'s current interval.';
+      'On \"Again\", keep this fraction of the card\'s interval. After relearning, the card continues from there.';
 
   @override
   String get srsAlgoAgainPenalty => 'Again - ease penalty';
@@ -106,14 +106,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srsAlgoEasyDesc => 'How much the ease factor rises on \"Easy\".';
 
   @override
-  String get srsAlgoEasyMinInterval => 'Easy - min. interval';
+  String get srsAlgoHardStart => 'Hard - start interval';
 
   @override
-  String get srsAlgoEasyMinIntervalDesc =>
-      'Minimum next-review interval when pressing Easy. Prevents small intervals from multiplying into hours instead of days. Set to Off to disable.';
+  String get srsAlgoHardStartDesc =>
+      'How soon a card you are still learning comes back on \"Hard\". Also the shortest interval Hard can give.';
 
   @override
-  String get srsAlgoEasyMinOff => 'Off';
+  String get srsAlgoGoodStart => 'Good - start interval';
+
+  @override
+  String get srsAlgoGoodStartDesc =>
+      'Interval when a new card is first answered \"Good\". Also the shortest interval Good can give.';
+
+  @override
+  String get srsAlgoEasyStart => 'Easy - start interval';
+
+  @override
+  String get srsAlgoEasyStartDesc =>
+      'Interval when a new card is first answered \"Easy\". Also the shortest interval Easy can give.';
+
+  @override
+  String get srsAlgoHardMultiplier => 'Hard - interval multiplier';
+
+  @override
+  String get srsAlgoHardMultiplierDesc =>
+      'On \"Hard\", the interval is multiplied by this, so the card comes back sooner than last time.';
+
+  @override
+  String get srsAlgoEasyMultiplier => 'Easy - interval multiplier';
+
+  @override
+  String get srsAlgoEasyMultiplierDesc =>
+      'On \"Easy\", the interval grows by this much extra on top of the ease factor.';
 
   @override
   String get srsAlgoInitialEase => 'Initial ease factor';

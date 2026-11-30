@@ -233,7 +233,7 @@ abstract class AppLocalizations {
   /// No description provided for @srsAlgoLapseDesc.
   ///
   /// In en, this message translates to:
-  /// **'On \"Again\", keep this fraction of the card\'s current interval.'**
+  /// **'On \"Again\", keep this fraction of the card\'s interval. After relearning, the card continues from there.'**
   String get srsAlgoLapseDesc;
 
   /// No description provided for @srsAlgoAgainPenalty.
@@ -284,23 +284,65 @@ abstract class AppLocalizations {
   /// **'How much the ease factor rises on \"Easy\".'**
   String get srsAlgoEasyDesc;
 
-  /// No description provided for @srsAlgoEasyMinInterval.
+  /// No description provided for @srsAlgoHardStart.
   ///
   /// In en, this message translates to:
-  /// **'Easy - min. interval'**
-  String get srsAlgoEasyMinInterval;
+  /// **'Hard - start interval'**
+  String get srsAlgoHardStart;
 
-  /// No description provided for @srsAlgoEasyMinIntervalDesc.
+  /// No description provided for @srsAlgoHardStartDesc.
   ///
   /// In en, this message translates to:
-  /// **'Minimum next-review interval when pressing Easy. Prevents small intervals from multiplying into hours instead of days. Set to Off to disable.'**
-  String get srsAlgoEasyMinIntervalDesc;
+  /// **'How soon a card you are still learning comes back on \"Hard\". Also the shortest interval Hard can give.'**
+  String get srsAlgoHardStartDesc;
 
-  /// No description provided for @srsAlgoEasyMinOff.
+  /// No description provided for @srsAlgoGoodStart.
   ///
   /// In en, this message translates to:
-  /// **'Off'**
-  String get srsAlgoEasyMinOff;
+  /// **'Good - start interval'**
+  String get srsAlgoGoodStart;
+
+  /// No description provided for @srsAlgoGoodStartDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval when a new card is first answered \"Good\". Also the shortest interval Good can give.'**
+  String get srsAlgoGoodStartDesc;
+
+  /// No description provided for @srsAlgoEasyStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy - start interval'**
+  String get srsAlgoEasyStart;
+
+  /// No description provided for @srsAlgoEasyStartDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Interval when a new card is first answered \"Easy\". Also the shortest interval Easy can give.'**
+  String get srsAlgoEasyStartDesc;
+
+  /// No description provided for @srsAlgoHardMultiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Hard - interval multiplier'**
+  String get srsAlgoHardMultiplier;
+
+  /// No description provided for @srsAlgoHardMultiplierDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'On \"Hard\", the interval is multiplied by this, so the card comes back sooner than last time.'**
+  String get srsAlgoHardMultiplierDesc;
+
+  /// No description provided for @srsAlgoEasyMultiplier.
+  ///
+  /// In en, this message translates to:
+  /// **'Easy - interval multiplier'**
+  String get srsAlgoEasyMultiplier;
+
+  /// No description provided for @srsAlgoEasyMultiplierDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'On \"Easy\", the interval grows by this much extra on top of the ease factor.'**
+  String get srsAlgoEasyMultiplierDesc;
 
   /// No description provided for @srsAlgoInitialEase.
   ///

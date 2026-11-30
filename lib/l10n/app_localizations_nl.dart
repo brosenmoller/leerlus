@@ -77,7 +77,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get srsAlgoLapseDesc =>
-      'Bij \"Opnieuw\" wordt dit deel van het huidige interval bewaard.';
+      'Bij \"Opnieuw\" wordt dit deel van het interval bewaard. Na het opnieuw leren gaat de kaart daar verder.';
 
   @override
   String get srsAlgoAgainPenalty => 'Opnieuw - gemakspenalty';
@@ -108,14 +108,39 @@ class AppLocalizationsNl extends AppLocalizations {
       'Hoeveel de gemaksfactor stijgt bij \"Makkelijk\".';
 
   @override
-  String get srsAlgoEasyMinInterval => 'Makkelijk - min. interval';
+  String get srsAlgoHardStart => 'Moeilijk - startinterval';
 
   @override
-  String get srsAlgoEasyMinIntervalDesc =>
-      'Minimale interval bij \"Makkelijk\". Voorkomt dat kleine intervallen vermenigvuldigen tot uren in plaats van dagen. Zet op Uit om te deactiveren.';
+  String get srsAlgoHardStartDesc =>
+      'Hoe snel een kaart die je nog aan het leren bent terugkomt bij \"Moeilijk\". Ook het kortste interval dat Moeilijk kan geven.';
 
   @override
-  String get srsAlgoEasyMinOff => 'Uit';
+  String get srsAlgoGoodStart => 'Goed - startinterval';
+
+  @override
+  String get srsAlgoGoodStartDesc =>
+      'Interval wanneer een nieuwe kaart voor het eerst met \"Goed\" wordt beantwoord. Ook het kortste interval dat Goed kan geven.';
+
+  @override
+  String get srsAlgoEasyStart => 'Makkelijk - startinterval';
+
+  @override
+  String get srsAlgoEasyStartDesc =>
+      'Interval wanneer een nieuwe kaart voor het eerst met \"Makkelijk\" wordt beantwoord. Ook het kortste interval dat Makkelijk kan geven.';
+
+  @override
+  String get srsAlgoHardMultiplier => 'Moeilijk - intervalfactor';
+
+  @override
+  String get srsAlgoHardMultiplierDesc =>
+      'Bij \"Moeilijk\" wordt het interval hiermee vermenigvuldigd, zodat de kaart eerder terugkomt dan de vorige keer.';
+
+  @override
+  String get srsAlgoEasyMultiplier => 'Makkelijk - intervalfactor';
+
+  @override
+  String get srsAlgoEasyMultiplierDesc =>
+      'Bij \"Makkelijk\" groeit het interval hiermee extra, bovenop de gemaksfactor.';
 
   @override
   String get srsAlgoInitialEase => 'Beginfactor gemak';

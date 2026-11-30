@@ -122,6 +122,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _settings.setSrsSettings(updated);
   }
 
+  static String _formatMinutes(int minutes, AppLocalizations l10n) {
+    if (minutes < 60) return l10n.durationMinutes(minutes);
+    final rest = minutes % 60;
+    final hours = l10n.durationHours(minutes ~/ 60);
+    return rest == 0 ? hours : '$hours ${l10n.durationMinutes(rest)}';
+  }
+
   Future<void> _resetSrs() async {
     await _settings.resetSrsSettings();
     setState(() => _srs = const SrsSettings());
@@ -590,6 +597,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 childrenPadding: const EdgeInsets.only(bottom: 12),
                 children: [
                   _SrsSliderRow(
+                    key: ValueKey('hardStart_${_srs.hardStartMinutes}'),
+                    label: l10n.srsAlgoHardStart,
+                    initialValue: _srs.hardStartMinutes.toDouble(),
+                    min: 5,
+                    max: 120,
+                    divisions: 23,
+                    formatValue: (v) => _formatMinutes(v.round(), l10n),
+                    description: l10n.srsAlgoHardStartDesc,
+                    onChangeEnd: (v) =>
+                        _saveSrs(_srs.copyWith(hardStartMinutes: v.round())),
+                  ),
+                  _SrsSliderRow(
+                    key: ValueKey('goodStart_${_srs.goodStartDays}'),
+                    label: l10n.srsAlgoGoodStart,
+                    initialValue: _srs.goodStartDays.toDouble(),
+                    min: 1,
+                    max: 5,
+                    divisions: 4,
+                    formatValue: (v) => l10n.durationDays(v.round()),
+                    description: l10n.srsAlgoGoodStartDesc,
+                    onChangeEnd: (v) =>
+                        _saveSrs(_srs.copyWith(goodStartDays: v.round())),
+                  ),
+                  _SrsSliderRow(
+                    key: ValueKey('easyStart_${_srs.easyStartDays}'),
+                    label: l10n.srsAlgoEasyStart,
+                    initialValue: _srs.easyStartDays.toDouble(),
+                    min: 2,
+                    max: 10,
+                    divisions: 8,
+                    formatValue: (v) => l10n.durationDays(v.round()),
+                    description: l10n.srsAlgoEasyStartDesc,
+                    onChangeEnd: (v) =>
+                        _saveSrs(_srs.copyWith(easyStartDays: v.round())),
+                  ),
+                  _SrsSliderRow(
                     key: ValueKey('lapse_${_srs.lapseMultiplier}'),
                     label: l10n.srsAlgoLapseMultiplier,
                     initialValue: _srs.lapseMultiplier,
@@ -658,18 +701,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ),
                   _SrsSliderRow(
-                    key: ValueKey('easyMin_${_srs.easyMinIntervalDays}'),
-                    label: l10n.srsAlgoEasyMinInterval,
-                    initialValue: _srs.easyMinIntervalDays.toDouble(),
-                    min: 0,
-                    max: 7,
-                    divisions: 7,
-                    formatValue: (v) => v.round() == 0
-                        ? l10n.srsAlgoEasyMinOff
-                        : l10n.srsAlgoDays(v.round()),
-                    description: l10n.srsAlgoEasyMinIntervalDesc,
-                    onChangeEnd: (v) =>
-                        _saveSrs(_srs.copyWith(easyMinIntervalDays: v.round())),
+                    key: ValueKey('hardMult_${_srs.hardMultiplier}'),
+                    label: l10n.srsAlgoHardMultiplier,
+                    initialValue: _srs.hardMultiplier,
+                    min: 0.2,
+                    max: 0.9,
+                    divisions: 14,
+                    formatValue: (v) => '×${v.toStringAsFixed(2)}',
+                    description: l10n.srsAlgoHardMultiplierDesc,
+                    onChangeEnd: (v) => _saveSrs(
+                      _srs.copyWith(hardMultiplier: double.parse(v.toStringAsFixed(2))),
+                    ),
+                  ),
+                  _SrsSliderRow(
+                    key: ValueKey('easyMult_${_srs.easyBonus}'),
+                    label: l10n.srsAlgoEasyMultiplier,
+                    initialValue: _srs.easyBonus,
+                    min: 1.0,
+                    max: 2.0,
+                    divisions: 10,
+                    formatValue: (v) => '×${v.toStringAsFixed(1)}',
+                    description: l10n.srsAlgoEasyMultiplierDesc,
+                    onChangeEnd: (v) => _saveSrs(
+                      _srs.copyWith(easyBonus: double.parse(v.toStringAsFixed(1))),
+                    ),
                   ),
                   _SrsSliderRow(
                     key: ValueKey('initial_${_srs.initialEase}'),

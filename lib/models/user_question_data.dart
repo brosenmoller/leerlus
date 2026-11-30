@@ -1,4 +1,6 @@
-﻿import 'package:hive/hive.dart';
+﻿import 'dart:math' as math;
+
+import 'package:hive/hive.dart';
 import 'package:leerlus/models/srs_settings.dart';
 part 'user_question_data.g.dart';
 enum SrsQuality { again, hard, good, easy }
@@ -67,77 +69,133 @@ class UserQuestionData extends HiveObject {
 
   Duration get intervalDuration => Duration(seconds: intervalSeconds.round());
 
-  void _adjustEase(double adjustment) {
-    easeFactor = (easeFactor + adjustment).clamp(1.1, 3.0);
-  }
+  static const double _day = 24.0 * 3600;
 
+  /// "Again" while learning: see the card again almost right away.
+  static const double _learnAgainStep = 60;
+
+  /// "Again" on a reviewed card: relearn it in this session.
+  static const double _relearnStep = 10 * 60;
+
+  double _easeAfter(double adjustment) =>
+      (easeFactor + adjustment).clamp(1.1, 3.0).toDouble();
+
+  /// Schedules the card after an answer. See CLAUDE.md "SRS scheduling".
+  ///
+  /// Learning (streak 0): Again and Hard are short steps that keep the card in
+  /// learning; Good and Easy graduate it. [intervalSeconds] is what it
+  /// graduates from, which after a lapse is the reduced old interval.
+  ///
+  /// Review: Hard shrinks the interval, Good grows it by the ease factor, Easy
+  /// grows it further by [SrsSettings.easyBonus]. Again lapses the card back
+  /// into relearning.
   void updateAfterAnswer(SrsQuality quality, [SrsSettings settings = const SrsSettings()]) {
     final now = DateTime.now();
+    final elapsed = now.difference(lastReviewed).inSeconds.toDouble();
+    final random = _fuzzRandom();
     lastReviewed = now;
-    final maxSecs = settings.maxIntervalDays * 24.0 * 3600;
+    final maxSecs = settings.maxIntervalDays * _day;
 
-    if (streak == 0) {
-      // A genuinely-new card has never been answered (intervalSeconds == 0).
-      // Once it has been failed in learning, intervalSeconds is already > 0, so
-      // "easy" should not jump back to the full new-card interval.
-      final isFreshCard = intervalSeconds == 0;
-      switch (quality) {
-        case SrsQuality.again:
-          intervalSeconds = const Duration(minutes: 1).inSeconds.toDouble();
-          break;
-        case SrsQuality.hard:
-          intervalSeconds = const Duration(minutes: 5).inSeconds.toDouble();
-          break;
-        case SrsQuality.good:
-          intervalSeconds = const Duration(minutes: 10).inSeconds.toDouble();
-          break;
-        case SrsQuality.easy:
-          if (isFreshCard) {
-            intervalSeconds = const Duration(days: 7).inSeconds.toDouble();
-          } else {
-            // Card was failed during learning; graduate to the easy minimum
-            // rather than the full new-card interval.
-            final easyMinSecs = settings.easyMinIntervalDays > 0
-                ? settings.easyMinIntervalDays * 24.0 * 3600
-                : const Duration(days: 1).inSeconds.toDouble();
-            intervalSeconds = easyMinSecs;
-          }
-          break;
+    if (quality == SrsQuality.again) {
+      if (streak > 0) {
+        streak = 0;
+        easeFactor = _easeAfter(settings.easeAgain);
+        intervalSeconds = math.min(intervalSeconds * settings.lapseMultiplier, maxSecs);
+        nextReview = now.add(_seconds(_relearnStep));
+      } else {
+        intervalSeconds = math.max(intervalSeconds, _learnAgainStep);
+        nextReview = now.add(_seconds(_learnAgainStep));
       }
-      if (quality != SrsQuality.again) streak++;
-      nextReview = now.add(intervalDuration);
       return;
     }
 
-    if (quality == SrsQuality.again) {
-      streak = 0;
-      intervalSeconds = (intervalSeconds * settings.lapseMultiplier)
-          .clamp(const Duration(minutes: 10).inSeconds.toDouble(), maxSecs);
-      _adjustEase(settings.easeAgain);
-    } else {
-      streak++;
-      switch (quality) {
-        case SrsQuality.hard:
-          _adjustEase(settings.easeHard);
-          break;
-        case SrsQuality.good:
-          _adjustEase(settings.easeGood);
-          break;
-        case SrsQuality.easy:
-          _adjustEase(settings.easeEasy);
-          break;
-        default:
-          break;
-      }
-      intervalSeconds = (intervalSeconds * easeFactor).clamp(0, maxSecs);
-      if (quality == SrsQuality.easy && settings.easyMinIntervalDays > 0) {
-        final easyMinSecs = settings.easyMinIntervalDays * 24.0 * 3600;
-        if (intervalSeconds < easyMinSecs) intervalSeconds = easyMinSecs;
-      }
+    if (streak == 0 && quality == SrsQuality.hard) {
+      final step = settings.hardStartMinutes * 60.0;
+      intervalSeconds = math.max(intervalSeconds, step);
+      nextReview = now.add(_seconds(step));
+      return;
     }
 
+    final intervals = _passIntervals(settings, elapsed, random);
+    if (streak > 0) {
+      easeFactor = _easeAfter(switch (quality) {
+        SrsQuality.hard => settings.easeHard,
+        SrsQuality.good => settings.easeGood,
+        _ => settings.easeEasy,
+      });
+    }
+    streak++;
+    intervalSeconds = intervals[quality]!;
     nextReview = now.add(intervalDuration);
   }
+
+  /// The Hard, Good and Easy intervals for a passing answer, computed
+  /// together so they are always strictly increasing.
+  Map<SrsQuality, double> _passIntervals(
+      SrsSettings settings, double elapsed, math.Random random) {
+    final hardStart = settings.hardStartMinutes * 60.0;
+    final goodStart = settings.goodStartDays * _day;
+    final easyStart = settings.easyStartDays * _day;
+    final maxSecs = settings.maxIntervalDays * _day;
+
+    double hard, good, easy;
+    if (streak == 0) {
+      // Graduating: [intervalSeconds] is 0 for a new card, or the reduced
+      // interval a lapse left behind.
+      hard = hardStart;
+      good = intervalSeconds;
+      easy = intervalSeconds * settings.easyBonus;
+    } else {
+      final base = intervalSeconds;
+      // Remembering a card well past its due date is evidence the interval
+      // was too short, so Good and Easy credit (part of) the delay.
+      final late = math.max(0.0, elapsed - base);
+      hard = base * settings.hardMultiplier;
+      good = (base + late / 2) * _easeAfter(settings.easeGood);
+      easy = (base + late) * _easeAfter(settings.easeEasy) * settings.easyBonus;
+    }
+
+    double finish(double secs, double floor) =>
+        math.max(_roundDays(_fuzz(secs, random)), floor);
+    hard = finish(hard, hardStart);
+    good = finish(good, goodStart);
+    easy = finish(easy, easyStart);
+
+    good = math.max(good, hard >= _day ? hard + _day : _day);
+    easy = math.max(easy, good + _day);
+
+    return {
+      SrsQuality.hard: math.min(hard, maxSecs),
+      SrsQuality.good: math.min(good, maxSecs),
+      SrsQuality.easy: math.min(easy, maxSecs),
+    };
+  }
+
+  /// Seeded from the card and its previous review, so the button preview (run
+  /// on a [copy]) and the real answer pick the same values. Not seeded by the
+  /// grade: the ordering rule compares all three intervals, so each must come
+  /// out the same whichever button is pressed.
+  math.Random _fuzzRandom() {
+    var hash = 0x811c9dc5;
+    for (final unit
+        in '$questionId|${lastReviewed.microsecondsSinceEpoch}'.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return math.Random(hash);
+  }
+
+  /// Spreads intervals of 3 days or more by +-5% (at least +-1 day), so cards
+  /// studied together do not keep coming due on the same day.
+  static double _fuzz(double secs, math.Random random) {
+    if (secs < 3 * _day) return secs;
+    final range = math.max(_day, secs * 0.05);
+    return secs + (random.nextDouble() * 2 - 1) * range;
+  }
+
+  static double _roundDays(double secs) =>
+      secs < _day ? secs : (secs / _day).round() * _day;
+
+  static Duration _seconds(double secs) => Duration(seconds: secs.round());
 
   /// True once the card has been answered at least once.
   bool get hasProgress => streak > 0 || intervalSeconds > 0;
