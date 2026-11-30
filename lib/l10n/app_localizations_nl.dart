@@ -1775,9 +1775,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get flashcardFlip => 'Kaart omdraaien';
 
   @override
-  String get flashcardTapToFlip => 'Klik om om te draaien';
-
-  @override
   String get imageClickNoImage => 'Deze vraag heeft geen afbeelding';
 
   @override

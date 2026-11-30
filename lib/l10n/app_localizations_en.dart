@@ -1768,9 +1768,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flashcardFlip => 'Flip card';
 
   @override
-  String get flashcardTapToFlip => 'Tap to flip';
-
-  @override
   String get imageClickNoImage => 'No image set for this question.';
 
   @override

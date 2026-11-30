@@ -2816,12 +2816,6 @@ abstract class AppLocalizations {
   /// **'Flip card'**
   String get flashcardFlip;
 
-  /// No description provided for @flashcardTapToFlip.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to flip'**
-  String get flashcardTapToFlip;
-
   /// No description provided for @imageClickNoImage.
   ///
   /// In en, this message translates to:

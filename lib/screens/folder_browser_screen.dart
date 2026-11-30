@@ -185,7 +185,10 @@ class FolderBrowserScreen extends StatelessWidget {
                     ),
                   ),
                   SliverPadding(
-                    padding: EdgeInsets.symmetric(horizontal: hPad),
+                    // Last section when there are no quizzes: give it the same
+                    // bottom margin the quiz list has.
+                    padding: EdgeInsets.fromLTRB(
+                        hPad, 0, hPad, quizzes.isEmpty ? 24 : 0),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
