@@ -16,6 +16,7 @@ import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/utils/app_storage.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/media_migration.dart';
+import 'package:leerlus/utils/page_transitions.dart';
 import 'package:media_kit/media_kit.dart';
 
 void main() async {
@@ -144,6 +145,12 @@ class _LeerlusState extends State<Leerlus> {
       theme: ThemeData(
         colorSchemeSeed: Colors.blue,
         useMaterial3: true,
+        pageTransitionsTheme: PageTransitionsTheme(builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const SubtlePageTransitionsBuilder(),
+          // Keeps the system back-swipe peek; the subtle fade covers the rest.
+          TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(),
+        }),
       ),
       home: HomeScreen(db: widget.db),
     );
