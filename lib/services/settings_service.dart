@@ -13,6 +13,130 @@ class SettingsService {
 
   late Box _box;
 
+  // ── Sync ─────────────────────────────────────────────────────────────────
+  //
+  // Every setting is either synced to peers or kept on this device, and every
+  // write goes through [_set], which asserts the key is classified. When you add
+  // a setting, put its key in [syncedKeys] (the default: study preferences the
+  // user expects on every device) or [localKeys] (paths, per-day counters,
+  // anything that only makes sense on this machine). Synced keys are merged
+  // last-write-wins on the per-key timestamp [_set] records under [_kUpdatedAt].
+
+  static const _kLanguageCode = 'languageCode';
+  static const _kUpdatedAt = 'settings_updated_at';
+
+  static const syncedKeys = {
+    _kLanguageCode,
+    _kLapseMult,
+    _kEaseAgain,
+    _kEaseHard,
+    _kEaseGood,
+    _kEaseEasy,
+    _kInitialEase,
+    _kMaxDays,
+    _kHardMult,
+    _kEasyBonus,
+    _kHardStartMin,
+    _kGoodStartDays,
+    _kEasyStartDays,
+    _kDefaultQuizLang,
+    _kAnimationsEnabled,
+    _kSrsBatchSize,
+    _kNewCardLimit,
+    _kNewCardLimitEnabled,
+    _kSessionProgressStyle,
+  };
+
+  static const localKeys = {
+    _kLastExportDir,
+    _kNewReleaseDay,
+    _kNewReleasedToday,
+  };
+
+  /// Stored as doubles; JSON may hand back an int for a whole number.
+  static const _doubleKeys = {
+    _kLapseMult,
+    _kEaseAgain,
+    _kEaseHard,
+    _kEaseGood,
+    _kEaseEasy,
+    _kInitialEase,
+    _kHardMult,
+    _kEasyBonus,
+  };
+
+  /// Source of the change times; tests swap it for a fixed clock.
+  DateTime Function() clock = DateTime.now;
+
+  Map<String, String> _stamps() =>
+      ((_box.get(_kUpdatedAt) as Map?) ?? const {}).cast<String, String>();
+
+  /// Writes [value] (null deletes it) and, for a synced key, stamps the time.
+  Future<void> _set(String key, Object? value) async {
+    assert(syncedKeys.contains(key) || localKeys.contains(key),
+        'Setting "$key" is in neither syncedKeys nor localKeys');
+    if (value == null) {
+      await _box.delete(key);
+    } else {
+      await _box.put(key, value);
+    }
+    if (syncedKeys.contains(key)) {
+      final stamps = Map<String, String>.of(_stamps())
+        ..[key] = clock().toUtc().toIso8601String();
+      await _box.put(_kUpdatedAt, stamps);
+    }
+  }
+
+  /// The synced settings with their change times. Unset keys are included as
+  /// null so a hard sync can reset them on the receiver.
+  Map<String, dynamic> exportForSync() => {
+        'values': {for (final k in syncedKeys) k: _box.get(k)},
+        'updatedAt': _stamps(),
+      };
+
+  /// Applies a peer's [exportForSync]. A key is taken when the peer's stamp is
+  /// strictly newer than ours (no stamp never wins), or always when
+  /// [overwrite] (hard sync), which also copies the peer's stamps verbatim so
+  /// both devices end up identical. Returns whether any value changed.
+  Future<bool> mergeFromSync(Map<String, dynamic> data,
+      {required bool overwrite}) async {
+    final values = (data['values'] as Map?) ?? const {};
+    final theirStamps = (data['updatedAt'] as Map?) ?? const {};
+    final stamps = Map<String, String>.of(_stamps());
+    final oldLanguage = languageCode;
+    var changed = false;
+    for (final key in syncedKeys) {
+      final theirStamp = theirStamps[key] as String?;
+      final theirs = DateTime.tryParse(theirStamp ?? '');
+      if (!overwrite) {
+        if (theirs == null) continue;
+        final ours = DateTime.tryParse(stamps[key] ?? '');
+        if (ours != null && !theirs.isAfter(ours)) continue;
+      }
+      var value = values[key];
+      if (value is num && _doubleKeys.contains(key)) value = value.toDouble();
+      if (_box.get(key) != value) {
+        changed = true;
+        if (value == null) {
+          await _box.delete(key);
+        } else {
+          await _box.put(key, value);
+        }
+      }
+      if (theirStamp == null) {
+        stamps.remove(key);
+      } else {
+        stamps[key] = theirStamp;
+      }
+    }
+    await _box.put(_kUpdatedAt, stamps);
+    final language = languageCode;
+    if (language != oldLanguage) {
+      localeNotifier.value = language == null ? null : Locale(language);
+    }
+    return changed;
+  }
+
   /// Notifier for the currently active locale. null = follow system locale.
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier(null);
 
@@ -23,7 +147,7 @@ class SettingsService {
       await Hive.deleteBoxFromDisk('settings');
       _box = await Hive.openBox('settings');
     }
-    final code = _box.get('languageCode') as String?;
+    final code = _box.get(_kLanguageCode) as String?;
     if (code != null) {
       localeNotifier.value = Locale(code);
     }
@@ -32,16 +156,11 @@ class SettingsService {
   // ── Language ──────────────────────────────────────────────────────────────
 
   /// The stored language code, or null for system default.
-  String? get languageCode => _box.get('languageCode') as String?;
+  String? get languageCode => _box.get(_kLanguageCode) as String?;
 
   Future<void> setLanguageCode(String? code) async {
-    if (code == null) {
-      await _box.delete('languageCode');
-      localeNotifier.value = null;
-    } else {
-      await _box.put('languageCode', code);
-      localeNotifier.value = Locale(code);
-    }
+    await _set(_kLanguageCode, code);
+    localeNotifier.value = code == null ? null : Locale(code);
   }
 
   /// Strings for code that runs without a BuildContext (notifications).
@@ -98,18 +217,18 @@ class SettingsService {
   );
 
   Future<void> setSrsSettings(SrsSettings s) async {
-    await _box.put(_kLapseMult, s.lapseMultiplier);
-    await _box.put(_kEaseAgain, s.easeAgain);
-    await _box.put(_kEaseHard, s.easeHard);
-    await _box.put(_kEaseGood, s.easeGood);
-    await _box.put(_kEaseEasy, s.easeEasy);
-    await _box.put(_kInitialEase, s.initialEase);
-    await _box.put(_kMaxDays, s.maxIntervalDays);
-    await _box.put(_kHardMult, s.hardMultiplier);
-    await _box.put(_kEasyBonus, s.easyBonus);
-    await _box.put(_kHardStartMin, s.hardStartMinutes);
-    await _box.put(_kGoodStartDays, s.goodStartDays);
-    await _box.put(_kEasyStartDays, s.easyStartDays);
+    await _set(_kLapseMult, s.lapseMultiplier);
+    await _set(_kEaseAgain, s.easeAgain);
+    await _set(_kEaseHard, s.easeHard);
+    await _set(_kEaseGood, s.easeGood);
+    await _set(_kEaseEasy, s.easeEasy);
+    await _set(_kInitialEase, s.initialEase);
+    await _set(_kMaxDays, s.maxIntervalDays);
+    await _set(_kHardMult, s.hardMultiplier);
+    await _set(_kEasyBonus, s.easyBonus);
+    await _set(_kHardStartMin, s.hardStartMinutes);
+    await _set(_kGoodStartDays, s.goodStartDays);
+    await _set(_kEasyStartDays, s.easyStartDays);
   }
 
   // ── Default quiz language ─────────────────────────────────────────────────
@@ -119,13 +238,8 @@ class SettingsService {
   String? get defaultQuizLanguageCode =>
       _box.get(_kDefaultQuizLang) as String?;
 
-  Future<void> setDefaultQuizLanguageCode(String? code) async {
-    if (code == null) {
-      await _box.delete(_kDefaultQuizLang);
-    } else {
-      await _box.put(_kDefaultQuizLang, code);
-    }
-  }
+  Future<void> setDefaultQuizLanguageCode(String? code) =>
+      _set(_kDefaultQuizLang, code);
 
   // ── Last export directory (desktop save dialog) ───────────────────────────
 
@@ -134,13 +248,8 @@ class SettingsService {
   /// The directory last chosen in the desktop "save export" dialog, or null.
   String? get lastExportDirectory => _box.get(_kLastExportDir) as String?;
 
-  Future<void> setLastExportDirectory(String? path) async {
-    if (path == null) {
-      await _box.delete(_kLastExportDir);
-    } else {
-      await _box.put(_kLastExportDir, path);
-    }
-  }
+  Future<void> setLastExportDirectory(String? path) =>
+      _set(_kLastExportDir, path);
 
   // ── Animations ───────────────────────────────────────────────────────────
 
@@ -150,7 +259,7 @@ class SettingsService {
       (_box.get(_kAnimationsEnabled) as bool?) ?? true;
 
   Future<void> setAnimationsEnabled(bool value) =>
-      _box.put(_kAnimationsEnabled, value);
+      _set(_kAnimationsEnabled, value);
 
   // ── Quick review (bite-size SRS sessions) ────────────────────────────────
 
@@ -162,7 +271,7 @@ class SettingsService {
   int get srsBatchSize =>
       (_box.get(_kSrsBatchSize) as int?) ?? defaultSrsBatchSize;
 
-  Future<void> setSrsBatchSize(int value) => _box.put(_kSrsBatchSize, value);
+  Future<void> setSrsBatchSize(int value) => _set(_kSrsBatchSize, value);
 
   /// The single gate every quick-review surface checks. Keeps the `0` sentinel
   /// from leaking into UI conditions, where a bare `dueCount > srsBatchSize`
@@ -183,7 +292,7 @@ class SettingsService {
   int get srsNewCardLimit =>
       (_box.get(_kNewCardLimit) as int?) ?? defaultNewCardLimit;
 
-  Future<void> setSrsNewCardLimit(int value) => _box.put(_kNewCardLimit, value);
+  Future<void> setSrsNewCardLimit(int value) => _set(_kNewCardLimit, value);
 
   /// Kept apart from [srsNewCardLimit] so switching the limit off and back on
   /// remembers the chosen number.
@@ -191,7 +300,7 @@ class SettingsService {
       (_box.get(_kNewCardLimitEnabled) as bool?) ?? true;
 
   Future<void> setNewCardLimitEnabled(bool value) =>
-      _box.put(_kNewCardLimitEnabled, value);
+      _set(_kNewCardLimitEnabled, value);
 
   /// Cards auto-released today. Local on purpose: the synced `queued` flag
   /// already caps the active pool across devices.
@@ -202,8 +311,8 @@ class SettingsService {
 
   Future<void> addNewCardsReleasedToday(int count) async {
     final total = newCardsReleasedToday + count;
-    await _box.put(_kNewReleaseDay, _dayKey(DateTime.now()));
-    await _box.put(_kNewReleasedToday, total);
+    await _set(_kNewReleaseDay, _dayKey(DateTime.now()));
+    await _set(_kNewReleasedToday, total);
   }
 
   static String _dayKey(DateTime d) =>
@@ -226,7 +335,7 @@ class SettingsService {
   }
 
   Future<void> setSessionProgressStyle(SessionProgressStyle value) =>
-      _box.put(_kSessionProgressStyle, value.name);
+      _set(_kSessionProgressStyle, value.name);
 
   Future<void> resetSrsSettings() async {
     for (final key in [
@@ -242,10 +351,11 @@ class SettingsService {
       _kHardStartMin,
       _kGoodStartDays,
       _kEasyStartDays,
-      // Retired setting (replaced by the easy start interval).
-      'srs_easy_min_days',
     ]) {
-      await _box.delete(key);
+      // Stamped like any other change, so the reset reaches peers.
+      await _set(key, null);
     }
+    // Retired setting (replaced by the easy start interval).
+    await _box.delete('srs_easy_min_days');
   }
 }

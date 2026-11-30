@@ -1666,6 +1666,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'No activity recorded yet. Start a quiz to see your stats!';
 
   @override
+  String get syncResultSettingsUpdated => 'Settings synced';
+
+  @override
   String get syncResultStatisticsUpdated => 'Statistics synced';
 
   @override

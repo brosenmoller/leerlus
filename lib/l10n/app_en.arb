@@ -838,6 +838,7 @@
   "statsUniqueQuestions": "Unique questions practiced",
   "statsPerfectSessions": "Perfect sessions",
   "statsNoData": "No activity recorded yet. Start a quiz to see your stats!",
+  "syncResultSettingsUpdated": "Settings synced",
   "syncResultStatisticsUpdated": "Statistics synced",
 
   "attachmentsTooltip": "Attach media",

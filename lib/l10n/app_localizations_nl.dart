@@ -1673,6 +1673,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'Nog geen activiteit. Start een quiz om je statistieken te zien!';
 
   @override
+  String get syncResultSettingsUpdated => 'Instellingen gesynchroniseerd';
+
+  @override
   String get syncResultStatisticsUpdated => 'Statistieken gesynchroniseerd';
 
   @override

@@ -2624,6 +2624,12 @@ abstract class AppLocalizations {
   /// **'No activity recorded yet. Start a quiz to see your stats!'**
   String get statsNoData;
 
+  /// No description provided for @syncResultSettingsUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings synced'**
+  String get syncResultSettingsUpdated;
+
   /// No description provided for @syncResultStatisticsUpdated.
   ///
   /// In en, this message translates to:

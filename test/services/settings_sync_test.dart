@@ -1,0 +1,154 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive/hive.dart';
+import 'package:leerlus/models/session_progress_style.dart';
+import 'package:leerlus/models/srs_settings.dart';
+import 'package:leerlus/services/settings_service.dart';
+
+/// Tests for [SettingsService.exportForSync] / [SettingsService.mergeFromSync]:
+/// per-key last-write-wins on the change time [SettingsService] stamps.
+///
+/// Both "devices" share one Hive box; a device switch is `resetDevice`, which
+/// clears the box. The clock is fixed per write so ordering is deterministic.
+void main() {
+  late Directory tempDir;
+  late Box box;
+  final svc = SettingsService();
+  var now = DateTime.utc(2026, 1, 1);
+
+  setUpAll(() async {
+    tempDir = await Directory.systemTemp.createTemp('settings_sync_test');
+    Hive.init(tempDir.path);
+    await svc.init();
+    box = Hive.box('settings');
+    svc.clock = () => now;
+  });
+
+  tearDownAll(() async {
+    svc.clock = DateTime.now;
+    await Hive.deleteFromDisk();
+    await tempDir.delete(recursive: true);
+  });
+
+  Future<void> resetDevice() async {
+    await box.clear();
+    svc.localeNotifier.value = null;
+  }
+
+  setUp(resetDevice);
+
+  void tick() => now = now.add(const Duration(minutes: 1));
+
+  /// Payloads cross the wire as JSON, so round-trip them.
+  Map<String, dynamic> wire(Map<String, dynamic> payload) =>
+      Map<String, dynamic>.from(jsonDecode(jsonEncode(payload)) as Map);
+
+  test('a newer change on the peer wins', () async {
+    final earlier = now;
+    tick();
+    await svc.setSrsBatchSize(35);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    now = earlier;
+    await svc.setSrsBatchSize(10);
+
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isTrue);
+    expect(svc.srsBatchSize, 35);
+  });
+
+  test('an older change on the peer loses', () async {
+    await svc.setSrsBatchSize(35);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    tick();
+    await svc.setSrsBatchSize(5);
+
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isFalse);
+    expect(svc.srsBatchSize, 5);
+  });
+
+  test('a value that was never stamped does not win a normal merge', () async {
+    await box.put('srs_batch_size', 35); // set before settings synced
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isFalse);
+    expect(svc.srsBatchSize, SettingsService.defaultSrsBatchSize);
+  });
+
+  test('overwrite mirrors the peer, stamped or not, and copies its stamps',
+      () async {
+    await box.put('srs_batch_size', 35); // unstamped
+    await svc.setAnimationsEnabled(false); // stamped
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    tick();
+    await svc.setSrsBatchSize(5); // newer, but hard sync ignores that
+    await svc.setSrsNewCardLimit(3); // peer never set it: back to default
+
+    expect(await svc.mergeFromSync(fromA, overwrite: true), isTrue);
+    expect(svc.srsBatchSize, 35);
+    expect(svc.animationsEnabled, isFalse);
+    expect(svc.srsNewCardLimit, SettingsService.defaultNewCardLimit);
+    expect(wire(svc.exportForSync())['updatedAt'], fromA['updatedAt']);
+  });
+
+  test('a reset to defaults propagates', () async {
+    await svc.setSrsSettings(
+        const SrsSettings(hardMultiplier: 0.8));
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(svc.srsSettings.hardMultiplier, 0.8);
+
+    tick();
+    await svc.resetSrsSettings();
+    final reset = wire(svc.exportForSync());
+    await resetDevice();
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(await svc.mergeFromSync(reset, overwrite: false), isTrue);
+    expect(svc.srsSettings.hardMultiplier, SrsSettings.defaultHardMultiplier);
+  });
+
+  test('whole-number doubles survive the JSON round trip as doubles',
+      () async {
+    await svc.setSrsSettings(const SrsSettings(easyBonus: 2.0));
+    // Simulate a JSON encoder that writes 2.0 as 2.
+    final fromA = wire(svc.exportForSync());
+    (fromA['values'] as Map)['srs_easy_bonus'] = 2;
+
+    await resetDevice();
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(svc.srsSettings.easyBonus, 2.0);
+  });
+
+  test('language and progress style sync and update the locale', () async {
+    await svc.setLanguageCode('nl');
+    await svc.setSessionProgressStyle(SessionProgressStyle.values.last);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(svc.languageCode, 'nl');
+    expect(svc.localeNotifier.value?.languageCode, 'nl');
+    expect(svc.sessionProgressStyle, SessionProgressStyle.values.last);
+  });
+
+  test('local settings are never exported', () async {
+    await svc.setLastExportDirectory('/some/path');
+    await svc.addNewCardsReleasedToday(4);
+    final exported = svc.exportForSync();
+    final values = exported['values'] as Map;
+    for (final key in SettingsService.localKeys) {
+      expect(values.containsKey(key), isFalse, reason: key);
+      expect((exported['updatedAt'] as Map).containsKey(key), isFalse,
+          reason: key);
+    }
+  });
+}

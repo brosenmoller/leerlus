@@ -697,6 +697,9 @@ class _SyncScreenState extends State<SyncScreen> {
                       if (r.statisticsUpdated)
                         _ResultRow(Icons.bar_chart_rounded,
                             l10n.syncResultStatisticsUpdated),
+                      if (r.settingsUpdated)
+                        _ResultRow(Icons.tune,
+                            l10n.syncResultSettingsUpdated),
                       if (r.foldersDeleted > 0)
                         _ResultRow(Icons.folder_delete_outlined,
                             l10n.syncResultFoldersDeleted(r.foldersDeleted)),

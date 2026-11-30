@@ -92,6 +92,7 @@ class StreakService {
   static const _kFreezesUsed = 'streak_freezes_used';
   static const _kWeekAnchor = 'streak_week_anchor';
   static const _kStreakEnabled = 'streak_enabled';
+  static const _kStreakEnabledAt = 'streak_enabled_updated_at';
   static const _kFreezeDates = 'streak_freeze_dates';
   static const _kNotifsEnabled = 'streak_notifs_enabled';
   static const _kNotifsHour = 'streak_notifs_hour';
@@ -228,6 +229,44 @@ class StreakService {
   // ── Settings ───────────────────────────────────────────────────────────────
 
   Future<void> setStreakEnabled(bool v) async {
+    await _box.put(_kStreakEnabledAt,
+        SettingsService().clock().toUtc().toIso8601String());
+    await _applyStreakEnabled(v);
+  }
+
+  /// The streak on/off toggle syncs like the settings box (see
+  /// [SettingsService.syncedKeys]): last-write-wins on its change time. The
+  /// reminder settings stay on this device.
+  Map<String, dynamic> exportEnabledForSync() => {
+        'value': streakEnabled,
+        'updatedAt': _box.get(_kStreakEnabledAt) as String?,
+      };
+
+  /// Applies a peer's [exportEnabledForSync] with the same rules as
+  /// [SettingsService.mergeFromSync]. Returns whether the toggle changed.
+  Future<bool> mergeEnabledFromSync(Map<String, dynamic>? data,
+      {required bool overwrite}) async {
+    final value = data?['value'] as bool?;
+    if (value == null) return false;
+    final theirStamp = data!['updatedAt'] as String?;
+    final theirs = DateTime.tryParse(theirStamp ?? '');
+    if (!overwrite) {
+      if (theirs == null) return false;
+      final ours =
+          DateTime.tryParse(_box.get(_kStreakEnabledAt) as String? ?? '');
+      if (ours != null && !theirs.isAfter(ours)) return false;
+    }
+    if (theirStamp == null) {
+      await _box.delete(_kStreakEnabledAt);
+    } else {
+      await _box.put(_kStreakEnabledAt, theirStamp);
+    }
+    if (value == streakEnabled) return false;
+    await _applyStreakEnabled(value);
+    return true;
+  }
+
+  Future<void> _applyStreakEnabled(bool v) async {
     await _box.put(_kStreakEnabled, v);
     _refreshNotifier();
     if (!v) {

@@ -153,6 +153,9 @@ class SyncPayload {
   final Map<String, dynamic>? streakData;
   /// Nullable for backward-compat: absent when receiving from an older client.
   final Map<String, dynamic>? statisticsData;
+  /// Synced settings ([SettingsService.exportForSync] plus the streak toggle
+  /// under `streak`). Nullable for backward-compat: absent from older clients.
+  final Map<String, dynamic>? settingsData;
 
   /// Deletions to apply on the receiver. Empty for older clients.
   final List<SyncTombstone> tombstones;
@@ -169,6 +172,7 @@ class SyncPayload {
     required this.imageFilenames,
     this.streakData,
     this.statisticsData,
+    this.settingsData,
     this.tombstones = const [],
     this.favoriteAddedAt = const {},
   });
@@ -182,6 +186,7 @@ class SyncPayload {
         'imageFilenames': imageFilenames,
         if (streakData != null) 'streakData': streakData,
         if (statisticsData != null) 'statisticsData': statisticsData,
+        if (settingsData != null) 'settingsData': settingsData,
         'tombstones': tombstones.map((e) => e.toJson()).toList(),
         'favoriteAddedAt': favoriteAddedAt,
       };
@@ -209,6 +214,9 @@ class SyncPayload {
         statisticsData: json['statisticsData'] != null
             ? Map<String, dynamic>.from(json['statisticsData'] as Map)
             : null,
+        settingsData: json['settingsData'] != null
+            ? Map<String, dynamic>.from(json['settingsData'] as Map)
+            : null,
         tombstones: _tombstonesFromJson(json['tombstones']),
         favoriteAddedAt: _strMapFromJson(json['favoriteAddedAt']),
       );
@@ -232,6 +240,7 @@ class SyncResult {
   /// case happened on the remote device, not locally, so the UI suppresses them.
   final bool isHardSync;
   final bool statisticsUpdated;
+  final bool settingsUpdated;
 
   const SyncResult({
     this.foldersAdded = 0,
@@ -249,11 +258,13 @@ class SyncResult {
     this.imagesFailedCount = 0,
     this.isHardSync = false,
     this.statisticsUpdated = false,
+    this.settingsUpdated = false,
   });
 
   SyncResult copyWith({
     int? srsUpdated,
     bool? statisticsUpdated,
+    bool? settingsUpdated,
     int? foldersDeleted,
     int? quizzesDeleted,
     int? questionsDeleted,
@@ -275,6 +286,7 @@ class SyncResult {
         imagesFailedCount: imagesFailedCount,
         isHardSync: isHardSync,
         statisticsUpdated: statisticsUpdated ?? this.statisticsUpdated,
+        settingsUpdated: settingsUpdated ?? this.settingsUpdated,
       );
 
   SyncResult withImagesFailed(int count) => SyncResult(
@@ -293,6 +305,7 @@ class SyncResult {
     imagesFailedCount: count,
     isHardSync: isHardSync,
     statisticsUpdated: statisticsUpdated,
+    settingsUpdated: settingsUpdated,
   );
 
   bool get isEmpty =>
@@ -307,5 +320,6 @@ class SyncResult {
       foldersDeleted == 0 &&
       quizzesDeleted == 0 &&
       questionsDeleted == 0 &&
-      favoritesRemoved == 0;
+      favoritesRemoved == 0 &&
+      !settingsUpdated;
 }

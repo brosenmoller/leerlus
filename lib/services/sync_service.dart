@@ -13,6 +13,7 @@ import 'package:leerlus/models/sync_models.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
@@ -269,6 +270,7 @@ class SyncService {
           'ok': true,
           'streakData': _buildStreakData(),
           'statisticsData': StatisticsService().exportForSync(),
+          'settingsData': _buildSettingsData(),
           'srsData': _buildSrsData(),
           'revivedFolderIds': revivedFolders,
         }),
@@ -412,6 +414,7 @@ class SyncService {
         favoritesAdded:     _acceptorResult?.favoritesAdded     ?? 0,
         imagesFailedCount:  _acceptorResult?.imagesFailedCount  ?? 0,
         statisticsUpdated:  _acceptorResult?.statisticsUpdated  ?? false,
+        settingsUpdated:    _acceptorResult?.settingsUpdated    ?? false,
         foldersDeleted:    fDel,
         quizzesDeleted:    qzDel,
         questionsDeleted:  qsDel,
@@ -706,6 +709,7 @@ class SyncService {
     // Hard sync is one-directional: we keep our own state.
     int srsMergedBack = 0;
     bool statsMergedBack = false;
+    bool settingsMergedBack = false;
     // The acceptor's SRS state, parsed here but APPLIED AFTER the content pull
     // below. Applying it now would silently drop entries for questions we are
     // about to pull: _applySrs skips any entry whose question isn't in the DB
@@ -723,6 +727,9 @@ class SyncService {
             : null;
         final statsBack = respData['statisticsData'] != null
             ? Map<String, dynamic>.from(respData['statisticsData'] as Map)
+            : null;
+        final settingsBack = respData['settingsData'] != null
+            ? Map<String, dynamic>.from(respData['settingsData'] as Map)
             : null;
         srsBack = (respData['srsData'] as List?)
                 ?.map((e) => Map<String, dynamic>.from(e as Map))
@@ -747,6 +754,8 @@ class SyncService {
         await _applyStreak(streakBack, overwrite: false);
         await StreakService()
             .recomputeFromHistory(StatisticsService().getActiveDays());
+        settingsMergedBack =
+            await _applySettings(settingsBack, overwrite: false);
       } catch (_) {} // Non-fatal — content sync already succeeded.
     }
 
@@ -847,10 +856,11 @@ class SyncService {
     }
 
     // Reflect the non-content state merged back from the acceptor (normal mode).
-    if (srsMergedBack > 0 || statsMergedBack) {
+    if (srsMergedBack > 0 || statsMergedBack || settingsMergedBack) {
       result = result.copyWith(
         srsUpdated: result.srsUpdated + srsMergedBack,
         statisticsUpdated: result.statisticsUpdated || statsMergedBack,
+        settingsUpdated: result.settingsUpdated || settingsMergedBack,
       );
     }
 
@@ -1184,10 +1194,12 @@ class SyncService {
       srsData: srsDataJson,
       favoriteSyncIds: favIds,
       imageFilenames: imageFilenames.toList(),
-      // Streak — always included so peers can merge/overwrite. Per-device
-      // settings (notifs, enabled toggle) are intentionally excluded.
+      // Streak, always included so peers can merge/overwrite. The reminder
+      // settings are per-device and never sync; the streak toggle rides in
+      // settingsData.
       streakData: _buildStreakData(),
       statisticsData: StatisticsService().exportForSync(),
+      settingsData: _buildSettingsData(),
       // Deletions ride along so the receiver removes them; favorite add-times
       // accompany the favorite ids for last-write-wins merging.
       tombstones: await _collectLocalTombstones(),
@@ -1207,6 +1219,12 @@ class SyncService {
       'freezeDates': streak.freezeDates,
     };
   }
+
+  /// Serializes the synced settings (see [SettingsService.syncedKeys]).
+  Map<String, dynamic> _buildSettingsData() => {
+        ...SettingsService().exportForSync(),
+        'streak': StreakService().exportEnabledForSync(),
+      };
 
   /// Serializes all local SRS entries for a sync payload / push response.
   List<Map<String, dynamic>> _buildSrsData() {
@@ -1532,6 +1550,7 @@ class SyncService {
 
     // Non-content state (streak / statistics / SRS).
     bool statsWereMerged = false;
+    bool settingsWereMerged = false;
     if (applyNonContentState) {
       srsUpdated = await _applySrs(payload.srsData, overwrite: overwriteState);
       // Statistics carry the practice-day history, so merge them first; the
@@ -1542,6 +1561,8 @@ class SyncService {
       await _applyStreak(payload.streakData, overwrite: overwriteState);
       await StreakService()
           .recomputeFromHistory(StatisticsService().getActiveDays());
+      settingsWereMerged = await _applySettings(payload.settingsData,
+          overwrite: overwriteState);
     }
 
     // Apply the sender's deletions (acceptor push import). The initiator's pull
@@ -1571,6 +1592,7 @@ class SyncService {
       questionsDeleted: qDel,
       favoritesRemoved: favDel,
       statisticsUpdated: statsWereMerged,
+      settingsUpdated: settingsWereMerged,
     );
   }
 
@@ -1603,6 +1625,27 @@ class SyncService {
       return true;
     }
     return await StatisticsService().mergeFromSync(statsData);
+  }
+
+  /// Merges (or, on hard sync, mirrors) the peer's synced settings. Returns
+  /// whether any setting changed.
+  Future<bool> _applySettings(Map<String, dynamic>? settingsData,
+      {required bool overwrite}) async {
+    if (settingsData == null) return false;
+    final settings = SettingsService();
+    final oldLanguage = settings.languageCode;
+    final changed =
+        await settings.mergeFromSync(settingsData, overwrite: overwrite);
+    final streakData = settingsData['streak'] is Map
+        ? Map<String, dynamic>.from(settingsData['streak'] as Map)
+        : null;
+    final streakChanged = await StreakService()
+        .mergeEnabledFromSync(streakData, overwrite: overwrite);
+    // The reminder text is baked in when scheduled.
+    if (settings.languageCode != oldLanguage) {
+      await StreakService().refreshReminder();
+    }
+    return changed || streakChanged;
   }
 
   /// Applies incoming SRS entries (skipping ones whose question is absent
