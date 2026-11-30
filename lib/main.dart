@@ -20,6 +20,8 @@ import 'package:media_kit/media_kit.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The layouts are built for portrait only; no-op on desktop.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Sets up the native audio/video backend used by attachment playback.
   MediaKit.ensureInitialized();
 
