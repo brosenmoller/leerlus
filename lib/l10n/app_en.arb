@@ -525,6 +525,8 @@
   "explanationTitle": "Explanation",
   "showExplanation": "Show explanation",
   "closeExplanation": "Close explanation",
+  "enlargeImage": "Tap to enlarge",
+  "closeImage": "Close image",
   "explanationMarkdownHint": "Supports Markdown: ***bold italic***, * lists, ### headings",
   "saveQuestion": "Save Question",
   "answerTypeMCLabel": "Multiple Choice",

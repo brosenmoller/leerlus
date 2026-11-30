@@ -12,6 +12,7 @@ import 'package:leerlus/widgets/occluded_image.dart';
 class QuestionImage extends StatefulWidget {
   final String path;
   final double maxHeight;
+  final double maxWidth;
 
   /// When non-null, draws an occlusion overlay on the image.
   final OcclusionData? occlusionData;
@@ -23,6 +24,7 @@ class QuestionImage extends StatefulWidget {
     super.key,
     required this.path,
     this.maxHeight = 260,
+    this.maxWidth = 700,
     this.occlusionData,
     this.occlusionRevealed = false,
   });
@@ -78,7 +80,7 @@ class _QuestionImageState extends State<QuestionImage> {
 
     return ConstrainedBox(
       constraints:
-          BoxConstraints(maxHeight: widget.maxHeight, maxWidth: 700),
+          BoxConstraints(maxHeight: widget.maxHeight, maxWidth: widget.maxWidth),
       child: Center(child: child),
     );
   }

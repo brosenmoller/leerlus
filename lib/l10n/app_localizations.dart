@@ -1718,6 +1718,18 @@ abstract class AppLocalizations {
   /// **'Close explanation'**
   String get closeExplanation;
 
+  /// No description provided for @enlargeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to enlarge'**
+  String get enlargeImage;
+
+  /// No description provided for @closeImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Close image'**
+  String get closeImage;
+
   /// No description provided for @explanationMarkdownHint.
   ///
   /// In en, this message translates to:

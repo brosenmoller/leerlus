@@ -1,11 +1,10 @@
-﻿import 'dart:math';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
-import 'package:leerlus/widgets/question_media.dart';
 
 class MultipleChoiceWidget extends StatefulWidget {
   final QuestionData question;
@@ -31,7 +30,6 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
   late Set<int> _correctDisplayIndices;
   late bool _isMultipleCorrect;
   late FocusNode _focusNode;
-  String? _resolvedImagePath;
 
   bool get isDesktop {
     if (kIsWeb) return false;
@@ -49,8 +47,9 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
     _isMultipleCorrect = config.multipleCorrect;
 
     final originalOptions = config.options;
-    final correctTexts =
-        config.correctIndices.map((i) => originalOptions[i]).toSet();
+    final correctTexts = config.correctIndices
+        .map((i) => originalOptions[i])
+        .toSet();
 
     options = List.from(originalOptions);
     if (config.scrambleOptions) options.shuffle(Random());
@@ -62,11 +61,6 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
         .where((e) => correctTexts.contains(e.value))
         .map((e) => e.key)
         .toSet();
-
-    final variants = widget.question.imagePathVariants;
-    if (variants.isNotEmpty) {
-      _resolvedImagePath = variants[Random().nextInt(variants.length)];
-    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
@@ -198,9 +192,7 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
                   ),
                 ),
               const SizedBox(width: 12),
-              Expanded(
-                child: Text(options[index], textAlign: TextAlign.left),
-              ),
+              Expanded(child: Text(options[index], textAlign: TextAlign.left)),
               if (_trailingIcon(index) case final icon?) ...[
                 const SizedBox(width: 8),
                 icon,
@@ -253,63 +245,47 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
       },
     );
 
-    Widget content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_resolvedImagePath != null)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: QuestionMedia(
-                path: _resolvedImagePath!,
-                maxHeight: double.infinity,
-                occlusionData: widget.question.occlusionDataByImage[_resolvedImagePath],
-                occlusionRevealed: widget.answerState != AnswerState.unanswered,
-              ),
-            ),
-          )
-        else
-          const Spacer(),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 800),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_isMultipleCorrect) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Chip(
-                        avatar: const Icon(Icons.check_box_outlined, size: 16),
-                        label: Text(
-                          config.showCorrectCount
-                              ? l10n.selectNCorrectAnswers(
-                                  _correctDisplayIndices.length)
-                              : l10n.selectAllThatApply,
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                        visualDensity: VisualDensity.compact,
-                      ),
+    // Only the options: the question screen places the text and image
+    // (QuestionLayout), so this must not grow taller than its content.
+    Widget content = Padding(
+      padding: const EdgeInsets.only(bottom: 32),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_isMultipleCorrect) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Chip(
+                    avatar: const Icon(Icons.check_box_outlined, size: 16),
+                    label: Text(
+                      config.showCorrectCount
+                          ? l10n.selectNCorrectAnswers(
+                              _correctDisplayIndices.length,
+                            )
+                          : l10n.selectAllThatApply,
+                      style: const TextStyle(fontSize: 13),
                     ),
-                  ],
-                  buttonGrid,
-                  if (_isMultipleCorrect &&
-                      widget.answerState == AnswerState.unanswered) ...[
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed:
-                          _selectedIndices.isNotEmpty ? _checkAnswer : null,
-                      child: Text(l10n.checkAnswer),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+              ],
+              buttonGrid,
+              if (_isMultipleCorrect &&
+                  widget.answerState == AnswerState.unanswered) ...[
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _selectedIndices.isNotEmpty ? _checkAnswer : null,
+                  child: Text(l10n.checkAnswer),
+                ),
+              ],
+            ],
           ),
         ),
-      ],
+      ),
     );
 
     if (!isDesktop) return content;

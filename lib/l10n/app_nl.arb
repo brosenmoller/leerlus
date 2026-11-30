@@ -420,6 +420,8 @@
   "explanationTitle": "Uitleg",
   "showExplanation": "Uitleg tonen",
   "closeExplanation": "Uitleg sluiten",
+  "enlargeImage": "Tik om te vergroten",
+  "closeImage": "Afbeelding sluiten",
   "explanationMarkdownHint": "Ondersteunt Markdown: ***vet cursief***, * lijsten, ### kopjes",
   "saveQuestion": "Vraag opslaan",
   "answerTypeMCLabel": "Meerkeuze",

@@ -1048,6 +1048,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeExplanation => 'Close explanation';
 
   @override
+  String get enlargeImage => 'Tap to enlarge';
+
+  @override
+  String get closeImage => 'Close image';
+
+  @override
   String get explanationMarkdownHint =>
       'Supports Markdown: ***bold italic***, * lists, ### headings';
 

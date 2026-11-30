@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:math';
+
+import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/answer_type.dart';
@@ -8,6 +10,7 @@ import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/screens/question_display/answer_area.dart';
 import 'package:leerlus/screens/question_display/continue_button.dart';
 import 'package:leerlus/screens/question_display/explanation_overlay.dart';
+import 'package:leerlus/screens/question_display/question_layout.dart';
 import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
@@ -54,9 +57,22 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   // offered once the back has been shown instead of after answering.
   bool _flashcardFlipped = false;
 
+  // Multiple choice and typed questions lay their image out here rather than
+  // in the answer widget, so it can sit beside the whole question on wide
+  // screens and keep a minimum size against long text and options.
+  late final bool _usesQuestionLayout;
+  String? _mediaPath;
+
   @override
   void initState() {
     super.initState();
+    final type = widget.question.answerType;
+    _usesQuestionLayout =
+        type == AnswerType.multipleChoice || type == AnswerType.typed;
+    final variants = widget.question.imagePathVariants;
+    if (_usesQuestionLayout && variants.isNotEmpty) {
+      _mediaPath = variants[Random().nextInt(variants.length)];
+    }
     _shakeController = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 800));
     _shakeAnimation = Tween<double>(begin: 0, end: 8)
@@ -272,51 +288,67 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                 // available height; AutoScaleText shrinks the font when the
                 // text (e.g. a long question above a big image) needs the room.
                 final maxQuestionHeight = constraints.maxHeight * 0.4;
+                final header = AnimatedBuilder(
+                  animation: _shakeController,
+                  builder: (context, child) {
+                    final offset = _shakeAnimation.value *
+                        (_shakeController.status == AnimationStatus.forward
+                            ? 1
+                            : 0);
+                    return Transform.translate(
+                      offset: Offset(offset, 0),
+                      child: child,
+                    );
+                  },
+                  child: widget.question.answerType == AnswerType.flashcard
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                          // Same width cap as the options below, so long
+                          // text doesn't stretch across a desktop window.
+                          child: Center(
+                            heightFactor: 1,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                  maxHeight: maxQuestionHeight, maxWidth: 800),
+                              child: AutoScaleText(
+                                text: widget.question.questionVariants.first,
+                                style:
+                                    Theme.of(context).textTheme.headlineSmall,
+                                expand: false,
+                              ),
+                            ),
+                          ),
+                        ),
+                );
+                final answerArea = AnswerArea(
+                  question: widget.question,
+                  locked: answerState != AnswerState.unanswered,
+                  answerState: answerState,
+                  onAnswered: _handleAnswer,
+                  spacedRepetitionMode: widget.spacedRepetitionMode,
+                  onFlashcardSrsAnswered: widget.spacedRepetitionMode
+                      ? _handleFlashcardSrsAnswered
+                      : null,
+                  onFlashcardFlipped: () =>
+                      setState(() => _flashcardFlipped = true),
+                );
+
+                if (_usesQuestionLayout) {
+                  return QuestionLayout(
+                    header: header,
+                    body: answerArea,
+                    mediaPath: _mediaPath,
+                    occlusionData:
+                        widget.question.occlusionDataByImage[_mediaPath],
+                    occlusionRevealed: answerState != AnswerState.unanswered,
+                  );
+                }
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AnimatedBuilder(
-                      animation: _shakeController,
-                      builder: (context, child) {
-                        final offset = _shakeAnimation.value *
-                            (_shakeController.status == AnimationStatus.forward
-                                ? 1
-                                : 0);
-                        return Transform.translate(
-                          offset: Offset(offset, 0),
-                          child: child,
-                        );
-                      },
-                      child: widget.question.answerType == AnswerType.flashcard
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                    maxHeight: maxQuestionHeight),
-                                child: AutoScaleText(
-                                  text: widget.question.questionVariants.first,
-                                  style:
-                                      Theme.of(context).textTheme.headlineSmall,
-                                  expand: false,
-                                ),
-                              ),
-                            ),
-                    ),
-                    Expanded(
-                      child: AnswerArea(
-                        question: widget.question,
-                        locked: answerState != AnswerState.unanswered,
-                        answerState: answerState,
-                        onAnswered: _handleAnswer,
-                        spacedRepetitionMode: widget.spacedRepetitionMode,
-                        onFlashcardSrsAnswered: widget.spacedRepetitionMode
-                            ? _handleFlashcardSrsAnswered
-                            : null,
-                        onFlashcardFlipped: () =>
-                            setState(() => _flashcardFlipped = true),
-                      ),
-                    ),
+                    header,
+                    Expanded(child: answerArea),
                   ],
                 );
               },

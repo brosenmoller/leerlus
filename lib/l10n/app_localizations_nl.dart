@@ -1054,6 +1054,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get closeExplanation => 'Uitleg sluiten';
 
   @override
+  String get enlargeImage => 'Tik om te vergroten';
+
+  @override
+  String get closeImage => 'Afbeelding sluiten';
+
+  @override
   String get explanationMarkdownHint =>
       'Ondersteunt Markdown: ***vet cursief***, * lijsten, ### kopjes';
 
