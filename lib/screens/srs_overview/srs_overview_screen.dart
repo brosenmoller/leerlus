@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -68,6 +69,13 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     // Order is randomized by SrsSessionScreen (see scrambleQuestions), which
     // also keeps chained flashcards apart, so no shuffle is needed here.
     final allDueQuestions = entries.expand((e) => e.dueQuestions).toList();
+
+    // The view toggle (bottom-left) is always there, so even with no FAB the
+    // last card must clear it.
+    final bottomPadding = max(
+      SrsReviewFab.bottomClearance(context, allDueQuestions.length),
+      88 + MediaQuery.paddingOf(context).bottom,
+    );
 
     return Scaffold(
       floatingActionButton: allDueQuestions.isNotEmpty
@@ -141,9 +149,9 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
               child: Center(child: Text(l10n.srsNoQuestions)),
             )
           else if (_viewMode == SrsViewMode.list)
-            _buildListSliver(entries)
+            _buildListSliver(entries, bottomPadding)
           else
-            _buildFolderSliver(entries),
+            _buildFolderSliver(entries, bottomPadding),
         ],
           ),
 
@@ -230,9 +238,9 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     );
   }
 
-  Widget _buildListSliver(List<SrsQuizEntry> entries) {
+  Widget _buildListSliver(List<SrsQuizEntry> entries, double bottomPadding) {
     return SliverPadding(
-      padding: const EdgeInsets.only(top: 12, bottom: 24),
+      padding: EdgeInsets.only(top: 12, bottom: bottomPadding),
       sliver: SliverList.builder(
         itemCount: entries.length,
         itemBuilder: (context, index) => _centered(
@@ -247,7 +255,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     );
   }
 
-  Widget _buildFolderSliver(List<SrsQuizEntry> entries) {
+  Widget _buildFolderSliver(List<SrsQuizEntry> entries, double bottomPadding) {
     final entryByQuizId = {for (final e in entries) e.quiz.id: e};
 
     // Root level: only folders containing an SRS quiz somewhere below them.
@@ -264,7 +272,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     final itemCount = nodes.length + looseEntries.length;
 
     return SliverPadding(
-      padding: const EdgeInsets.only(top: 12, bottom: 24),
+      padding: EdgeInsets.only(top: 12, bottom: bottomPadding),
       sliver: SliverList.builder(
         itemCount: itemCount,
         itemBuilder: (context, index) {

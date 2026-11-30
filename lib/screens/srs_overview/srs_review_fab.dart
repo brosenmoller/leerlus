@@ -23,15 +23,27 @@ class SrsReviewFab extends StatelessWidget {
     required this.heroPrefix,
   });
 
+  static bool _isSplit(int dueCount) {
+    final settings = SettingsService();
+    return settings.quickReviewEnabled && dueCount > settings.srsBatchSize;
+  }
+
+  /// Bottom padding a list needs so its last item can scroll clear of the FAB
+  /// built for [dueCount] (FAB margin + height + a 16px gap, plus the bottom
+  /// system inset). With nothing due there is no FAB, so it's the plain 24.
+  static double bottomClearance(BuildContext context, int dueCount) {
+    if (dueCount == 0) return 24;
+    final fabHeight = _isSplit(dueCount) ? 40 + 12 + 56 : 56;
+    return 16 + fabHeight + 16 + MediaQuery.paddingOf(context).bottom;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final settings = SettingsService();
-    final batchSize = settings.srsBatchSize;
-    final split = settings.quickReviewEnabled && dueCount > batchSize;
+    final batchSize = SettingsService().srsBatchSize;
 
-    if (!split) {
+    if (!_isSplit(dueCount)) {
       return FloatingActionButton.extended(
         heroTag: '$heroPrefix-all',
         onPressed: () => onReview(quick: false),

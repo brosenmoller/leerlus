@@ -77,7 +77,8 @@ class _SrsFolderScreenState extends State<SrsFolderScreen> {
       body: node == null
           ? Center(child: Text(l10n.srsNoQuestions))
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: EdgeInsets.fromLTRB(16, 12, 16,
+                  SrsReviewFab.bottomClearance(context, due.length)),
               children: [
                 for (final sub in node.subfolders)
                   Center(
