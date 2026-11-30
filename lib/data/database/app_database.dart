@@ -991,16 +991,19 @@ class AppDatabase extends _$AppDatabase {
       if (isUserImagePath(q.imagePath)) paths.add(q.imagePath!);
     }
 
+    // One junction read for the whole library, not one query per question:
+    // this runs before the delete dialog opens, so it has to be quick.
+    final quizzesByQuestion = <String, List<String>>{};
+    if (excludeQuizIds.isNotEmpty) {
+      for (final r in await select(quizQuestions).get()) {
+        (quizzesByQuestion[r.questionId] ??= []).add(r.quizId);
+      }
+    }
+
     final allQuestions = await getAllQuestions();
     for (final q in allQuestions) {
-      if (excludeQuizIds.isNotEmpty) {
-        final junctions = await (select(quizQuestions)
-          ..where((t) => t.questionId.equals(q.id))).get();
-        if (junctions.isNotEmpty &&
-            junctions.every((r) => excludeQuizIds.contains(r.quizId))) {
-          continue;
-        }
-      }
+      final quizIds = quizzesByQuestion[q.id];
+      if (quizIds != null && quizIds.every(excludeQuizIds.contains)) continue;
       paths.addAll(_extractUserImagePathsFromQuestion(q));
     }
 

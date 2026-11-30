@@ -9,63 +9,10 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/lus_archive_service.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/utils/progress_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-
-/// Delay before showing the progress dialog. Quick transfers finish first and
-/// never show a dialog (avoids a flash); anything slower shows it promptly.
-const _progressDelay = Duration(milliseconds: 500);
-
-/// Awaits [result] while showing a debounced, cancellable progress dialog: the
-/// dialog only appears if the work outlasts [_progressDelay], and pressing
-/// Cancel invokes [onCancel] (which should hard-cancel the underlying work).
-///
-/// Returns the result, or rethrows whatever [result] fails with (including
-/// [LusEncodeCancelled] when the work was cancelled). The dialog is always
-/// closed and the debounce timer cancelled before returning.
-Future<T> _awaitWithProgress<T>(
-  BuildContext context, {
-  required Future<T> result,
-  required VoidCallback onCancel,
-  required String progressLabel,
-  required String cancelLabel,
-}) async {
-  var dialogOpen = false;
-
-  final timer = Timer(_progressDelay, () {
-    if (!context.mounted) return;
-    dialogOpen = true;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(progressLabel),
-            const SizedBox(height: 16),
-            const LinearProgressIndicator(),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: onCancel,
-            child: Text(cancelLabel),
-          ),
-        ],
-      ),
-    );
-  });
-
-  try {
-    return await result;
-  } finally {
-    timer.cancel();
-    if (dialogOpen && context.mounted) Navigator.of(context).pop();
-  }
-}
 
 /// Runs a `.lus` export end-to-end with a save-location dialog (desktop), a
 /// debounced cancellable progress dialog, and the right delivery per platform
@@ -110,7 +57,7 @@ Future<void> runLusExport(
 
     Uint8List bytes;
     try {
-      bytes = await _awaitWithProgress<Uint8List>(
+      bytes = await awaitWithProgress<Uint8List>(
         context,
         result: encode.result,
         onCancel: () {
@@ -227,7 +174,7 @@ Future<void> runLusImport(
 
     ImportResult result;
     try {
-      result = await _awaitWithProgress<ImportResult>(
+      result = await awaitWithProgress<ImportResult>(
         context,
         result: import.result,
         onCancel: () {

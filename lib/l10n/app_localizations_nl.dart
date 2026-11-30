@@ -791,6 +791,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get importInProgress => 'Bezig met importeren…';
 
   @override
+  String get deleteInProgress => 'Bezig met verwijderen…';
+
+  @override
   String get importCancelled => 'Import geannuleerd';
 
   @override

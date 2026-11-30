@@ -399,6 +399,7 @@
   "importUpdateExisting": "Update existing items",
   "importUpdateExistingSubtitle": "Overwrite items already in your library with the version from this file. Your study progress is kept.",
   "importInProgress": "Importing…",
+  "deleteInProgress": "Deleting…",
   "importCancelled": "Import cancelled",
   "importFailed": "Import failed: {error}",
   "@importFailed": {

@@ -786,6 +786,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importInProgress => 'Importing…';
 
   @override
+  String get deleteInProgress => 'Deleting…';
+
+  @override
   String get importCancelled => 'Import cancelled';
 
   @override

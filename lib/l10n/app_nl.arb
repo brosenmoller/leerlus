@@ -339,6 +339,7 @@
   "importUpdateExisting": "Bestaande items bijwerken",
   "importUpdateExistingSubtitle": "Overschrijf items die al in je bibliotheek staan met de versie uit dit bestand. Je voortgang blijft behouden.",
   "importInProgress": "Bezig met importeren…",
+  "deleteInProgress": "Bezig met verwijderen…",
   "importCancelled": "Import geannuleerd",
   "importFailed": "Importeren mislukt: {error}",
   "exportFailed": "Exporteren mislukt: {error}",

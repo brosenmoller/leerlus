@@ -1280,6 +1280,12 @@ abstract class AppLocalizations {
   /// **'Importing…'**
   String get importInProgress;
 
+  /// No description provided for @deleteInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting…'**
+  String get deleteInProgress;
+
   /// No description provided for @importCancelled.
   ///
   /// In en, this message translates to:

@@ -5,6 +5,7 @@ import 'package:leerlus/screens/manage_content_screens/move_to_folder_screen.dar
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/lus_export_flow.dart';
+import 'package:leerlus/utils/progress_dialog.dart';
 
 /// Selection state for the folders + quizzes list of one folder view. Owned by
 /// the screen (its app bar changes), read and toggled by [FolderContentsBody].
@@ -307,18 +308,25 @@ Future<bool> confirmAndDeleteContent(
     ),
   );
 
-  if (confirmed != true) return false;
-  for (final id in folderIds) {
-    await db.deleteFolder(id);
-  }
-  for (final id in quizIds) {
-    await db.deleteQuiz(id);
-  }
-  if (deleteOrphans) {
-    for (final path in orphans) {
-      await deleteAppImageFile(path);
-    }
-  }
-  await QuestionService().refresh();
+  if (confirmed != true || !context.mounted) return false;
+  // Not cancellable: stopping halfway would leave a partly deleted subtree.
+  await awaitWithProgress<void>(
+    context,
+    progressLabel: l10n.deleteInProgress,
+    result: () async {
+      for (final id in folderIds) {
+        await db.deleteFolder(id);
+      }
+      for (final id in quizIds) {
+        await db.deleteQuiz(id);
+      }
+      if (deleteOrphans) {
+        for (final path in orphans) {
+          await deleteAppImageFile(path);
+        }
+      }
+      await QuestionService().refresh();
+    }(),
+  );
   return true;
 }
