@@ -7,6 +7,7 @@ import 'package:leerlus/screens/manage_content_screens/manage_content_screen.dar
 import 'package:leerlus/screens/settings_screen.dart';
 import 'package:leerlus/screens/favorites_screen.dart';
 import 'package:leerlus/services/streak_service.dart';
+import 'package:leerlus/utils/folder_navigation.dart';
 import 'package:leerlus/screens/srs_overview/srs_overview_screen.dart';
 import 'package:leerlus/screens/statistics_screen.dart';
 import 'package:leerlus/widgets/streak_calendar.dart';
@@ -233,8 +234,8 @@ class HomeScreen extends StatelessWidget {
                         iconColor: colorScheme.onPrimaryContainer,
                         onTap: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
-                              builder: (_) => FolderBrowserScreen()),
+                          folderRoute(
+                              'browse', null, (_) => FolderBrowserScreen()),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -272,8 +273,8 @@ class HomeScreen extends StatelessWidget {
                         iconColor: colorScheme.onTertiaryContainer,
                         onTap: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
-                              builder: (_) => ManageContentScreen(db: db)),
+                          folderRoute('manage', null,
+                              (_) => ManageContentScreen(db: db)),
                         ),
                       ),
                     ],

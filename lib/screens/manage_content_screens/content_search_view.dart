@@ -4,6 +4,7 @@ import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_questions_screen.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/utils/folder_navigation.dart';
 
 /// Live search over folders, quizzes and questions, with [FilterChip]s picking
 /// which sections are shown. Shared by the root manage screen and the folder
@@ -206,9 +207,10 @@ class _ContentSearchViewState extends State<ContentSearchView> {
                                 subtitle: _parentSubtitle(f.parentFolderId),
                                 onTap: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ManageFolderScreen(db: db, folder: f),
+                                  folderRoute(
+                                    'manage',
+                                    f.id,
+                                    (_) => ManageFolderScreen(db: db, folder: f),
                                   ),
                                 ),
                               )),

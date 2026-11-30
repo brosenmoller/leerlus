@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
 /// The folder chosen in [MoveToFolderScreen]. Wrapped so the root (a null
@@ -30,9 +31,10 @@ Future<MoveTarget?> showMoveToFolderPicker(
       ),
     );
 
-/// Browses the folder tree like the manage screens do: breadcrumbs on top,
-/// subfolders in the middle, and "Move here" at the bottom for the folder
-/// currently open. Back steps up a level; the close button cancels.
+/// Browses the folder tree like the manage screens do: subfolders in the
+/// middle and "Move here" at the bottom for the folder currently open. Wide
+/// screens show the path as breadcrumbs; phones get the folder name as title
+/// and a back arrow instead. Back steps up a level; close cancels.
 class MoveToFolderScreen extends StatefulWidget {
   final AppDatabase db;
   final String? startFolderId;
@@ -51,43 +53,16 @@ class MoveToFolderScreen extends StatefulWidget {
 
 class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
   late String? _currentId = widget.startFolderId;
-  final _crumbScroll = ScrollController();
+  late final Stream<List<Folder>> _folders = widget.db.watchAllFolders();
 
-  @override
-  void dispose() {
-    _crumbScroll.dispose();
-    super.dispose();
-  }
-
-  void _open(String? id) {
-    setState(() => _currentId = id);
-    // Keep the current (last) crumb in view when the path is wider than the
-    // screen.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _crumbScroll.hasClients) {
-        _crumbScroll.jumpTo(_crumbScroll.position.maxScrollExtent);
-      }
-    });
-  }
-
-  /// Root first, current folder last. The visited set guards against a
-  /// parent cycle that a bad sync could leave behind.
-  List<Folder> _pathTo(String? id, Map<String, Folder> byId) {
-    final path = <Folder>[];
-    final visited = <String>{};
-    var f = id == null ? null : byId[id];
-    while (f != null && visited.add(f.id)) {
-      path.insert(0, f);
-      f = f.parentFolderId == null ? null : byId[f.parentFolderId];
-    }
-    return path;
-  }
+  void _open(String? id) => setState(() => _currentId = id);
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final wide = showBreadcrumbs(context);
     return StreamBuilder<List<Folder>>(
-      stream: widget.db.watchAllFolders(),
+      stream: _folders,
       builder: (context, snap) {
         final all = snap.data;
         final byId = {for (final f in all ?? const <Folder>[]) f.id: f};
@@ -96,26 +71,53 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
             all != null && _currentId != null && !byId.containsKey(_currentId)
                 ? null
                 : _currentId;
-        final parentId = currentId == null ? null : byId[currentId]?.parentFolderId;
+        final current = currentId == null ? null : byId[currentId];
+        void up() => _open(current?.parentFolderId);
+        void cancel() => Navigator.pop(context);
+
+        final closeButton = IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: l10n.cancel,
+          onPressed: cancel,
+        );
 
         return ScreenShortcuts(
-          onEscape: currentId == null ? null : () => _open(parentId),
+          onEscape: currentId == null ? null : up,
           child: Scaffold(
-            appBar: AppBar(
-              leading: IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: l10n.cancel,
-                onPressed: () => Navigator.pop(context),
-              ),
-              title: Text(l10n.moveToFolderTitle),
-              bottom: all == null
-                  ? null
-                  : PreferredSize(
-                      preferredSize: const Size.fromHeight(44),
-                      child: _buildBreadcrumbs(
-                          l10n, _pathTo(currentId, byId)),
-                    ),
-            ),
+            appBar: wide
+                ? AppBar(
+                    leading: closeButton,
+                    title: Text(l10n.moveToFolderTitle),
+                    bottom: all == null
+                        ? null
+                        : PreferredSize(
+                            preferredSize:
+                                const Size.fromHeight(FolderBreadcrumbs.height),
+                            child: FolderBreadcrumbs(
+                              rootLabel: l10n.rootFolderCrumb,
+                              path: ancestorPath(
+                                currentId,
+                                parentOf: (id) => byId[id]?.parentFolderId,
+                                titleOf: (id) => byId[id]?.title,
+                              ),
+                              onTap: _open,
+                            ),
+                          ),
+                  )
+                // Phones: the open folder is the title, the arrow goes up a
+                // level, and close stays one tap away.
+                : AppBar(
+                    leading: current == null
+                        ? closeButton
+                        : IconButton(
+                            icon: const BackButtonIcon(),
+                            tooltip: MaterialLocalizations.of(context)
+                                .backButtonTooltip,
+                            onPressed: up,
+                          ),
+                    title: Text(current?.title ?? l10n.moveToFolderTitle),
+                    actions: [if (current != null) closeButton],
+                  ),
             body: all == null
                 ? const Center(child: CircularProgressIndicator())
                 : _buildList(l10n, all, currentId),
@@ -150,62 +152,11 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
     );
   }
 
-  Widget _buildBreadcrumbs(AppLocalizations l10n, List<Folder> path) {
-    final theme = Theme.of(context);
-    Widget crumb({required Widget child, VoidCallback? onTap}) => InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-            child: child,
-          ),
-        );
-    TextStyle? style(bool isCurrent) => isCurrent
-        ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)
-        : theme.textTheme.bodyMedium
-            ?.copyWith(color: theme.colorScheme.primary);
-
-    final children = <Widget>[
-      crumb(
-        onTap: path.isEmpty ? null : () => _open(null),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.home_outlined,
-                size: 18,
-                color: path.isEmpty ? null : theme.colorScheme.primary),
-            const SizedBox(width: 4),
-            Text(l10n.rootFolderCrumb, style: style(path.isEmpty)),
-          ],
-        ),
-      ),
-    ];
-    for (var i = 0; i < path.length; i++) {
-      final f = path[i];
-      final isCurrent = i == path.length - 1;
-      children
-        ..add(const Icon(Icons.chevron_right, size: 18, color: Colors.grey))
-        ..add(crumb(
-          onTap: isCurrent ? null : () => _open(f.id),
-          child: Text(f.title, style: style(isCurrent)),
-        ));
-    }
-
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        controller: _crumbScroll,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
-        child: Row(children: children),
-      ),
-    );
-  }
-
+  /// Subfolders in the same (insertion) order the manage screens use.
   Widget _buildList(
       AppLocalizations l10n, List<Folder> all, String? currentId) {
-    final subfolders = all.where((f) => f.parentFolderId == currentId).toList()
-      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    final subfolders =
+        all.where((f) => f.parentFolderId == currentId).toList();
     if (subfolders.isEmpty) {
       return Center(
         child: Text(l10n.noSubfolders,

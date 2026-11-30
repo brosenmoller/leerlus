@@ -5,6 +5,7 @@ import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/screens/folder_browser_screen.dart';
 import 'package:leerlus/screens/quiz_session_screen.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/utils/folder_navigation.dart';
 
 class GlobalSearchDelegate extends SearchDelegate<void> {
   GlobalSearchDelegate({required String hint}) : super(searchFieldLabel: hint);
@@ -73,9 +74,8 @@ class GlobalSearchDelegate extends SearchDelegate<void> {
                   close(context, null);
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => FolderBrowserScreen(folder: f),
-                    ),
+                    folderRoute(
+                        'browse', f.id, (_) => FolderBrowserScreen(folder: f)),
                   );
                 },
               )),

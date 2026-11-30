@@ -5,7 +5,9 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/screens/global_search_screen.dart';
 import 'package:leerlus/screens/quiz_session_screen.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/utils/folder_navigation.dart';
 import 'package:leerlus/widgets/collapsible_app_bar_title.dart';
+import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 import 'package:leerlus/widgets/folder_tile.dart';
 import 'package:leerlus/widgets/quiz_tile.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
@@ -48,10 +50,42 @@ class FolderBrowserScreen extends StatelessWidget {
         delegate: GlobalSearchDelegate(hint: l10n.searchBrowseHint),
       );
 
+  /// Wide screens only, and only inside a folder (the root is one crumb).
+  PreferredSizeWidget? _buildBreadcrumbs(
+      BuildContext context, AppLocalizations l10n, ColorScheme colorScheme) {
+    final current = folder;
+    if (current == null || !showBreadcrumbs(context)) return null;
+    final path = ancestorPath(
+      current.id,
+      parentOf: (id) => _service.getFolder(id)?.parentFolderId,
+      titleOf: (id) => _service.getFolder(id)?.title ??
+          (id == current.id ? current.title : null),
+    );
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(FolderBreadcrumbs.height),
+      child: FolderBreadcrumbs(
+        rootLabel: l10n.navBrowse,
+        path: path,
+        linkColor: colorScheme.onPrimary.withValues(alpha: 0.8),
+        currentColor: colorScheme.onPrimary,
+        onTap: (id) => openFolderCrumb(
+          context,
+          kind: 'browse',
+          targetId: id,
+          ancestorIds: path.takeWhile((c) => c.id != id).map((c) => c.id),
+          buildTarget: (_) => FolderBrowserScreen(
+              folder: id == null ? null : _service.getFolder(id)),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final breadcrumbs = _buildBreadcrumbs(context, l10n, colorScheme);
+    final crumbHeight = breadcrumbs?.preferredSize.height ?? 0;
 
     final subfolders = folder == null
         ? _service.getRootFolders()
@@ -79,8 +113,9 @@ class FolderBrowserScreen extends StatelessWidget {
           return CustomScrollView(
             slivers: [
               SliverAppBar(
-                expandedHeight: 120,
+                expandedHeight: 120 + crumbHeight,
                 pinned: true,
+                bottom: breadcrumbs,
                 backgroundColor: colorScheme.primary,
                 iconTheme: IconThemeData(color: colorScheme.onPrimary),
                 actions: [
@@ -91,7 +126,9 @@ class FolderBrowserScreen extends StatelessWidget {
                   ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
-                  titlePadding: const EdgeInsets.fromLTRB(0, 0, 20, 16),
+                  // The flexible space also sits behind the breadcrumbs, so
+                  // the title is lifted above them.
+                  titlePadding: EdgeInsets.fromLTRB(0, 0, 20, 16 + crumbHeight),
                   title: CollapsibleAppBarTitle(
                     child: Text(
                       folder?.title ?? l10n.navBrowse,
@@ -117,7 +154,8 @@ class FolderBrowserScreen extends StatelessWidget {
                     child: Align(
                       alignment: Alignment.bottomRight,
                       child: Padding(
-                        padding: const EdgeInsets.only(right: 24, bottom: 16),
+                        padding: EdgeInsets.only(
+                            right: 24, bottom: 16 + crumbHeight),
                         child: Icon(
                           folder == null
                               ? Icons.folder_open_rounded
@@ -156,10 +194,8 @@ class FolderBrowserScreen extends StatelessWidget {
                             folder: sub,
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    FolderBrowserScreen(folder: sub),
-                              ),
+                              folderRoute('browse', sub.id,
+                                  (_) => FolderBrowserScreen(folder: sub)),
                             ),
                             onPlayAll: () => _playAll(context, sub, sub.title),
                           );

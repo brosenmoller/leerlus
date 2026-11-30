@@ -6,9 +6,12 @@ import 'package:leerlus/screens/manage_content_screens/content_search_view.dart'
 import 'package:leerlus/screens/manage_content_screens/content_selection.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_quiz_screen.dart';
+import 'package:leerlus/screens/manage_content_screens/manage_content_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_questions_screen.dart';
+import 'package:leerlus/utils/folder_navigation.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/app_image.dart';
+import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
 /// Shows the contents (subfolders + quizzes) of a folder, or the root if
@@ -31,6 +34,8 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _selection = ContentSelection();
+  /// Feeds the breadcrumbs; held so a rebuild doesn't resubscribe.
+  late final Stream<List<Folder>> _allFolders = db.watchAllFolders();
   bool _searching = false;
   String _query = '';
 
@@ -141,17 +146,23 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
                   onPressed: _searching ? _stopSearch : _startSearch,
                 ),
               ],
-              bottom: folder != null && !_searching
-                  ? PreferredSize(
-                      preferredSize: const Size.fromHeight(20),
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(l10n.folderContents,
-                            style: const TextStyle(
-                                color: Colors.grey, fontSize: 13)),
-                      ),
-                    )
-                  : null,
+              bottom: folder == null || _searching
+                  ? null
+                  : showBreadcrumbs(context)
+                      ? PreferredSize(
+                          preferredSize:
+                              const Size.fromHeight(FolderBreadcrumbs.height),
+                          child: _buildBreadcrumbs(l10n),
+                        )
+                      : PreferredSize(
+                          preferredSize: const Size.fromHeight(20),
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(l10n.folderContents,
+                                style: const TextStyle(
+                                    color: Colors.grey, fontSize: 13)),
+                          ),
+                        ),
             ),
       floatingActionButton: _searching || selecting
           ? null
@@ -184,6 +195,37 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
               emptyQueryChild: FolderContentsBody(db: db, folder: folder),
             )
           : FolderContentsBody(db: db, folder: folder, selection: _selection),
+    );
+  }
+
+  /// Wide screens only. Watches all folders so a rename shows up at once.
+  Widget _buildBreadcrumbs(AppLocalizations l10n) {
+    return StreamBuilder<List<Folder>>(
+      stream: _allFolders,
+      builder: (context, snap) {
+        final byId = {for (final f in snap.data ?? const <Folder>[]) f.id: f};
+        // Until the stream delivers, show at least the folder itself.
+        if (folder != null) byId.putIfAbsent(folder!.id, () => folder!);
+        final path = ancestorPath(
+          folder?.id,
+          parentOf: (id) => byId[id]?.parentFolderId,
+          titleOf: (id) => byId[id]?.title,
+        );
+        return FolderBreadcrumbs(
+          rootLabel: l10n.rootFolderCrumb,
+          path: path,
+          onTap: (id) => openFolderCrumb(
+            context,
+            kind: 'manage',
+            targetId: id,
+            ancestorIds:
+                path.takeWhile((c) => c.id != id).map((c) => c.id),
+            buildTarget: (_) => id == null
+                ? ManageContentScreen(db: db)
+                : ManageFolderScreen(db: db, folder: byId[id]),
+          ),
+        );
+      },
     );
   }
 }
@@ -388,9 +430,7 @@ class _FolderTile extends StatelessWidget {
       onToggle: () => selection?.toggleFolder(f.id),
       onOpen: () => Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => ManageFolderScreen(db: db, folder: f),
-        ),
+        folderRoute('manage', f.id, (_) => ManageFolderScreen(db: db, folder: f)),
       ),
       onEdit: () => Navigator.push(
         context,
