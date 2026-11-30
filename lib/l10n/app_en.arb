@@ -317,7 +317,24 @@
   "exportQuizTooltip": "Export quiz",
   "moveTooltip": "Move",
   "moveToFolderTitle": "Move to folder",
-  "moveToRootOption": "Root (no folder)",
+  "moveHereButton": "Move here",
+  "rootFolderCrumb": "All content",
+  "noSubfolders": "No subfolders",
+  "exportSelectionTooltip": "Export selection",
+  "exportSelectionShareSubject": "Leerlus selection export",
+  "deleteNItemsContent": "Selected folders are deleted with everything inside them.",
+  "moveNItemsDone": "{count, plural, =1{1 item moved} other{{count} items moved}}",
+  "@moveNItemsDone": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteNItemsTitle": "{count, plural, =1{Delete 1 item?} other{Delete {count} items?}}",
+  "@deleteNItemsTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "moveToQuizMenu": "Move to quiz",
   "moveToQuizTitle": "Move to quiz",
   "moveToQuizSearchHint": "Search quizzes…",

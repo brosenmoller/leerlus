@@ -3,12 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/screens/manage_content_screens/content_search_view.dart';
+import 'package:leerlus/screens/manage_content_screens/content_selection.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_quiz_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_questions_screen.dart';
-import 'package:leerlus/services/question_service.dart';
-import 'package:leerlus/utils/image_storage.dart';
-import 'package:leerlus/utils/lus_export_flow.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/app_image.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
@@ -32,15 +30,25 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
 
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
+  final _selection = ContentSelection();
   bool _searching = false;
   String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _selection.addListener(_onSelectionChanged);
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _selection.dispose();
     super.dispose();
   }
+
+  void _onSelectionChanged() => setState(() {});
 
   /// Ctrl+F and the search action. Pressing it again with the bar already open
   /// puts the caret back in the field instead of doing nothing.
@@ -76,53 +84,76 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final selecting = _selection.active;
+    final busy = _searching || selecting;
     return ScreenShortcuts(
-      onSearch: _startSearch,
-      // The create shortcuts mirror the FABs, which are hidden while searching.
-      onNew: _searching ? null : _newQuiz,
-      onNewFolder: _searching ? null : _newFolder,
-      // Escape / back closes the search bar before leaving the screen.
-      onEscape: _searching ? _stopSearch : null,
+      onSearch: selecting ? null : _startSearch,
+      // The create shortcuts mirror the FABs, which are hidden while searching
+      // or selecting.
+      onNew: busy ? null : _newQuiz,
+      onNewFolder: busy ? null : _newFolder,
+      // Escape / back closes the search bar or leaves selection mode before
+      // leaving the screen.
+      onEscape: _searching
+          ? _stopSearch
+          : selecting
+              ? _selection.exit
+              : null,
       child: _buildScaffold(l10n),
     );
   }
 
   Widget _buildScaffold(AppLocalizations l10n) {
+    final selecting = _selection.active;
     return Scaffold(
-      appBar: AppBar(
-        title: _searching
-            ? TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                autofocus: true,
-                onTap: collapseSelectionOnTap(_searchController),
-                onChanged: (value) => setState(() => _query = value),
-                style: const TextStyle(fontSize: 18),
-                decoration: InputDecoration(
-                  hintText: l10n.searchHint,
-                  border: InputBorder.none,
+      appBar: selecting
+          ? buildContentSelectionAppBar(
+              context: context,
+              db: db,
+              selection: _selection,
+              currentFolderId: folder?.id,
+            )
+          : AppBar(
+              title: _searching
+                  ? TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      autofocus: true,
+                      onTap: collapseSelectionOnTap(_searchController),
+                      onChanged: (value) => setState(() => _query = value),
+                      style: const TextStyle(fontSize: 18),
+                      decoration: InputDecoration(
+                        hintText: l10n.searchHint,
+                        border: InputBorder.none,
+                      ),
+                    )
+                  : Text(folder?.title ?? l10n.manageContentTitle),
+              actions: [
+                if (!_searching)
+                  IconButton(
+                    icon: const Icon(Icons.checklist),
+                    tooltip: l10n.selectItems,
+                    onPressed: _selection.enter,
+                  ),
+                IconButton(
+                  icon: Icon(_searching ? Icons.close : Icons.search),
+                  tooltip: l10n.searchTooltip,
+                  onPressed: _searching ? _stopSearch : _startSearch,
                 ),
-              )
-            : Text(folder?.title ?? l10n.manageContentTitle),
-        actions: [
-          IconButton(
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: l10n.searchTooltip,
-            onPressed: _searching ? _stopSearch : _startSearch,
-          ),
-        ],
-        bottom: folder != null && !_searching
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(20),
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(l10n.folderContents,
-                      style: const TextStyle(color: Colors.grey, fontSize: 13)),
-                ),
-              )
-            : null,
-      ),
-      floatingActionButton: _searching
+              ],
+              bottom: folder != null && !_searching
+                  ? PreferredSize(
+                      preferredSize: const Size.fromHeight(20),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(l10n.folderContents,
+                            style: const TextStyle(
+                                color: Colors.grey, fontSize: 13)),
+                      ),
+                    )
+                  : null,
+            ),
+      floatingActionButton: _searching || selecting
           ? null
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -152,17 +183,20 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
               scopeFolderId: folder?.id,
               emptyQueryChild: FolderContentsBody(db: db, folder: folder),
             )
-          : FolderContentsBody(db: db, folder: folder),
+          : FolderContentsBody(db: db, folder: folder, selection: _selection),
     );
   }
 }
 
 /// Exported so ManageContentScreen can embed the root-level view directly.
+/// Pass [selection] to support selection mode (long-press a row to start).
 class FolderContentsBody extends StatelessWidget {
   final AppDatabase db;
   final Folder? folder;
+  final ContentSelection? selection;
 
-  const FolderContentsBody({super.key, required this.db, this.folder});
+  const FolderContentsBody(
+      {super.key, required this.db, this.folder, this.selection});
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +213,10 @@ class FolderContentsBody extends StatelessWidget {
 
             final subfolders = subSnap.data!;
             final quizzes = quizSnap.data!;
+            selection?.updateVisible(
+              subfolders.map((f) => f.id).toSet(),
+              quizzes.map((q) => q.id).toSet(),
+            );
 
             if (subfolders.isEmpty && quizzes.isEmpty) {
               return Center(child: Text(l10n.emptyFolderManage));
@@ -193,12 +231,20 @@ class FolderContentsBody extends StatelessWidget {
                   children: [
                     if (subfolders.isNotEmpty) ...[
                       _SectionHeader(label: l10n.foldersSection),
-                      ...subfolders.map((f) => _FolderTile(db: db, f: f)),
+                      ...subfolders.map((f) => _FolderTile(
+                          key: ValueKey(f.id),
+                          db: db,
+                          f: f,
+                          selection: selection)),
                       const Divider(height: 17),
                     ],
                     if (quizzes.isNotEmpty) ...[
                       _SectionHeader(label: l10n.quizzesSection),
-                      ...quizzes.map((q) => _QuizTile(db: db, q: q)),
+                      ...quizzes.map((q) => _QuizTile(
+                          key: ValueKey(q.id),
+                          db: db,
+                          q: q,
+                          selection: selection)),
                     ],
                   ],
                 ),
@@ -230,421 +276,201 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ── Folder tile ────────────────────────────────────────────────────────────────
+// ── Tiles ──────────────────────────────────────────────────────────────────────
 
-class _FolderTile extends StatefulWidget {
-  final AppDatabase db;
-  final Folder f;
-  const _FolderTile({required this.db, required this.f});
+/// The row layout folders and quizzes share. In selection mode the leading
+/// image becomes a checkbox, the trailing actions disappear and a tap toggles.
+class _ContentTile extends StatelessWidget {
+  final String title;
+  final String? imagePath;
+  final IconData icon;
+  final ContentSelection? selection;
+  final bool isSelected;
+  final VoidCallback onToggle;
+  final VoidCallback onOpen;
+  final VoidCallback onEdit;
+  final List<PopupMenuEntry<Object?>> Function(BuildContext) menuItems;
 
-  @override
-  State<_FolderTile> createState() => _FolderTileState();
-}
-
-class _FolderTileState extends State<_FolderTile> {
-
-  AppDatabase get db => widget.db;
-  Folder get f => widget.f;
-
-  String get _fileName =>
-      'folder_${f.title.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_').toLowerCase()}.lus';
+  const _ContentTile({
+    required this.title,
+    required this.imagePath,
+    required this.icon,
+    required this.selection,
+    required this.isSelected,
+    required this.onToggle,
+    required this.onOpen,
+    required this.onEdit,
+    required this.menuItems,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final selecting = selection?.active ?? false;
     return ListTile(
-      leading: f.imagePath != null
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: AppImage(
-                path: f.imagePath,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-              ),
-            )
-          : const CircleAvatar(child: Icon(Icons.folder_outlined)),
-      title: Text(f.title,
-          style: const TextStyle(fontWeight: FontWeight.w600)),
+      tileColor: isSelected
+          ? Theme.of(context)
+              .colorScheme
+              .primaryContainer
+              .withValues(alpha: 0.45)
+          : null,
+      leading: selecting
+          ? Checkbox(value: isSelected, onChanged: (_) => onToggle())
+          : imagePath != null
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: AppImage(
+                    path: imagePath,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : CircleAvatar(child: Icon(icon)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       contentPadding: const EdgeInsets.only(left: 16),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: l10n.edit,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => EditFolderScreen(db: db, existing: f),
-              ),
+      trailing: selecting
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: l10n.edit,
+                  onPressed: onEdit,
+                ),
+                PopupMenuButton<Object?>(
+                  icon: const Icon(Icons.more_vert),
+                  itemBuilder: menuItems,
+                ),
+              ],
             ),
-          ),
-          PopupMenuButton<Object?>(
-            icon: const Icon(Icons.more_vert),
-            itemBuilder: (ctx) => [
-              PopupMenuItem(
-                onTap: () async {
-                  final excludeIds = await db.getFolderSubtreeIds(f.id);
-                  if (context.mounted) {
-                    await _showMoveToFolderDialog(
-                      context: context,
-                      db: db,
-                      excludeIds: excludeIds,
-                      onMove: (targetId) =>
-                          db.moveFolderToParent(f.id, targetId),
-                    );
-                  }
-                },
-                child: Row(
-                  children: [
-                    const Icon(Icons.drive_file_move_outlined),
-                    const SizedBox(width: 12),
-                    Text(l10n.moveTooltip),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => _exportFolder(context),
-                child: Row(
-                  children: [
-                    const Icon(Icons.upload_outlined),
-                    const SizedBox(width: 12),
-                    Text(l10n.exportFolderTooltip),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => _confirmDeleteFolder(context),
-                child: Row(
-                  children: [
-                    const Icon(Icons.delete_outline, color: Colors.red),
-                    const SizedBox(width: 12),
-                    Text(l10n.delete,
-                        style: const TextStyle(color: Colors.red)),
-                  ],
-                ),
-              ),
-            ],
-          ),
+      onTap: selecting ? onToggle : onOpen,
+      // Long-press starts selection with this row, like the questions list.
+      onLongPress: selection == null || selecting ? null : onToggle,
+    );
+  }
+}
+
+PopupMenuItem<Object?> _menuItem(
+  IconData icon,
+  String label,
+  VoidCallback onTap, {
+  Color? color,
+}) =>
+    PopupMenuItem(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 12),
+          Text(label, style: color == null ? null : TextStyle(color: color)),
         ],
       ),
-      onTap: () => Navigator.push(
+    );
+
+class _FolderTile extends StatelessWidget {
+  final AppDatabase db;
+  final Folder f;
+  final ContentSelection? selection;
+  const _FolderTile(
+      {super.key, required this.db, required this.f, this.selection});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return _ContentTile(
+      title: f.title,
+      imagePath: f.imagePath,
+      icon: Icons.folder_outlined,
+      selection: selection,
+      isSelected: selection?.folderIds.contains(f.id) ?? false,
+      onToggle: () => selection?.toggleFolder(f.id),
+      onOpen: () => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ManageFolderScreen(db: db, folder: f),
         ),
       ),
-    );
-  }
-
-  Future<void> _exportFolder(BuildContext context) => runLusExport(
+      onEdit: () => Navigator.push(
         context,
-        defaultFileName: _fileName,
-        startEncode: () => db.startExportFolderToLus(f.id),
-        shareSubject: AppLocalizations.of(context).exportFolderShareSubject,
-      );
-
-  Future<void> _confirmDeleteFolder(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-
-    final folderSubtreeIds = await db.getFolderSubtreeIds(f.id);
-    final folderQuizIds = await db.getFolderQuizIds(f.id);
-    final ownPaths = (await db.getImagePathsForFolders(folderSubtreeIds))
-        .union(await db.getImagePathsForQuizzes(folderQuizIds));
-    final otherPaths = await db.getAllReferencedUserImagePaths(
-      excludeQuizIds: folderQuizIds,
-      excludeFolderIds: folderSubtreeIds,
-    );
-    final orphans = ownPaths.difference(otherPaths).toList();
-
-    if (!context.mounted) return;
-
-    bool deleteOrphans = orphans.isNotEmpty;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDlg) => AlertDialog(
-          title: Text(l10n.deleteFolderTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.deleteFolderContent(f.title)),
-              if (orphans.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(
-                    l10n.deleteOrphanImages(orphans.length),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  value: deleteOrphans,
-                  onChanged: (v) => setStateDlg(() => deleteOrphans = v ?? false),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.delete),
-            ),
-          ],
+        MaterialPageRoute(
+          builder: (_) => EditFolderScreen(db: db, existing: f),
         ),
       ),
+      // The same actions as the selection bar, applied to just this folder.
+      menuItems: (_) => [
+        _menuItem(
+          Icons.drive_file_move_outlined,
+          l10n.moveTooltip,
+          () => moveContent(context,
+              db: db, folderIds: {f.id}, currentFolderId: f.parentFolderId),
+        ),
+        _menuItem(
+          Icons.upload_outlined,
+          l10n.exportFolderTooltip,
+          () => exportContent(context, db: db, folderIds: {f.id}),
+        ),
+        _menuItem(
+          Icons.delete_outline,
+          l10n.delete,
+          () => confirmAndDeleteContent(context, db: db, folderIds: {f.id}),
+          color: Colors.red,
+        ),
+      ],
     );
-
-    if (confirmed != true) return;
-    await db.deleteFolder(f.id);
-    if (deleteOrphans) {
-      for (final path in orphans) {
-        await deleteAppImageFile(path);
-      }
-    }
-    await QuestionService().refresh();
   }
 }
 
-// ── Quiz tile ──────────────────────────────────────────────────────────────────
-
-class _QuizTile extends StatefulWidget {
+class _QuizTile extends StatelessWidget {
   final AppDatabase db;
   final Quiz q;
-  const _QuizTile({required this.db, required this.q});
-
-  @override
-  State<_QuizTile> createState() => _QuizTileState();
-}
-
-class _QuizTileState extends State<_QuizTile> {
-
-  AppDatabase get db => widget.db;
-  Quiz get q => widget.q;
-
-  String get _fileName =>
-      'quiz_${q.title.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_').toLowerCase()}.lus';
+  final ContentSelection? selection;
+  const _QuizTile(
+      {super.key, required this.db, required this.q, this.selection});
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return ListTile(
-      leading: q.imagePath != null
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: AppImage(
-                path: q.imagePath,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-              ),
-            )
-          : const CircleAvatar(child: Icon(Icons.quiz_outlined)),
-      title: Text(q.title,
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      contentPadding: const EdgeInsets.only(left: 16),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            icon: const Icon(Icons.edit_outlined),
-            tooltip: l10n.edit,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => EditQuizScreen(
-                  db: db,
-                  folderId: q.folderId,
-                  existing: q,
-                ),
-              ),
-            ),
-          ),
-          PopupMenuButton<Object?>(
-            icon: const Icon(Icons.more_vert),
-            itemBuilder: (ctx) => [
-              PopupMenuItem(
-                onTap: () => _showMoveToFolderDialog(
-                  context: context,
-                  db: db,
-                  onMove: (targetId) => db.moveQuizToFolder(q.id, targetId),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.drive_file_move_outlined),
-                    const SizedBox(width: 12),
-                    Text(l10n.moveTooltip),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => _exportQuiz(context),
-                child: Row(
-                  children: [
-                    const Icon(Icons.upload_outlined),
-                    const SizedBox(width: 12),
-                    Text(l10n.exportQuizTooltip),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                onTap: () => _confirmDeleteQuiz(context),
-                child: Row(
-                  children: [
-                    const Icon(Icons.delete_outline, color: Colors.red),
-                    const SizedBox(width: 12),
-                    Text(l10n.delete,
-                        style: const TextStyle(color: Colors.red)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      onTap: () => Navigator.push(
+    return _ContentTile(
+      title: q.title,
+      imagePath: q.imagePath,
+      icon: Icons.quiz_outlined,
+      selection: selection,
+      isSelected: selection?.quizIds.contains(q.id) ?? false,
+      onToggle: () => selection?.toggleQuiz(q.id),
+      onOpen: () => Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => ManageQuestionsScreen(db: db, quiz: q),
         ),
       ),
-    );
-  }
-
-  Future<void> _exportQuiz(BuildContext context) => runLusExport(
+      onEdit: () => Navigator.push(
         context,
-        defaultFileName: _fileName,
-        startEncode: () => db.startExportQuizToLus(q.id),
-        shareSubject: AppLocalizations.of(context).exportQuizShareSubject,
-      );
-
-  Future<void> _confirmDeleteQuiz(BuildContext context) async {
-    final l10n = AppLocalizations.of(context);
-
-    final ownPaths = await db.getImagePathsForQuizzes({q.id});
-    final otherPaths = await db.getAllReferencedUserImagePaths(
-      excludeQuizIds: {q.id},
-    );
-    final orphans = ownPaths.difference(otherPaths).toList();
-
-    if (!context.mounted) return;
-
-    bool deleteOrphans = orphans.isNotEmpty;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setStateDlg) => AlertDialog(
-          title: Text(l10n.deleteQuizTitle),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(l10n.deleteQuizContent(q.title)),
-              if (orphans.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                CheckboxListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(
-                    l10n.deleteOrphanImages(orphans.length),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  value: deleteOrphans,
-                  onChanged: (v) => setStateDlg(() => deleteOrphans = v ?? false),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(l10n.delete),
-            ),
-          ],
+        MaterialPageRoute(
+          builder: (_) =>
+              EditQuizScreen(db: db, folderId: q.folderId, existing: q),
         ),
       ),
-    );
-
-    if (confirmed != true) return;
-    await db.deleteQuiz(q.id);
-    if (deleteOrphans) {
-      for (final path in orphans) {
-        await deleteAppImageFile(path);
-      }
-    }
-    await QuestionService().refresh();
-  }
-}
-
-// ── Move-to-folder dialog ──────────────────────────────────────────────────────
-
-Future<void> _showMoveToFolderDialog({
-  required BuildContext context,
-  required AppDatabase db,
-  Set<String>? excludeIds,
-  required Future<void> Function(String? targetFolderId) onMove,
-}) async {
-  final l10n = AppLocalizations.of(context);
-  final allFolders = await db.getAllFolders();
-  final available = excludeIds == null
-      ? allFolders
-      : allFolders.where((f) => !excludeIds.contains(f.id)).toList();
-
-  if (!context.mounted) return;
-
-  await showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l10n.moveToFolderTitle),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.folder_off_outlined),
-              title: Text(l10n.moveToRootOption),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await onMove(null);
-                await QuestionService().refresh();
-              },
-            ),
-            const Divider(height: 1),
-            ...available.map(
-              (f) => ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(f.title),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  await onMove(f.id);
-                  await QuestionService().refresh();
-                },
-              ),
-            ),
-          ],
+      menuItems: (_) => [
+        _menuItem(
+          Icons.drive_file_move_outlined,
+          l10n.moveTooltip,
+          () => moveContent(context,
+              db: db, quizIds: {q.id}, currentFolderId: q.folderId),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(l10n.cancel),
+        _menuItem(
+          Icons.upload_outlined,
+          l10n.exportQuizTooltip,
+          () => exportContent(context, db: db, quizIds: {q.id}),
+        ),
+        _menuItem(
+          Icons.delete_outline,
+          l10n.delete,
+          () => confirmAndDeleteContent(context, db: db, quizIds: {q.id}),
+          color: Colors.red,
         ),
       ],
-    ),
-  );
+    );
+  }
 }
-

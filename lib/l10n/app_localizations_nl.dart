@@ -634,7 +634,45 @@ class AppLocalizationsNl extends AppLocalizations {
   String get moveToFolderTitle => 'Verplaats naar map';
 
   @override
-  String get moveToRootOption => 'Root (geen map)';
+  String get moveHereButton => 'Hierheen verplaatsen';
+
+  @override
+  String get rootFolderCrumb => 'Alle inhoud';
+
+  @override
+  String get noSubfolders => 'Geen submappen';
+
+  @override
+  String get exportSelectionTooltip => 'Selectie exporteren';
+
+  @override
+  String get exportSelectionShareSubject => 'Leerlus-selectie-export';
+
+  @override
+  String get deleteNItemsContent =>
+      'Geselecteerde mappen worden verwijderd met alles wat erin staat.';
+
+  @override
+  String moveNItemsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items verplaatst',
+      one: '1 item verplaatst',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteNItemsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items verwijderen?',
+      one: '1 item verwijderen?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get moveToQuizMenu => 'Verplaats naar quiz';

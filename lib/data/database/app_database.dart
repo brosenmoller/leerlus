@@ -173,16 +173,24 @@ class AppDatabase extends _$AppDatabase {
     };
   }
 
-  Future<Map<String, dynamic>> exportFolderToJsonMap(String folderId) async {
-    final folderIds = await _collectFolderSubtree(folderId);
-    final folderList = <Folder>[];
+  Future<Map<String, dynamic>> exportFolderToJsonMap(String folderId) =>
+      exportSelectionToJsonMap(folderIds: {folderId});
+
+  /// Exports several folders (each with its whole subtree) plus loose quizzes
+  /// in one map. A selected folder keeps its outside `parentFolderId`, which
+  /// the importer ignores, so it lands at the root like a single-folder export.
+  Future<Map<String, dynamic>> exportSelectionToJsonMap({
+    Set<String> folderIds = const {},
+    Set<String> quizIds = const {},
+  }) async {
+    final allFolderIds = <String>{};
     for (final id in folderIds) {
-      final f = await (select(folders)..where((t) => t.id.equals(id))).getSingleOrNull();
-      if (f != null) folderList.add(f);
+      allFolderIds.addAll(await _collectFolderSubtree(id));
     }
-    final folderIdsList = folderIds.toList();
+    final folderList = await (select(folders)
+      ..where((t) => t.id.isIn(allFolderIds))).get();
     final quizList = await (select(quizzes)
-      ..where((t) => t.folderId.isIn(folderIdsList))).get();
+      ..where((t) => t.folderId.isIn(allFolderIds) | t.id.isIn(quizIds))).get();
 
     final foldersJson = folderList.map((f) => {
       'id': f.id,
@@ -232,6 +240,14 @@ class AppDatabase extends _$AppDatabase {
   Future<CancellableLusEncode> startExportFolderToLus(String folderId) async =>
       CancellableLusEncode.start(await LusArchiveService.gatherEntries(
           await exportFolderToJsonMap(folderId)));
+
+  Future<CancellableLusEncode> startExportSelectionToLus({
+    Set<String> folderIds = const {},
+    Set<String> quizIds = const {},
+  }) async =>
+      CancellableLusEncode.start(await LusArchiveService.gatherEntries(
+          await exportSelectionToJsonMap(
+              folderIds: folderIds, quizIds: quizIds)));
 
   Future<CancellableLusEncode> startExportQuizToLus(String quizId) async =>
       CancellableLusEncode.start(await LusArchiveService.gatherEntries(

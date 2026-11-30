@@ -1094,11 +1094,53 @@ abstract class AppLocalizations {
   /// **'Move to folder'**
   String get moveToFolderTitle;
 
-  /// No description provided for @moveToRootOption.
+  /// No description provided for @moveHereButton.
   ///
   /// In en, this message translates to:
-  /// **'Root (no folder)'**
-  String get moveToRootOption;
+  /// **'Move here'**
+  String get moveHereButton;
+
+  /// No description provided for @rootFolderCrumb.
+  ///
+  /// In en, this message translates to:
+  /// **'All content'**
+  String get rootFolderCrumb;
+
+  /// No description provided for @noSubfolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No subfolders'**
+  String get noSubfolders;
+
+  /// No description provided for @exportSelectionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Export selection'**
+  String get exportSelectionTooltip;
+
+  /// No description provided for @exportSelectionShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus selection export'**
+  String get exportSelectionShareSubject;
+
+  /// No description provided for @deleteNItemsContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected folders are deleted with everything inside them.'**
+  String get deleteNItemsContent;
+
+  /// No description provided for @moveNItemsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item moved} other{{count} items moved}}'**
+  String moveNItemsDone(int count);
+
+  /// No description provided for @deleteNItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete 1 item?} other{Delete {count} items?}}'**
+  String deleteNItemsTitle(int count);
 
   /// No description provided for @moveToQuizMenu.
   ///

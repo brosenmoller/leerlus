@@ -629,7 +629,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveToFolderTitle => 'Move to folder';
 
   @override
-  String get moveToRootOption => 'Root (no folder)';
+  String get moveHereButton => 'Move here';
+
+  @override
+  String get rootFolderCrumb => 'All content';
+
+  @override
+  String get noSubfolders => 'No subfolders';
+
+  @override
+  String get exportSelectionTooltip => 'Export selection';
+
+  @override
+  String get exportSelectionShareSubject => 'Leerlus selection export';
+
+  @override
+  String get deleteNItemsContent =>
+      'Selected folders are deleted with everything inside them.';
+
+  @override
+  String moveNItemsDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items moved',
+      one: '1 item moved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String deleteNItemsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count items?',
+      one: 'Delete 1 item?',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get moveToQuizMenu => 'Move to quiz';

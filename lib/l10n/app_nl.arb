@@ -257,7 +257,24 @@
   "exportQuizTooltip": "Quiz exporteren",
   "moveTooltip": "Verplaatsen",
   "moveToFolderTitle": "Verplaats naar map",
-  "moveToRootOption": "Root (geen map)",
+  "moveHereButton": "Hierheen verplaatsen",
+  "rootFolderCrumb": "Alle inhoud",
+  "noSubfolders": "Geen submappen",
+  "exportSelectionTooltip": "Selectie exporteren",
+  "exportSelectionShareSubject": "Leerlus-selectie-export",
+  "deleteNItemsContent": "Geselecteerde mappen worden verwijderd met alles wat erin staat.",
+  "moveNItemsDone": "{count, plural, =1{1 item verplaatst} other{{count} items verplaatst}}",
+  "@moveNItemsDone": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "deleteNItemsTitle": "{count, plural, =1{1 item verwijderen?} other{{count} items verwijderen?}}",
+  "@deleteNItemsTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "moveToQuizMenu": "Verplaats naar quiz",
   "moveToQuizTitle": "Verplaats naar quiz",
   "moveToQuizSearchHint": "Zoek quizzes…",

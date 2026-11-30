@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/screens/manage_content_screens/content_search_view.dart';
+import 'package:leerlus/screens/manage_content_screens/content_selection.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_quiz_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_folder_screen.dart';
@@ -28,6 +29,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
 
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
+  final _selection = ContentSelection();
   bool _searching = false;
   String _query = '';
 
@@ -36,11 +38,20 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
   _LusAction? _busyAction;
 
   @override
+  void initState() {
+    super.initState();
+    _selection.addListener(_onSelectionChanged);
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _selection.dispose();
     super.dispose();
   }
+
+  void _onSelectionChanged() => setState(() {});
 
   /// Ctrl+F and the search action. Pressing it again with the bar already open
   /// puts the caret back in the field instead of doing nothing.
@@ -72,71 +83,92 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final selecting = _selection.active;
+    final busy = _searching || selecting;
     return ScreenShortcuts(
-      onSearch: _startSearch,
-      // The create shortcuts mirror the FABs, which are hidden while searching.
-      onNew: _searching ? null : _newQuiz,
-      onNewFolder: _searching ? null : _newFolder,
-      // Escape / back closes the search bar before leaving the screen.
-      onEscape: _searching ? _stopSearch : null,
+      onSearch: selecting ? null : _startSearch,
+      // The create shortcuts mirror the FABs, which are hidden while searching
+      // or selecting.
+      onNew: busy ? null : _newQuiz,
+      onNewFolder: busy ? null : _newFolder,
+      // Escape / back closes the search bar or leaves selection mode before
+      // leaving the screen.
+      onEscape: _searching
+          ? _stopSearch
+          : selecting
+              ? _selection.exit
+              : null,
       child: _buildScaffold(l10n),
     );
   }
 
   Widget _buildScaffold(AppLocalizations l10n) {
+    final selecting = _selection.active;
     return Scaffold(
-      appBar: AppBar(
-        title: _searching
-            ? TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                autofocus: true,
-                onTap: collapseSelectionOnTap(_searchController),
-                onChanged: (value) => setState(() => _query = value),
-                style: const TextStyle(fontSize: 18),
-                decoration: InputDecoration(
-                  hintText: l10n.searchHint,
-                  border: InputBorder.none,
-                ),
-              )
-            : Text(l10n.manageContentTitle),
-        actions: _searching
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  tooltip: l10n.searchTooltip,
-                  onPressed: _stopSearch,
-                ),
-              ]
-            : [
-                IconButton(
-                  icon: const Icon(Icons.search),
-                  tooltip: l10n.searchTooltip,
-                  onPressed: _startSearch,
-                ),
-                IconButton(
-                  icon: _busyAction == _LusAction.import
-                      ? const _BusyIcon()
-                      : const Icon(Icons.upload_file),
-                  tooltip: l10n.importJsonTooltip,
-                  onPressed: _busyAction != null
-                      ? null
-                      : () => _runExclusive(
-                          _LusAction.import, () => _importJson(context)),
-                ),
-                IconButton(
-                  icon: _busyAction == _LusAction.export
-                      ? const _BusyIcon()
-                      : const Icon(Icons.download),
-                  tooltip: l10n.exportJsonTooltip,
-                  onPressed: _busyAction != null
-                      ? null
-                      : () => _runExclusive(
-                          _LusAction.export, () => _exportJson(context)),
-                ),
-              ],
-      ),
-      floatingActionButton: _searching
+      appBar: selecting
+          ? buildContentSelectionAppBar(
+              context: context,
+              db: db,
+              selection: _selection,
+              currentFolderId: null,
+            )
+          : AppBar(
+              title: _searching
+                  ? TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      autofocus: true,
+                      onTap: collapseSelectionOnTap(_searchController),
+                      onChanged: (value) => setState(() => _query = value),
+                      style: const TextStyle(fontSize: 18),
+                      decoration: InputDecoration(
+                        hintText: l10n.searchHint,
+                        border: InputBorder.none,
+                      ),
+                    )
+                  : Text(l10n.manageContentTitle),
+              actions: _searching
+                  ? [
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: l10n.searchTooltip,
+                        onPressed: _stopSearch,
+                      ),
+                    ]
+                  : [
+                      IconButton(
+                        icon: const Icon(Icons.checklist),
+                        tooltip: l10n.selectItems,
+                        onPressed: _selection.enter,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.search),
+                        tooltip: l10n.searchTooltip,
+                        onPressed: _startSearch,
+                      ),
+                      IconButton(
+                        icon: _busyAction == _LusAction.import
+                            ? const _BusyIcon()
+                            : const Icon(Icons.upload_file),
+                        tooltip: l10n.importJsonTooltip,
+                        onPressed: _busyAction != null
+                            ? null
+                            : () => _runExclusive(
+                                _LusAction.import, () => _importJson(context)),
+                      ),
+                      IconButton(
+                        icon: _busyAction == _LusAction.export
+                            ? const _BusyIcon()
+                            : const Icon(Icons.download),
+                        tooltip: l10n.exportJsonTooltip,
+                        onPressed: _busyAction != null
+                            ? null
+                            : () => _runExclusive(
+                                _LusAction.export, () => _exportJson(context)),
+                      ),
+                    ],
+            ),
+      floatingActionButton: _searching || selecting
           ? null
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -167,7 +199,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
               scopeFolderId: null,
               emptyQueryChild: FolderContentsBody(db: db, folder: null),
             )
-          : FolderContentsBody(db: db, folder: null),
+          : FolderContentsBody(db: db, folder: null, selection: _selection),
     );
   }
 

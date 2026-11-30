@@ -259,4 +259,33 @@ void main() {
           reason: 'a new pack question must not land in the DB unreachable');
     });
   });
+
+  test('a selection export carries folder subtrees and loose quizzes',
+      () async {
+    await source.insertFolder(
+        const FoldersCompanion(id: Value('outer'), title: Value('Outer')));
+    await source.insertFolder(const FoldersCompanion(
+        id: Value('sel'), title: Value('Selected'), parentFolderId: Value('outer')));
+    await source.insertFolder(const FoldersCompanion(
+        id: Value('child'), title: Value('Child'), parentFolderId: Value('sel')));
+    await source.insertQuiz(const QuizzesCompanion(
+        id: Value('in-child'), title: Value('In child'), folderId: Value('child')));
+    await source.insertQuiz(const QuizzesCompanion(
+        id: Value('loose'), title: Value('Loose'), folderId: Value('outer')));
+    await source.insertQuiz(const QuizzesCompanion(
+        id: Value('other'), title: Value('Not selected'), folderId: Value('outer')));
+
+    final map = await source
+        .exportSelectionToJsonMap(folderIds: {'sel'}, quizIds: {'loose'});
+    await target.importFromJson(map);
+
+    expect((await target.getAllFolders()).map((f) => f.id).toSet(),
+        {'sel', 'child'});
+    expect((await target.getAllQuizzes()).map((q) => q.id).toSet(),
+        {'in-child', 'loose'});
+    // The parent outside the export is dropped, so the selection lands at
+    // the root while its own nesting survives.
+    expect((await target.getFolderById('sel'))!.parentFolderId, isNull);
+    expect((await target.getFolderById('child'))!.parentFolderId, 'sel');
+  });
 }
