@@ -4,23 +4,8 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/widgets/app_image.dart';
-
-// A small palette of saturated colors for folders without a cover image.
-const _kTileColors = [
-  Color(0xFF5C6BC0), // indigo
-  Color(0xFF26A69A), // teal
-  Color(0xFFEF5350), // red
-  Color(0xFFAB47BC), // purple
-  Color(0xFF42A5F5), // blue
-  Color(0xFF66BB6A), // green
-  Color(0xFFFF7043), // deep orange
-  Color(0xFF26C6DA), // cyan
-];
-
-Color _colorForTitle(String title) {
-  final hash = title.codeUnits.fold(0, (a, b) => a + b);
-  return _kTileColors[hash % _kTileColors.length];
-}
+import 'package:leerlus/widgets/tile_style.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 
 class FolderTile extends StatefulWidget {
   final FolderData folder;
@@ -99,7 +84,7 @@ class _FolderTileState extends State<FolderTile> {
   }
 
   /// React to enrollment changes made elsewhere (e.g. a child quiz toggled on
-  /// another screen). Ignored while this tile is mid-toggle to avoid flicker —
+  /// another screen). Ignored while this tile is mid-toggle to avoid flicker;
   /// the toggle settles its own final state.
   void _onEnrollmentChanged() {
     if (!_initialized || _toggling || !mounted) return;
@@ -126,14 +111,16 @@ class _FolderTileState extends State<FolderTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final hasImage = widget.folder.imagePath != null;
-    final baseColor = _colorForTitle(widget.folder.title);
+    final accent = tileAccentFor(widget.folder.title);
 
     final subCount = widget.folder.subfolderIds.length;
     final quizCount = widget.folder.quizIds.length;
     final countLabel = [
-      if (subCount > 0) '$subCount ${subCount == 1 ? 'folder' : 'folders'}',
-      if (quizCount > 0) '$quizCount ${quizCount == 1 ? 'quiz' : 'quizzes'}',
+      if (subCount > 0) l10n.folderSubfolderCount(subCount),
+      if (quizCount > 0) l10n.folderQuizCount(quizCount),
     ].join(' · ');
 
     return MouseRegion(
@@ -148,79 +135,74 @@ class _FolderTileState extends State<FolderTile> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: baseColor.withValues(alpha: _hovering ? 0.45 : 0.3),
-                  blurRadius: _hovering ? 16 : 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              boxShadow: [tileShadow(hovering: _hovering)],
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  // Base color
-                  ColoredBox(color: baseColor),
-
-                  // Cover image
-                  if (hasImage)
+                  if (hasImage) ...[
                     AppImage(
                       path: widget.folder.imagePath,
                       fit: BoxFit.cover,
                     ),
-
-                  // Gradient overlay — transparent top, dark bottom
-                  AnimatedOpacity(
-                    opacity: _hovering ? 0.85 : 1.0,
-                    duration: const Duration(milliseconds: 150),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: hasImage ? 0.72 : 0.45),
-                          ],
-                          stops: const [0.3, 1.0],
+                    // Gradient overlay: transparent top, dark bottom
+                    AnimatedOpacity(
+                      opacity: _hovering ? 0.85 : 1.0,
+                      duration: const Duration(milliseconds: 150),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.72),
+                            ],
+                            stops: const [0.3, 1.0],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ] else ...[
+                    ColoredBox(color: scheme.surfaceContainerHigh),
+                    AnimatedOpacity(
+                      opacity: _hovering ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 150),
+                      child: ColoredBox(color: accent.withValues(alpha: 0.06)),
+                    ),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: Icon(Icons.folder_rounded, color: accent, size: 22),
+                    ),
+                  ],
 
                   // Top-right controls: SRS toggle + play-all
                   Positioned(
-                    top: 6,
-                    right: 6,
+                    top: 3,
+                    right: 3,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_initialized && _totalQuestions > 0) ...[
-                          _SrsToggle(
+                        if (_initialized && _totalQuestions > 0)
+                          TileToggleChip(
+                            icon: Icons.repeat_rounded,
+                            active: _enabledCount > 0,
                             mixed: _enabledCount > 0 &&
                                 _enabledCount < _totalQuestions,
-                            active: _enabledCount > 0,
+                            activeColor: accent,
+                            onImage: hasImage,
                             onTap: _toggleSrs,
                           ),
-                          const SizedBox(width: 6),
-                        ],
                         if (widget.onPlayAll != null)
-                          GestureDetector(
+                          TileToggleChip(
+                            icon: Icons.play_arrow_rounded,
+                            active: false,
+                            activeColor: accent,
+                            onImage: hasImage,
                             onTap: widget.onPlayAll,
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: Colors.black45,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.white70,
-                                size: 16,
-                              ),
-                            ),
                           ),
                       ],
                     ),
@@ -235,26 +217,31 @@ class _FolderTileState extends State<FolderTile> {
                       children: [
                         Text(
                           widget.folder.title,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: hasImage ? Colors.white : scheme.onSurface,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            shadows: [
-                              Shadow(
-                                blurRadius: 6,
-                                color: Colors.black54,
-                                offset: Offset(0, 1),
-                              ),
-                            ],
+                            shadows: hasImage
+                                ? const [
+                                    Shadow(
+                                      blurRadius: 6,
+                                      color: Colors.black54,
+                                      offset: Offset(0, 1),
+                                    ),
+                                  ]
+                                : null,
                           ),
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 6),
-                        _Badge(
+                        TileBadge(
                           icon: Icons.folder_outlined,
-                          label: countLabel.isNotEmpty ? countLabel : 'Empty',
+                          label: countLabel.isNotEmpty
+                              ? countLabel
+                              : l10n.folderEmpty,
+                          onImage: hasImage,
                         ),
                       ],
                     ),
@@ -264,95 +251,6 @@ class _FolderTileState extends State<FolderTile> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// SRS enrollment toggle for a whole folder. Shows the repeat icon in grey
-/// (none enrolled) or blue (some/all enrolled); an asterisk badge marks the
-/// mixed state where only part of the folder is enrolled.
-class _SrsToggle extends StatelessWidget {
-  final bool active;
-  final bool mixed;
-  final VoidCallback onTap;
-
-  const _SrsToggle({
-    required this.active,
-    required this.mixed,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: Colors.black45,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Icon(
-              Icons.repeat_rounded,
-              color: active ? Colors.lightBlueAccent : Colors.white60,
-              size: 16,
-            ),
-            if (mixed)
-              const Positioned(
-                top: -5,
-                right: -5,
-                child: Text(
-                  '*',
-                  style: TextStyle(
-                    color: Colors.lightBlueAccent,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    height: 1,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _Badge({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: Colors.black38,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white70, size: 11),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     );
   }

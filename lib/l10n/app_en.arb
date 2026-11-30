@@ -899,6 +899,19 @@
       "count": {"type": "int"}
     }
   },
+  "folderSubfolderCount": "{count, plural, =1{1 folder} other{{count} folders}}",
+  "@folderSubfolderCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "folderQuizCount": "{count, plural, =1{1 quiz} other{{count} quizzes}}",
+  "@folderQuizCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "folderEmpty": "Empty",
   "mediaBrowserTitle": "{kind, select, audio{Choose existing audio clip} video{Choose existing video} other{Choose existing image}}",
   "@mediaBrowserTitle": {
     "placeholders": {

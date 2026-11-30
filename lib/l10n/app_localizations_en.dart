@@ -1796,6 +1796,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String folderSubfolderCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String folderQuizCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count quizzes',
+      one: '1 quiz',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderEmpty => 'Empty';
+
+  @override
   String mediaBrowserTitle(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'audio': 'Choose existing audio clip',

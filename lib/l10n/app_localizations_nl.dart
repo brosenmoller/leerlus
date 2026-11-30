@@ -1803,6 +1803,31 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String folderSubfolderCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mappen',
+      one: '1 map',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String folderQuizCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count quizzen',
+      one: '1 quiz',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderEmpty => 'Leeg';
+
+  @override
   String mediaBrowserTitle(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'audio': 'Bestaand audiofragment kiezen',

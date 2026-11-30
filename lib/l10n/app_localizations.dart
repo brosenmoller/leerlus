@@ -2852,6 +2852,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 question} other{{count} questions}}'**
   String quizQuestionCount(int count);
 
+  /// No description provided for @folderSubfolderCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 folder} other{{count} folders}}'**
+  String folderSubfolderCount(int count);
+
+  /// No description provided for @folderQuizCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 quiz} other{{count} quizzes}}'**
+  String folderQuizCount(int count);
+
+  /// No description provided for @folderEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get folderEmpty;
+
   /// No description provided for @mediaBrowserTitle.
   ///
   /// In en, this message translates to:
