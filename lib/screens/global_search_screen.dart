@@ -6,6 +6,7 @@ import 'package:leerlus/screens/folder_browser_screen.dart';
 import 'package:leerlus/screens/quiz_session_screen.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/folder_navigation.dart';
+import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 
 class GlobalSearchDelegate extends SearchDelegate<void> {
   GlobalSearchDelegate({required String hint}) : super(searchFieldLabel: hint);
@@ -72,11 +73,27 @@ class GlobalSearchDelegate extends SearchDelegate<void> {
                     : null,
                 onTap: () {
                   close(context, null);
-                  Navigator.push(
-                    context,
-                    folderRoute(
-                        'browse', f.id, (_) => FolderBrowserScreen(folder: f)),
-                  );
+                  // With breadcrumbs showing the path, back should walk up
+                  // it, so the folder opens on top of its ancestors.
+                  if (showBreadcrumbs(context)) {
+                    openFolderPath(
+                      context,
+                      kind: 'browse',
+                      path: ancestorPath(
+                        f.id,
+                        parentOf: (id) => _service.getFolder(id)?.parentFolderId,
+                        titleOf: (id) => _service.getFolder(id)?.title,
+                      ).map((c) => c.id).toList(),
+                      build: (id) => FolderBrowserScreen(
+                          folder: id == null ? null : _service.getFolder(id)),
+                    );
+                  } else {
+                    Navigator.push(
+                      context,
+                      folderRoute('browse', f.id,
+                          (_) => FolderBrowserScreen(folder: f)),
+                    );
+                  }
                 },
               )),
         ],

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
+import 'package:leerlus/screens/manage_content_screens/manage_content_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_questions_screen.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/folder_navigation.dart';
+import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 
 /// Live search over folders, quizzes and questions, with [FilterChip]s picking
 /// which sections are shown. Shared by the root manage screen and the folder
@@ -205,14 +207,8 @@ class _ContentSearchViewState extends State<ContentSearchView> {
                                     child: Icon(Icons.folder_outlined)),
                                 title: Text(f.title),
                                 subtitle: _parentSubtitle(f.parentFolderId),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  folderRoute(
-                                    'manage',
-                                    f.id,
-                                    (_) => ManageFolderScreen(db: db, folder: f),
-                                  ),
-                                ),
+                                onTap: () => _openFolder(
+                                    context, f, folderSnap.data!),
                               )),
                         ],
                         if (quizzes.isNotEmpty) ...[
@@ -263,6 +259,32 @@ class _ContentSearchViewState extends State<ContentSearchView> {
           },
         );
       },
+    );
+  }
+
+  /// With breadcrumbs showing the path, back should walk up it, so the folder
+  /// opens on top of its ancestors. Otherwise it is a plain push.
+  void _openFolder(BuildContext context, Folder f, List<Folder> allFolders) {
+    final db = widget.db;
+    if (!showBreadcrumbs(context)) {
+      Navigator.push(
+        context,
+        folderRoute('manage', f.id, (_) => ManageFolderScreen(db: db, folder: f)),
+      );
+      return;
+    }
+    final byId = {for (final folder in allFolders) folder.id: folder};
+    openFolderPath(
+      context,
+      kind: 'manage',
+      path: ancestorPath(
+        f.id,
+        parentOf: (id) => byId[id]?.parentFolderId,
+        titleOf: (id) => byId[id]?.title,
+      ).map((c) => c.id).toList(),
+      build: (id) => id == null
+          ? ManageContentScreen(db: db)
+          : ManageFolderScreen(db: db, folder: byId[id]),
     );
   }
 

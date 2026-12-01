@@ -214,13 +214,11 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
         return FolderBreadcrumbs(
           rootLabel: l10n.rootFolderCrumb,
           path: path,
-          onTap: (id) => openFolderCrumb(
+          onTap: (id) => openFolderPath(
             context,
             kind: 'manage',
-            targetId: id,
-            ancestorIds:
-                path.takeWhile((c) => c.id != id).map((c) => c.id),
-            buildTarget: (_) => id == null
+            path: crumbIdsTo(path, id),
+            build: (id) => id == null
                 ? ManageContentScreen(db: db)
                 : ManageFolderScreen(db: db, folder: byId[id]),
           ),

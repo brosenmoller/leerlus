@@ -68,12 +68,11 @@ class FolderBrowserScreen extends StatelessWidget {
         path: path,
         linkColor: colorScheme.onPrimary.withValues(alpha: 0.8),
         currentColor: colorScheme.onPrimary,
-        onTap: (id) => openFolderCrumb(
+        onTap: (id) => openFolderPath(
           context,
           kind: 'browse',
-          targetId: id,
-          ancestorIds: path.takeWhile((c) => c.id != id).map((c) => c.id),
-          buildTarget: (_) => FolderBrowserScreen(
+          path: crumbIdsTo(path, id),
+          build: (id) => FolderBrowserScreen(
               folder: id == null ? null : _service.getFolder(id)),
         ),
       ),
