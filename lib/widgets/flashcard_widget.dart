@@ -309,6 +309,23 @@ class _CardFaceState extends State<_CardFace> {
   // slot so no empty band opens up between image and text.
   double? _aspectRatio;
 
+  // Whether text on this face is selected, and whether it was when the current
+  // pointer went down. A tap while text is selected clears it instead of
+  // flipping. The flip tap wins the arena, so the region never sees that tap
+  // and has to be cleared by hand.
+  final _selectionKey = GlobalKey<SelectionAreaState>();
+  bool _hasSelection = false;
+  bool _selectionAtPointerDown = false;
+
+  void _handleTap() {
+    if (_selectionAtPointerDown) {
+      _selectionKey.currentState?.selectableRegion.clearSelection();
+      _hasSelection = false;
+      return;
+    }
+    widget.onTap?.call();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -413,27 +430,39 @@ class _CardFaceState extends State<_CardFace> {
       return const SizedBox.shrink();
     }
 
-    return GestureDetector(
-      onTap: widget.tapToFlip ? widget.onTap : null,
-      child: Card(
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
+    // The SelectionArea sits outside the tap detector on purpose: the deeper
+    // recognizer wins a plain tap, so tapping the text still flips the card
+    // while a drag or long-press selects.
+    return SelectionArea(
+      key: _selectionKey,
+      onSelectionChanged: (content) =>
+          _hasSelection = content != null && content.plainText.isNotEmpty,
+      child: Listener(
+        onPointerDown: (_) => _selectionAtPointerDown = _hasSelection,
+        child: GestureDetector(
+          onTap: widget.tapToFlip ? _handleTap : null,
+          child: Card(
+            elevation: 3,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(child: buildContent()),
+                ],
               ),
-              const SizedBox(height: 4),
-              Expanded(child: buildContent()),
-            ],
+            ),
           ),
         ),
       ),

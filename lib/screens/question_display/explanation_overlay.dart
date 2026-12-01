@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -13,7 +14,8 @@ import 'package:leerlus/services/settings_service.dart';
 /// swiping right closes it. The drag listens on the whole screen rather than
 /// the right edge because Android's gesture navigation claims edge swipes as
 /// "back", which would leave the quiz. Child widgets that drag horizontally
-/// still win the gesture arena, since they are hit first.
+/// still win the gesture arena, since they are hit first. The swipe is touch
+/// and stylus only: a mouse drag selects text instead (the tab covers mouse).
 class ExplanationOverlay extends StatefulWidget {
   /// Markdown source. Ignored while [enabled] is false.
   final String explanation;
@@ -142,6 +144,13 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
         if (!didPop && _isOpen) _close();
       },
       child: GestureDetector(
+        // A mouse's drag slop is smaller than text selection's, so a mouse
+        // swipe would beat drag-to-select over the question text.
+        supportedDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.invertedStylus,
+        },
         onHorizontalDragStart: dragEnabled ? _onDragStart : null,
         onHorizontalDragUpdate: dragEnabled ? _onDragUpdate : null,
         onHorizontalDragEnd: dragEnabled ? _onDragEnd : null,

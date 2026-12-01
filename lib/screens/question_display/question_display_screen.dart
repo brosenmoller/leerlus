@@ -311,11 +311,14 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
                                   maxHeight: maxQuestionHeight, maxWidth: 800),
-                              child: AutoScaleText(
-                                text: widget.question.questionVariants.first,
-                                style:
-                                    Theme.of(context).textTheme.headlineSmall,
-                                expand: false,
+                              child: SelectionArea(
+                                child: AutoScaleText(
+                                  text: widget.question.questionVariants.first,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall,
+                                  expand: false,
+                                ),
                               ),
                             ),
                           ),

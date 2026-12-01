@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -76,5 +77,20 @@ void main() {
     expect(popped, isTrue);
     expect(find.text('Explanation'), findsNothing);
     expect(find.text('question'), findsOneWidget);
+  });
+
+  testWidgets('a mouse drag does not open it (it selects text)',
+      (tester) async {
+    await pumpOverlay(tester, enabled: true);
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('question')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(-400, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Explanation'), findsNothing);
   });
 }
