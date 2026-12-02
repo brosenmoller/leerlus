@@ -1,6 +1,7 @@
 import 'package:fsrs/fsrs.dart' as fsrs;
 
-/// Which scheduler drives spaced repetition. See CLAUDE.md "SRS scheduling".
+/// Which scheduler drives spaced repetition: SM-2
+/// (`UserQuestionData.updateAfterAnswer`) or FSRS (`FsrsScheduler`).
 enum SrsAlgorithm { sm2, fsrs }
 
 /// The FSRS knobs.

@@ -829,11 +829,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
-                  child: SrsDataCard(
-                    onRestored: () => setState(() {
-                      _algorithm = _settings.srsAlgorithm;
-                    }),
-                  ),
+                  child: const SrsDataCard(),
                 ),
 
                 // ── Reset SRS ────────────────────────────────────────

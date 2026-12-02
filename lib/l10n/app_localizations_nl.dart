@@ -157,11 +157,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Langste interval waarvoor een kaart ingepland kan worden.';
 
   @override
-  String srsAlgoDays(int count) {
-    return '$count dagen';
-  }
-
-  @override
   String srsAlgoMonths(int count) {
     return '$count mnd';
   }
@@ -417,9 +412,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get streakCalendarButton => 'Kalender';
-
-  @override
-  String get streakCalendarTitle => 'Reekskalender';
 
   @override
   String get streakCalendarLegendStudied => 'Gestudeerd';
@@ -765,9 +757,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get importAlreadyUpToDate => 'Al up-to-date';
 
   @override
-  String get importSuccess => 'Importeren geslaagd';
-
-  @override
   String importUpdatedCount(int count) {
     return '$count bestaande items bijgewerkt';
   }
@@ -826,12 +815,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get emptyFolderManage =>
       'Leeg. Klik op + om een map of quiz toe te voegen.';
-
-  @override
-  String get builtIn => 'Ingebouwd';
-
-  @override
-  String get builtInDebug => 'Ingebouwd (bewerkbaar in debug)';
 
   @override
   String get deleteFolderTitle => 'Map verwijderen?';
@@ -1024,12 +1007,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get flashcardBackTextOptional => 'Achterkant tekst (optioneel)';
 
   @override
-  String get flashcardFrontImageOptional => 'Voorkant afbeelding (optioneel)';
-
-  @override
-  String get flashcardBackImageOptional => 'Achterkant afbeelding (optioneel)';
-
-  @override
   String get flashcardFrontRequired =>
       'Voorkant heeft minimaal tekst of een afbeelding nodig';
 
@@ -1040,9 +1017,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get flashcardSaveAndAddReversed =>
       'Opslaan & omgekeerde kopie toevoegen';
-
-  @override
-  String get questionImageOptional => 'Vraagafbeelding (optioneel)';
 
   @override
   String get explanationOptional => 'Uitleg (optioneel)';
@@ -1156,12 +1130,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Studenten slepen items op volgorde; uitschakelen om ze elk item te laten typen';
 
   @override
-  String get checkOrder => 'Volgorde controleren';
-
-  @override
-  String get sortingDragHint => 'Slepen om te herordenen';
-
-  @override
   String sortingCorrectAnswer(String answer) {
     return 'Juist: $answer';
   }
@@ -1230,6 +1198,11 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String syncAcceptMessage(String deviceName) {
     return '$deviceName wil synchroniseren met jou.';
+  }
+
+  @override
+  String syncAcceptHardSyncWarning(String deviceName) {
+    return '$deviceName wil dit apparaat overschrijven. Inhoud hier die $deviceName niet heeft, wordt permanent verwijderd, en je studievoortgang, statistieken en instellingen worden vervangen door die van $deviceName.';
   }
 
   @override
@@ -1534,9 +1507,6 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get occlusionNoImage => 'Stel eerst een afbeelding in';
-
-  @override
   String get occlusionHideMode => 'Verbergen';
 
   @override
@@ -1748,10 +1718,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get attachmentsAttachAnyway => 'Toch toevoegen';
-
-  @override
-  String get attachmentsUnsupportedForType =>
-      'Audio en video kunnen niet bij dit antwoordtype worden gebruikt.';
 
   @override
   String get mediaPlay => 'Afspelen';
@@ -2139,10 +2105,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get srsDataSectionSubtitle =>
-      'Maak een back-up van je SRS-voortgang of exporteer je antwoorden';
+      'Maak een back-up van je bibliotheek en voortgang, of exporteer je antwoorden';
 
   @override
-  String get srsBackupNow => 'Nu back-up maken van SRS-gegevens';
+  String get srsBackupNow => 'Nu een back-up maken';
 
   @override
   String get srsBackupCreated => 'Back-up gemaakt';
@@ -2165,11 +2131,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get srsBackupReasonPreRestore => 'Voor een herstel';
 
   @override
-  String srsBackupDetails(String date, int count, String algorithm) {
-    return '$date · $count vragen · $algorithm';
-  }
-
-  @override
   String get srsBackupRestore => 'Herstellen';
 
   @override
@@ -2177,13 +2138,33 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get srsBackupRestoreBody =>
-      'Dit vervangt alle SRS-voortgang op dit apparaat door de back-up en schakelt naar het algoritme waarmee die gemaakt is. Eerst wordt een back-up van de huidige stand gemaakt. Herhalingen die je sindsdien op een ander apparaat deed, winnen weer bij de volgende synchronisatie.';
-
-  @override
-  String get srsBackupRestored => 'Back-up hersteld';
+      'Dit vervangt je mappen, quizzen, vragen, studievoortgang, statistieken en instellingen op dit apparaat door de back-up. Eerst wordt een back-up van de huidige stand gemaakt, zodat je terug kunt. Leerlus sluit om het herstellen af te ronden. Je andere apparaten synchroniseren hun nieuwere wijzigingen terug; wil je dat de herstelde stand wint, doe dan een harde sync vanaf dit apparaat.';
 
   @override
   String get srsBackupDeleteTitle => 'Deze back-up verwijderen?';
+
+  @override
+  String get backupSrsOnly => 'alleen SRS-gegevens';
+
+  @override
+  String backupContentsNote(int count) {
+    return 'Een back-up bevat je mappen, quizzen, vragen, studievoortgang, herhaalgeschiedenis, statistieken en instellingen. Afbeeldingen en andere media zitten er niet in. De $count meest recente back-ups worden bewaard.';
+  }
+
+  @override
+  String backupDetails(String reason, int count, String algorithm) {
+    return '$reason · $count kaarten · $algorithm';
+  }
+
+  @override
+  String get backupRestartTitle => 'Herstart om af te ronden';
+
+  @override
+  String get backupRestartBody =>
+      'Leerlus sluit nu. Open de app opnieuw om het herstellen van de back-up af te ronden.';
+
+  @override
+  String get backupRestartClose => 'Leerlus sluiten';
 
   @override
   String get reviewHistoryExport => 'Herhaalgeschiedenis exporteren (CSV)';

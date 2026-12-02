@@ -15,8 +15,6 @@ import 'package:leerlus/models/user_question_data.dart';
 ///  - dual-writing the SM-2 fields after an FSRS review, so switching back to
 ///    SM-2, syncing with an older build, or installing an older build all keep
 ///    a valid interval and due date.
-///
-/// See CLAUDE.md "SRS scheduling".
 class FsrsScheduler {
   final FsrsSettings settings;
 

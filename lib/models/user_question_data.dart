@@ -120,7 +120,7 @@ class UserQuestionData extends HiveObject {
   double _easeAfter(double adjustment) =>
       (easeFactor + adjustment).clamp(1.1, 3.0).toDouble();
 
-  /// Schedules the card after an answer. See CLAUDE.md "SRS scheduling".
+  /// Schedules the card after an answer with SM-2.
   ///
   /// Learning (streak 0): Again and Hard are short steps that keep the card in
   /// learning; Good and Easy graduate it. [intervalSeconds] is what it

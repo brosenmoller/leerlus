@@ -1,3 +1,14 @@
+/// Timestamps go over the wire in UTC (`...Z`), so devices in different time
+/// zones, or either side of a DST change, compare the same instants. Older
+/// builds sent local time without an offset; those still parse (as local
+/// time) and older builds parse the `Z` form fine.
+String encodeSyncTime(DateTime t) => t.toUtc().toIso8601String();
+
+DateTime decodeSyncTime(String s) => DateTime.parse(s).toLocal();
+
+DateTime? tryDecodeSyncTime(String? s) =>
+    s == null ? null : DateTime.tryParse(s)?.toLocal();
+
 class SyncPeer {
   final String deviceName;
   final String host;
@@ -38,17 +49,17 @@ class SyncEntry {
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'createdAt': createdAt.toIso8601String(),
+        'createdAt': encodeSyncTime(createdAt),
         if (contentHash != null) 'contentHash': contentHash,
-        if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
+        if (updatedAt != null) 'updatedAt': encodeSyncTime(updatedAt!),
       };
 
   factory SyncEntry.fromJson(Map<String, dynamic> json) => SyncEntry(
         id: json['id'] as String,
-        createdAt: DateTime.parse(json['createdAt'] as String),
+        createdAt: decodeSyncTime(json['createdAt'] as String),
         contentHash: json['contentHash'] as String?,
         updatedAt: json['updatedAt'] != null
-            ? DateTime.tryParse(json['updatedAt'] as String)
+            ? tryDecodeSyncTime(json['updatedAt'] as String)
             : null,
       );
 }
@@ -69,13 +80,13 @@ class SyncTombstone {
   Map<String, dynamic> toJson() => {
         'entityId': entityId,
         'entityType': entityType,
-        'deletedAt': deletedAt.toIso8601String(),
+        'deletedAt': encodeSyncTime(deletedAt),
       };
 
   factory SyncTombstone.fromJson(Map<String, dynamic> json) => SyncTombstone(
         entityId: json['entityId'] as String,
         entityType: json['entityType'] as String,
-        deletedAt: DateTime.parse(json['deletedAt'] as String),
+        deletedAt: decodeSyncTime(json['deletedAt'] as String),
       );
 }
 

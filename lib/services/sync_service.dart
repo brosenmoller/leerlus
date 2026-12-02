@@ -40,17 +40,30 @@ class SyncService {
   // clobber _acceptorResult and the fallback timer.
   bool _syncInProgress = false;
 
+  // The one host this device talks to during the current sync. Every data
+  // route answers only that host (see [_sessionGuard]), so nobody else on the
+  // network can push, pull or delete. Acceptor side: the device whose request
+  // the user accepted. Initiator side: the peer we are syncing with.
+  String? _sessionHost;
+  // The requester of the request currently waiting for the user.
+  String? _pendingHost;
+  bool _pendingHardSync = false;
+  // Whether the accepted request announced a hard sync. A push asking to
+  // overwrite, or a hard delete, is refused without it.
+  bool _acceptedHardSync = false;
+
   // Tracks peers we've already sent a reverse-advertisement to this session so
   // we don't spam the request on every peers-stream tick.
   final _advertisedPeers = <String>{};
   StreamSubscription<List<SyncPeer>>? _advertiseSub;
 
-  final _incomingRequestController = StreamController<String>.broadcast();
+  final _incomingRequestController =
+      StreamController<SyncRequest>.broadcast();
   final _syncProgressController = StreamController<SyncProgress>.broadcast();
   final _acceptorDoneController = StreamController<SyncResult>.broadcast();
 
-  /// Emits the requesting device name when an incoming sync request arrives.
-  Stream<String> get incomingRequests => _incomingRequestController.stream;
+  /// Emits when an incoming sync request arrives, so the user can accept it.
+  Stream<SyncRequest> get incomingRequests => _incomingRequestController.stream;
 
   /// Emits progress steps during an active sync (initiator side).
   Stream<SyncProgress> get syncProgress => _syncProgressController.stream;
@@ -85,6 +98,14 @@ class SyncService {
     _acceptorFallbackTimer = null;
     _acceptorResult = null;
     _syncInProgress = false;
+    _endSession();
+  }
+
+  void _endSession() {
+    _sessionHost = null;
+    _pendingHost = null;
+    _pendingHardSync = false;
+    _acceptedHardSync = false;
   }
 
   Future<void> _startServer() async {
@@ -99,7 +120,9 @@ class SyncService {
     router.post('/sync/done', _handleSyncDone);
     router.post('/sync/advertise', _handleAdvertise);
 
-    _server = await shelf_io.serve(router.call, InternetAddress.anyIPv4, 0);
+    final handler =
+        const Pipeline().addMiddleware(_sessionGuard).addHandler(router.call);
+    _server = await shelf_io.serve(handler, InternetAddress.anyIPv4, 0);
     _httpPort = _server!.port;
   }
 
@@ -144,6 +167,35 @@ class SyncService {
 
   // ── Server handlers ──────────────────────────────────────────
 
+  /// Routes any device may call: discovery and asking for a sync.
+  static const _openRoutes = {'ping', 'sync/request', 'sync/advertise'};
+
+  static String? _remoteIp(Request req) =>
+      (req.context['shelf.io.connection_info'] as HttpConnectionInfo?)
+          ?.remoteAddress
+          .address;
+
+  /// Answers every data route with 403 unless it comes from [_sessionHost].
+  /// While acting as acceptor it also holds the fallback timer off for as
+  /// long as a request runs (a push that downloads many images can take
+  /// longer than the timeout) and re-arms it afterwards.
+  Handler _sessionGuard(Handler inner) => (Request req) async {
+        if (_openRoutes.contains(req.url.path)) return inner(req);
+        final ip = _remoteIp(req);
+        if (ip == null || _sessionHost == null || ip != _sessionHost) {
+          return Response.forbidden(
+              jsonEncode({'ok': false, 'error': 'No accepted sync session'}),
+              headers: {'content-type': 'application/json'});
+        }
+        final acceptor = _acceptorFallbackTimer != null;
+        if (acceptor) _acceptorFallbackTimer!.cancel();
+        final response = await inner(req);
+        if (acceptor && _sessionHost != null && req.url.path != 'sync/done') {
+          _scheduleAcceptorFallback();
+        }
+        return response;
+      };
+
   Response _handlePing(Request req) => Response.ok(
         jsonEncode({'deviceName': _deviceName, 'version': '1'}),
         headers: {'content-type': 'application/json'},
@@ -157,9 +209,8 @@ class SyncService {
     // Register the requester as a discovered peer so the acceptor can initiate
     // sync back even when UDP discovery is blocked (e.g. Windows Firewall).
     final requesterHttpPort = body['httpPort'] as int?;
-    final connInfo =
-        req.context['shelf.io.connection_info'] as HttpConnectionInfo?;
-    final requesterIp = connInfo?.remoteAddress.address;
+    final requesterIp = _remoteIp(req);
+    final hardSync = body['hardSync'] == true;
     if (requesterIp != null && requesterHttpPort != null) {
       discovery.registerPeer(SyncPeer(
         deviceName: requesterName,
@@ -175,7 +226,10 @@ class SyncService {
     }
 
     _pendingAccept = Completer<bool>();
-    _incomingRequestController.add(requesterName);
+    _pendingHost = requesterIp;
+    _pendingHardSync = hardSync;
+    _incomingRequestController
+        .add(SyncRequest(deviceName: requesterName, hardSync: hardSync));
 
     final accepted = await _pendingAccept!.future
         .timeout(const Duration(seconds: 60), onTimeout: () => false);
@@ -189,8 +243,10 @@ class SyncService {
 
   /// Called by the UI to accept or reject an incoming sync request.
   void respondToRequest(bool accepted) {
-    if (accepted) {
+    if (accepted && _pendingHost != null) {
       _syncInProgress = true;
+      _sessionHost = _pendingHost;
+      _acceptedHardSync = _pendingHardSync;
       // Arm a watchdog so the acceptor UI never hangs if the initiator aborts
       // before pushing. The first push/hard-delete re-arms it to 30s; the
       // longer initial window covers the initiator's manifest fetch + payload
@@ -240,9 +296,8 @@ class SyncService {
       // Hard sync: the initiator forces its state onto us, so overwrite our
       // streak / statistics / SRS instead of merging.
       final hardSync = data['hardSync'] as bool? ?? false;
-      final connInfo =
-          req.context['shelf.io.connection_info'] as HttpConnectionInfo?;
-      final senderIp = connInfo?.remoteAddress.address;
+      if (hardSync && !_acceptedHardSync) return _hardSyncNotAnnounced();
+      final senderIp = _remoteIp(req);
 
       final payload = SyncPayload.fromJson(data);
 
@@ -263,6 +318,7 @@ class SyncService {
               overwriteState: hardSync, revivedFoldersOut: revivedFolders))
           .withImagesFailed(imagesFailed);
       _scheduleAcceptorFallback();
+      await _db!.rescueOrphans();
       await QuestionService().refresh();
       // Return our (post-merge) non-content state so the initiator can merge it
       // back in normal mode. Ignored by the initiator during a hard sync.
@@ -356,7 +412,12 @@ class SyncService {
     return Response.ok(bytes, headers: {'content-type': contentType});
   }
 
+  Response _hardSyncNotAnnounced() => Response.forbidden(
+      jsonEncode({'ok': false, 'error': 'Hard sync was not accepted'}),
+      headers: {'content-type': 'application/json'});
+
   Future<Response> _handleHardDelete(Request req) async {
+    if (!_acceptedHardSync) return _hardSyncNotAnnounced();
     try {
       final bodyStr = await _readBodyWithLimit(req);
       if (bodyStr == null) {
@@ -447,9 +508,7 @@ class SyncService {
           jsonDecode(await req.readAsString()) as Map);
       final deviceName = body['deviceName'] as String? ?? 'Unknown Device';
       final httpPort = body['httpPort'] as int?;
-      final connInfo =
-          req.context['shelf.io.connection_info'] as HttpConnectionInfo?;
-      final ip = connInfo?.remoteAddress.address;
+      final ip = _remoteIp(req);
       if (ip != null && httpPort != null) {
         discovery.registerPeer(SyncPeer(
           deviceName: deviceName,
@@ -473,6 +532,7 @@ class SyncService {
     _acceptorFallbackTimer?.cancel();
     _acceptorFallbackTimer = null;
     _syncInProgress = false;
+    _endSession();
     final result = _acceptorResult ?? const SyncResult();
     _acceptorResult = null;
     if (!_acceptorDoneController.isClosed) {
@@ -494,6 +554,7 @@ class SyncService {
       _acceptorResult = null;
       _acceptorFallbackTimer = null;
       _syncInProgress = false;
+      _endSession();
       if (!_acceptorDoneController.isClosed) {
         _acceptorDoneController.add(result);
       }
@@ -506,10 +567,13 @@ class SyncService {
     // Hold the lock for the whole initiator run so an inbound request can't
     // start a second concurrent sync against us mid-flight.
     _syncInProgress = true;
+    // The acceptor fetches images from us during the push; only it may.
+    _sessionHost = peer.host;
     try {
       return await _syncWithImpl(peer, hardSync: hardSync);
     } finally {
       _syncInProgress = false;
+      _endSession();
     }
   }
 
@@ -521,7 +585,12 @@ class SyncService {
         .post(
           Uri.parse('$base/sync/request'),
           headers: {'content-type': 'application/json'},
-          body: jsonEncode({'deviceName': _deviceName, 'httpPort': _httpPort}),
+          // Announced up front so the other device can warn before accepting.
+          body: jsonEncode({
+            'deviceName': _deviceName,
+            'httpPort': _httpPort,
+            'hardSync': hardSync,
+          }),
         )
         .timeout(const Duration(seconds: 65));
 
@@ -839,8 +908,8 @@ class SyncService {
       for (final id in remoteManifest.favoriteSyncIds) {
         if (FavoritesService().isFavorite(id)) continue;
         if (await _db!.getQuizById(id) == null) continue; // quiz must exist
-        final addedAt = DateTime.tryParse(
-                remoteManifest.favoriteAddedAt[id] ?? '') ??
+        final addedAt =
+            tryDecodeSyncTime(remoteManifest.favoriteAddedAt[id]) ??
             DateTime.fromMillisecondsSinceEpoch(0);
         await FavoritesService().applyFavoriteAdd(id, addedAt);
       }
@@ -870,6 +939,7 @@ class SyncService {
       );
     }
 
+    await _db!.rescueOrphans();
     await QuestionService().refresh();
     _progress(SyncStage.complete);
 
@@ -1000,7 +1070,7 @@ class SyncService {
     final fav = FavoritesService();
     return {
       for (final id in fav.getAllFavoriteIds())
-        id: fav.favoriteAddedAt(id).toIso8601String(),
+        id: encodeSyncTime(fav.favoriteAddedAt(id)),
     };
   }
 
@@ -1041,35 +1111,68 @@ class SyncService {
       for (final t in quizzesT) {
         final e = await _db!.getQuizById(t.entityId);
         if (e != null && t.deletedAt.isAfter(e.updatedAt)) {
+          // Deleting the quiz also deletes its questions. A question edited
+          // after the deletion survived its own tombstone above; keep the quiz
+          // for it too, like a folder with newer content, so the edit is not
+          // lost. It comes back on the deleting peer at the next sync.
+          if (await _db!.quizHasQuestionEditedSince(
+              t.entityId, t.deletedAt)) {
+            await _db!.touchQuiz(t.entityId);
+            await _db!.clearTombstone(t.entityId, 'quiz');
+            continue;
+          }
           await _db!.deleteQuiz(t.entityId, tombstone: false);
           qzDel++;
         }
         await _db!.recordTombstone(t.entityId, 'quiz', t.deletedAt);
       }
+
+      // Folders arrive in no particular order. A folder is only removed once
+      // it is empty, so a parent waits for its children; whatever still holds
+      // content when nothing more can be removed is revived. That way a
+      // revived subfolder never ends up inside a deleted parent.
+      final pending = <SyncTombstone>[];
       for (final t in foldersT) {
-        final e = await _db!.getFolderById(t.entityId);
-        if (e == null) {
-          // Already gone locally — keep re-propagating the deletion.
+        if (await _db!.getFolderById(t.entityId) == null) {
+          // Already gone locally: keep re-propagating the deletion.
           await _db!.recordTombstone(t.entityId, 'folder', t.deletedAt);
-          continue;
+        } else {
+          pending.add(t);
         }
-        // Preserve the folder if it was edited after the deletion (existing
-        // last-write-wins), or if the peer added/changed content inside it
-        // after the deletion.
-        final editedAfter = !t.deletedAt.isAfter(e.updatedAt);
-        final hasNewChildren =
-            await _db!.folderHasContentNewerThan(t.entityId, t.deletedAt);
-        if (editedAfter || hasNewChildren) {
-          // Cancel the deletion; revive so the folder wins and comes back on
-          // the deleting peer at the next sync (union of both devices' content).
-          await _db!.touchFolder(t.entityId);
-          await _db!.clearTombstone(t.entityId, 'folder');
-          revivedFolders.add(t.entityId);
-          continue;
+      }
+      Future<void> revive(SyncTombstone t) async {
+        // Cancel the deletion; revive so the folder wins and comes back on
+        // the deleting peer at the next sync (union of both devices' content).
+        await _db!.touchFolder(t.entityId);
+        await _db!.clearTombstone(t.entityId, 'folder');
+        revivedFolders.add(t.entityId);
+      }
+      var progress = true;
+      while (progress && pending.isNotEmpty) {
+        progress = false;
+        for (final t in [...pending]) {
+          final e = (await _db!.getFolderById(t.entityId))!;
+          // Preserve the folder if it was edited after the deletion (existing
+          // last-write-wins), or if the peer added/changed content inside it
+          // after the deletion.
+          final editedAfter = !t.deletedAt.isAfter(e.updatedAt);
+          final hasNewChildren =
+              await _db!.folderHasContentNewerThan(t.entityId, t.deletedAt);
+          if (editedAfter || hasNewChildren) {
+            await revive(t);
+          } else if (await _db!.folderHasChildren(t.entityId)) {
+            continue; // retry once its children are handled
+          } else {
+            await _db!.deleteFolderRow(t.entityId, tombstone: false);
+            fDel++;
+            await _db!.recordTombstone(t.entityId, 'folder', t.deletedAt);
+          }
+          pending.remove(t);
+          progress = true;
         }
-        await _db!.deleteFolderRow(t.entityId, tombstone: false);
-        fDel++;
-        await _db!.recordTombstone(t.entityId, 'folder', t.deletedAt);
+      }
+      for (final t in pending) {
+        await revive(t);
       }
     });
 
@@ -1107,7 +1210,7 @@ class SyncService {
         'title': f.title,
         'imageName':
             f.imagePath != null ? p.basename(f.imagePath!) : null,
-        'updatedAt': f.updatedAt.toIso8601String(),
+        'updatedAt': encodeSyncTime(f.updatedAt),
       });
     }
 
@@ -1124,7 +1227,7 @@ class SyncService {
             quiz.imagePath != null ? p.basename(quiz.imagePath!) : null,
         'languageCode': quiz.languageCode,
         'questionIds': questionsInQuiz.map((q) => q.id).toList(),
-        'updatedAt': quiz.updatedAt.toIso8601String(),
+        'updatedAt': encodeSyncTime(quiz.updatedAt),
       });
     }
 
@@ -1175,7 +1278,7 @@ class SyncService {
         if (imageVariants != null) 'imageVariants': imageVariants,
         // ignore: use_null_aware_elements
         if (normalizedOcclusion != null) 'occlusionConfig': normalizedOcclusion,
-        'updatedAt': q.updatedAt.toIso8601String(),
+        'updatedAt': encodeSyncTime(q.updatedAt),
       });
     }
 
@@ -1249,10 +1352,12 @@ class SyncService {
         'streak': data.streak,
         'easeFactor': data.easeFactor,
         'intervalSeconds': data.intervalSeconds,
-        'lastReviewed': data.lastReviewed.toIso8601String(),
-        'nextReview': data.nextReview.toIso8601String(),
+        'lastReviewed': encodeSyncTime(data.lastReviewed),
+        'nextReview': encodeSyncTime(data.nextReview),
         'spacedRepetitionEnabled': data.spacedRepetitionEnabled,
-        'enrollmentChangedAt': data.enrollmentChangedAt?.toIso8601String(),
+        'enrollmentChangedAt': data.enrollmentChangedAt == null
+            ? null
+            : encodeSyncTime(data.enrollmentChangedAt!),
         'queued': data.queued,
         // FSRS memory state; null until the card is reviewed under FSRS. An
         // older peer ignores these keys and sends none back.
@@ -1286,7 +1391,7 @@ class SyncService {
   /// Parses an ISO-8601 `updatedAt` value from a payload map; null when absent
   /// (older client) or unparseable.
   static DateTime? _parseTs(dynamic value) =>
-      value is String ? DateTime.tryParse(value) : null;
+      value is String ? tryDecodeSyncTime(value) : null;
 
   /// Imports content (+ favorites) from [payload].
   ///
@@ -1561,7 +1666,7 @@ class SyncService {
     for (final favId in payload.favoriteSyncIds) {
       final quizExists = await _db!.getQuizById(favId) != null;
       if (!quizExists) continue;
-      final addedAt = DateTime.tryParse(payload.favoriteAddedAt[favId] ?? '') ??
+      final addedAt = tryDecodeSyncTime(payload.favoriteAddedAt[favId]) ??
           DateTime.fromMillisecondsSinceEpoch(0);
       final had = FavoritesService().isFavorite(favId);
       await FavoritesService().applyFavoriteAdd(favId, addedAt);
@@ -1691,15 +1796,15 @@ class SyncService {
         intervalSeconds: (srsJson['intervalSeconds'] as num).toDouble(),
         spacedRepetitionEnabled: srsJson['spacedRepetitionEnabled'] as bool,
         enrollmentChangedAt: srsJson['enrollmentChangedAt'] != null
-            ? DateTime.parse(srsJson['enrollmentChangedAt'] as String)
+            ? decodeSyncTime(srsJson['enrollmentChangedAt'] as String)
             : null,
         queued: queued,
         stability: (srsJson['stability'] as num?)?.toDouble(),
         difficulty: (srsJson['difficulty'] as num?)?.toDouble(),
         fsrsState: (srsJson['fsrsState'] as num?)?.toInt(),
         fsrsStep: (srsJson['fsrsStep'] as num?)?.toInt(),
-        lastReviewed: DateTime.parse(srsJson['lastReviewed'] as String),
-        nextReview: DateTime.parse(srsJson['nextReview'] as String),
+        lastReviewed: decodeSyncTime(srsJson['lastReviewed'] as String),
+        nextReview: decodeSyncTime(srsJson['nextReview'] as String),
       ));
     }
     if (overwrite) {
@@ -1802,4 +1907,14 @@ class SyncException implements Exception {
   @override
   String toString() =>
       'SyncException: ${failure.name}${statusCode == null ? '' : ' ($statusCode)'}';
+}
+
+/// An incoming sync request waiting for the user to accept it.
+class SyncRequest {
+  final String deviceName;
+
+  /// The other device asked to overwrite this one (hard sync).
+  final bool hardSync;
+
+  const SyncRequest({required this.deviceName, required this.hardSync});
 }

@@ -49,7 +49,6 @@
   "srsAlgoInitialEaseDesc": "Startfactor voor nieuw toegevoegde kaarten.",
   "srsAlgoMaxInterval": "Max. interval",
   "srsAlgoMaxIntervalDesc": "Langste interval waarvoor een kaart ingepland kan worden.",
-  "srsAlgoDays": "{count} dagen",
   "srsAlgoMonths": "{count} mnd",
   "@srsAlgoMonths": {
     "placeholders": {
@@ -58,11 +57,6 @@
   },
   "srsAlgoYears": "{count} jr",
   "@srsAlgoYears": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "@srsAlgoDays": {
     "placeholders": {
       "count": { "type": "int" }
     }
@@ -172,7 +166,6 @@
     }
   },
   "streakCalendarButton": "Kalender",
-  "streakCalendarTitle": "Reekskalender",
   "streakCalendarLegendStudied": "Gestudeerd",
   "streakCalendarLegendFreeze": "Bevriezing",
 
@@ -321,7 +314,6 @@
     }
   },
   "importAlreadyUpToDate": "Al up-to-date",
-  "importSuccess": "Importeren geslaagd",
   "importUpdatedCount": "{count} bestaande items bijgewerkt",
   "@importUpdatedCount": {
     "placeholders": {
@@ -349,8 +341,6 @@
   "exportedTo": "Geëxporteerd naar {path}",
   "folderContents": "Mapinhoud",
   "emptyFolderManage": "Leeg. Klik op + om een map of quiz toe te voegen.",
-  "builtIn": "Ingebouwd",
-  "builtInDebug": "Ingebouwd (bewerkbaar in debug)",
   "deleteFolderTitle": "Map verwijderen?",
   "deleteFolderContent": "Dit verwijdert \"{name}\" en alles daarin.",
   "deleteQuizTitle": "Quiz verwijderen?",
@@ -411,12 +401,9 @@
   "flashcardBackSide": "Achterkant",
   "flashcardFrontTextOptional": "Voorkant tekst (optioneel)",
   "flashcardBackTextOptional": "Achterkant tekst (optioneel)",
-  "flashcardFrontImageOptional": "Voorkant afbeelding (optioneel)",
-  "flashcardBackImageOptional": "Achterkant afbeelding (optioneel)",
   "flashcardFrontRequired": "Voorkant heeft minimaal tekst of een afbeelding nodig",
   "flashcardBackRequired": "Achterkant heeft minimaal tekst of een afbeelding nodig",
   "flashcardSaveAndAddReversed": "Opslaan & omgekeerde kopie toevoegen",
-  "questionImageOptional": "Vraagafbeelding (optioneel)",
   "explanationOptional": "Uitleg (optioneel)",
   "explanationTitle": "Uitleg",
   "showExplanation": "Uitleg tonen",
@@ -456,8 +443,6 @@
   "addItem": "Item toevoegen",
   "showPreFilled": "Items vooraf tonen",
   "showPreFilledSubtitle": "Studenten slepen items op volgorde; uitschakelen om ze elk item te laten typen",
-  "checkOrder": "Volgorde controleren",
-  "sortingDragHint": "Slepen om te herordenen",
   "sortingCorrectAnswer": "Juist: {answer}",
   "sortingIncorrectHint": "Dit is de juiste volgorde, groen is wat jij goed had",
   "unsavedChangesQuestion": "Je vraagwijzigingen gaan verloren.",
@@ -491,6 +476,8 @@
       "deviceName": { "type": "String" }
     }
   },
+  "syncAcceptHardSyncWarning": "{deviceName} wil dit apparaat overschrijven. Inhoud hier die {deviceName} niet heeft, wordt permanent verwijderd, en je studievoortgang, statistieken en instellingen worden vervangen door die van {deviceName}.",
+  "@syncAcceptHardSyncWarning": {"placeholders": {"deviceName": {"type": "String"}}},
   "syncAccept": "Accepteren",
   "syncReject": "Weigeren",
   "syncInProgress": "Synchroniseren…",
@@ -640,7 +627,6 @@
       "highlight": { "type": "int" }
     }
   },
-  "occlusionNoImage": "Stel eerst een afbeelding in",
   "occlusionHideMode": "Verbergen",
   "occlusionHighlightMode": "Markeren",
   "occlusionClear": "Verwijderen",
@@ -744,7 +730,6 @@
     }
   },
   "attachmentsAttachAnyway": "Toch toevoegen",
-  "attachmentsUnsupportedForType": "Audio en video kunnen niet bij dit antwoordtype worden gebruikt.",
   "mediaPlay": "Afspelen",
   "mediaPause": "Pauzeren",
   "mediaReplay": "Opnieuw afspelen",
@@ -842,20 +827,26 @@
   "fsrsParametersCustom": "Aangepast",
   "fsrsParametersInvalid": "Verwacht 21 getallen binnen het toegestane bereik",
   "srsDataSectionTitle": "Back-ups en herhaalgeschiedenis",
-  "srsDataSectionSubtitle": "Maak een back-up van je SRS-voortgang of exporteer je antwoorden",
-  "srsBackupNow": "Nu back-up maken van SRS-gegevens",
+  "srsDataSectionSubtitle": "Maak een back-up van je bibliotheek en voortgang, of exporteer je antwoorden",
+  "srsBackupNow": "Nu een back-up maken",
   "srsBackupCreated": "Back-up gemaakt",
   "srsBackupFailed": "Back-up mislukt: {error}",
   "srsBackupsEmpty": "Nog geen back-ups",
   "srsBackupReasonManual": "Handmatige back-up",
   "srsBackupReasonPreFsrs": "Voor de overstap naar FSRS",
   "srsBackupReasonPreRestore": "Voor een herstel",
-  "srsBackupDetails": "{date} · {count} vragen · {algorithm}",
   "srsBackupRestore": "Herstellen",
   "srsBackupRestoreTitle": "Deze back-up herstellen?",
-  "srsBackupRestoreBody": "Dit vervangt alle SRS-voortgang op dit apparaat door de back-up en schakelt naar het algoritme waarmee die gemaakt is. Eerst wordt een back-up van de huidige stand gemaakt. Herhalingen die je sindsdien op een ander apparaat deed, winnen weer bij de volgende synchronisatie.",
-  "srsBackupRestored": "Back-up hersteld",
+  "srsBackupRestoreBody": "Dit vervangt je mappen, quizzen, vragen, studievoortgang, statistieken en instellingen op dit apparaat door de back-up. Eerst wordt een back-up van de huidige stand gemaakt, zodat je terug kunt. Leerlus sluit om het herstellen af te ronden. Je andere apparaten synchroniseren hun nieuwere wijzigingen terug; wil je dat de herstelde stand wint, doe dan een harde sync vanaf dit apparaat.",
   "srsBackupDeleteTitle": "Deze back-up verwijderen?",
+  "backupSrsOnly": "alleen SRS-gegevens",
+  "backupContentsNote": "Een back-up bevat je mappen, quizzen, vragen, studievoortgang, herhaalgeschiedenis, statistieken en instellingen. Afbeeldingen en andere media zitten er niet in. De {count} meest recente back-ups worden bewaard.",
+  "@backupContentsNote": {"placeholders": {"count": {"type": "int"}}},
+  "backupDetails": "{reason} · {count} kaarten · {algorithm}",
+  "@backupDetails": {"placeholders": {"reason": {"type": "String"}, "count": {"type": "int"}, "algorithm": {"type": "String"}}},
+  "backupRestartTitle": "Herstart om af te ronden",
+  "backupRestartBody": "Leerlus sluit nu. Open de app opnieuw om het herstellen van de back-up af te ronden.",
+  "backupRestartClose": "Leerlus sluiten",
   "reviewHistoryExport": "Herhaalgeschiedenis exporteren (CSV)",
   "reviewHistoryCount": "{count, plural, =0{Nog geen antwoorden vastgelegd} =1{1 antwoord vastgelegd} other{{count} antwoorden vastgelegd}}",
   "reviewHistoryShareSubject": "Leerlus herhaalgeschiedenis",

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:hive/hive.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:uuid/uuid.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 /// One SRS answer. Kept forever: it is what the FSRS optimizer trains on and
 /// what the retention statistics are computed from.
@@ -104,12 +105,7 @@ class ReviewLogService {
 
   Future<void> init() async {
     if (_box != null && _box!.isOpen) return;
-    try {
-      _box = await Hive.openBox(boxName);
-    } catch (_) {
-      await Hive.deleteBoxFromDisk(boxName);
-      _box = await Hive.openBox(boxName);
-    }
+    _box = await openBoxSafely<dynamic>(boxName);
   }
 
   Box get _b {

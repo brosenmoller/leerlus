@@ -14,6 +14,10 @@ import 'package:leerlus/data/database/app_database.dart';
 ///  - Fix 2: `folderHasContentNewerThan` detects peer content added/changed
 ///    after a deletion (so the folder deletion is cancelled to preserve it),
 ///    and `touchFolder` revives the folder so it wins last-write-wins.
+///  - Fix 3: `quizHasQuestionEditedSince` spares a quiz whose questions were
+///    edited after its deletion, `folderHasChildren` keeps a folder that still
+///    holds content, and `rescueOrphans` moves anything left under a missing
+///    parent back to the root.
 void main() {
   late AppDatabase db;
 
@@ -51,15 +55,16 @@ void main() {
     });
 
     test('default delete (touchQuizzes:true) still bumps the quiz', () async {
-      final qzId =
-          await db.insertQuiz(const QuizzesCompanion(title: Value('Q')));
+      // Drift stores DateTime as whole unix seconds, so start from a time
+      // well in the past to observe the bump.
+      final before = DateTime(2020);
+      final qzId = await db.insertQuiz(
+          QuizzesCompanion(title: const Value('Q'), updatedAt: Value(before)));
       final qId =
           await db.insertQuestionIntoQuiz(question: question('a'), quizId: qzId);
+      await (db.update(db.quizzes)..where((t) => t.id.equals(qzId)))
+          .write(QuizzesCompanion(updatedAt: Value(before)));
 
-      final before = (await db.getQuizById(qzId))!.updatedAt;
-      // Drift stores DateTime as whole unix seconds, so wait past a second
-      // boundary to observe the bump.
-      await Future.delayed(const Duration(milliseconds: 1100));
       await db.deleteQuestion(qId); // normal UI delete
 
       expect((await db.getQuizById(qzId))!.updatedAt.isAfter(before), isTrue,
@@ -118,6 +123,77 @@ void main() {
       final f = await folder('F', older);
       await db.touchFolder(f);
       expect((await db.getFolderById(f))!.updatedAt.isAfter(older), isTrue);
+    });
+  });
+
+  group('Fix 3: quiz revive, folder children, orphan rescue', () {
+    final when = DateTime(2026, 6, 1, 12);
+
+    Future<String> quizWithQuestion(DateTime questionUpdatedAt) async {
+      final qzId =
+          await db.insertQuiz(const QuizzesCompanion(title: Value('Q')));
+      await db.insertQuestionIntoQuiz(
+          question: question('a')
+              .copyWith(updatedAt: Value(questionUpdatedAt)),
+          quizId: qzId);
+      return qzId;
+    }
+
+    test('a question edited after the deletion spares the quiz', () async {
+      final qzId = await quizWithQuestion(when.add(const Duration(hours: 1)));
+      expect(await db.quizHasQuestionEditedSince(qzId, when), isTrue);
+    });
+
+    test('questions older than the deletion do not', () async {
+      final qzId =
+          await quizWithQuestion(when.subtract(const Duration(hours: 1)));
+      expect(await db.quizHasQuestionEditedSince(qzId, when), isFalse);
+    });
+
+    test('folderHasChildren sees subfolders and quizzes', () async {
+      final empty =
+          await db.insertFolder(const FoldersCompanion(title: Value('E')));
+      final withSub =
+          await db.insertFolder(const FoldersCompanion(title: Value('S')));
+      await db.insertFolder(FoldersCompanion(
+          title: const Value('child'), parentFolderId: Value(withSub)));
+      final withQuiz =
+          await db.insertFolder(const FoldersCompanion(title: Value('Q')));
+      await db.insertQuiz(
+          QuizzesCompanion(title: const Value('q'), folderId: Value(withQuiz)));
+
+      expect(await db.folderHasChildren(empty), isFalse);
+      expect(await db.folderHasChildren(withSub), isTrue);
+      expect(await db.folderHasChildren(withQuiz), isTrue);
+    });
+
+    test('rescueOrphans moves content under a missing parent to the root',
+        () async {
+      final old = DateTime(2020);
+      final parent =
+          await db.insertFolder(const FoldersCompanion(title: Value('P')));
+      final sub = await db.insertFolder(FoldersCompanion(
+          title: const Value('S'),
+          parentFolderId: Value(parent),
+          updatedAt: Value(old)));
+      final quiz = await db.insertQuiz(QuizzesCompanion(
+          title: const Value('Q'),
+          folderId: Value(parent),
+          updatedAt: Value(old)));
+      final kept = await db.insertQuiz(
+          QuizzesCompanion(title: const Value('K'), folderId: Value(sub)));
+      await db.deleteFolderRow(parent, tombstone: false);
+
+      expect(await db.rescueOrphans(), 2);
+      final s = (await db.getFolderById(sub))!;
+      final q = (await db.getQuizById(quiz))!;
+      expect(s.parentFolderId, isNull);
+      expect(q.folderId, isNull);
+      // A local repair, so it must not win a sync.
+      expect(s.updatedAt, old);
+      expect(q.updatedAt, old);
+      expect((await db.getQuizById(kept))!.folderId, sub);
+      expect(await db.rescueOrphans(), 0);
     });
   });
 }

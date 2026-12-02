@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/services/notification_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 // ── Value types ───────────────────────────────────────────────────────────────
 
@@ -146,12 +147,7 @@ class StreakService {
 
   Future<void> init() async {
     if (_initialized) return;
-    try {
-      _box = await Hive.openBox('streak');
-    } catch (_) {
-      await Hive.deleteBoxFromDisk('streak');
-      _box = await Hive.openBox('streak');
-    }
+    _box = await openBoxSafely<dynamic>('streak');
     _initialized = true;
     _refreshNotifier();
   }

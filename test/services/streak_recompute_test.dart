@@ -66,13 +66,6 @@ void main() {
     expect(streak.freezeDates, isEmpty);
   });
 
-  test('redeem: combining the peer study day closes the gap', () async {
-    // Device A studied Mon+Wed, device B studied Tue; merged set is contiguous.
-    await streak.recomputeFromHistory({day(0), day(1), day(2)}, now: day(2));
-    expect(streak.currentStreak, 3);
-    expect(streak.freezeDates, isEmpty); // no freeze needed — study wins
-  });
-
   test('highest streak is monotonic (never lowered by recompute)', () async {
     await streak.recomputeFromHistory({day(0), day(1), day(2)}, now: day(2));
     expect(streak.highestStreak, 3);

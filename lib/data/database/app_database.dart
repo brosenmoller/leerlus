@@ -221,15 +221,6 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── .lus (ZIP) export ────────────────────────────────────────
 
-  Future<Uint8List> exportToLus() async =>
-      LusArchiveService.packToLus(await exportToJsonMap());
-
-  Future<Uint8List> exportFolderToLus(String folderId) async =>
-      LusArchiveService.packToLus(await exportFolderToJsonMap(folderId));
-
-  Future<Uint8List> exportQuizToLus(String quizId) async =>
-      LusArchiveService.packToLus(await exportQuizToJsonMap(quizId));
-
   /// Gathers the export content and starts a cancellable background ZIP encode.
   /// The DB queries and image reads happen here (async, non-blocking); only the
   /// CPU-heavy encoding runs in the spawned isolate.
@@ -252,11 +243,6 @@ class AppDatabase extends _$AppDatabase {
   Future<CancellableLusEncode> startExportQuizToLus(String quizId) async =>
       CancellableLusEncode.start(await LusArchiveService.gatherEntries(
           await exportQuizToJsonMap(quizId)));
-
-  Future<ImportResult> importFromLus(Uint8List lusBytes,
-          {bool updateExisting = false}) async =>
-      importFromJson(await LusArchiveService.unpackFromLus(lusBytes),
-          updateExisting: updateExisting);
 
   /// Starts a cancellable background decode of [bytes] and returns a handle
   /// whose [CancellableLusImport.result] runs the DB import (on this isolate)
@@ -698,23 +684,26 @@ class AppDatabase extends _$AppDatabase {
     return query.map((row) => row.readTable(questions)).watch();
   }
 
-  Future<void> reorderQuestion({
-    required String quizId,
-    required String questionId,
-    required int newIndex,
-  }) async {
-    await (update(quizQuestions)
-      ..where((t) =>
-          t.quizId.equals(quizId) & t.questionId.equals(questionId)))
-        .write(QuizQuestionsCompanion(sortOrder: Value(newIndex)));
-    await _touchQuiz(quizId);
-  }
-
   /// Bumps a quiz's [updatedAt] so membership/order changes are detected by
-  /// last-write-wins sync. No-op if the quiz no longer exists.
-  Future<void> _touchQuiz(String quizId) =>
+  /// last-write-wins sync, and so a revived quiz wins. No-op if the quiz no
+  /// longer exists.
+  Future<void> touchQuiz(String quizId) =>
       (update(quizzes)..where((t) => t.id.equals(quizId)))
           .write(QuizzesCompanion(updatedAt: Value(DateTime.now())));
+
+  /// True if any question in [quizId] was edited at or after [when]. Used to
+  /// cancel an incoming quiz deletion, which would otherwise take those
+  /// questions down with it.
+  Future<bool> quizHasQuestionEditedSince(String quizId, DateTime when) async {
+    final newer = await (select(questions).join([
+      innerJoin(quizQuestions, quizQuestions.questionId.equalsExp(questions.id)),
+    ])
+          ..where(quizQuestions.quizId.equals(quizId) &
+              questions.updatedAt.isBiggerOrEqualValue(when))
+          ..limit(1))
+        .get();
+    return newer.isNotEmpty;
+  }
 
   Future<String> insertQuestion(QuestionsCompanion question) async {
     final id = question.id.present ? question.id.value : const Uuid().v4();
@@ -741,7 +730,7 @@ class AppDatabase extends _$AppDatabase {
           sortOrder: Value(maxOrder + 1),
         ),
       );
-      await _touchQuiz(quizId);
+      await touchQuiz(quizId);
       return questionId;
     });
   }
@@ -774,8 +763,8 @@ class AppDatabase extends _$AppDatabase {
         ),
         mode: InsertMode.insertOrIgnore, // no-op if already a member of target
       );
-      await _touchQuiz(fromQuizId);
-      await _touchQuiz(toQuizId);
+      await touchQuiz(fromQuizId);
+      await touchQuiz(toQuizId);
     });
   }
 
@@ -793,7 +782,7 @@ class AppDatabase extends _$AppDatabase {
       final refs = await (select(quizQuestions)
         ..where((t) => t.questionId.equals(id))).get();
       for (final quizId in refs.map((r) => r.quizId).toSet()) {
-        await _touchQuiz(quizId);
+        await touchQuiz(quizId);
       }
     }
     await (delete(quizQuestions)..where((t) => t.questionId.equals(id))).go();
@@ -856,6 +845,46 @@ class AppDatabase extends _$AppDatabase {
         .get();
     return newerQuiz.isNotEmpty;
   }
+
+  /// True if [id] still has a subfolder or quiz directly inside it.
+  Future<bool> folderHasChildren(String id) async {
+    final sub = await (select(folders)
+          ..where((t) => t.parentFolderId.equals(id))
+          ..limit(1))
+        .get();
+    if (sub.isNotEmpty) return true;
+    final quiz = await (select(quizzes)
+          ..where((t) => t.folderId.equals(id))
+          ..limit(1))
+        .get();
+    return quiz.isNotEmpty;
+  }
+
+  /// Moves folders and quizzes whose parent folder no longer exists to the
+  /// root, so nothing can end up unreachable in the UI. Leaves [updatedAt]
+  /// alone: this repairs local state and must not win a sync. Returns how many
+  /// rows were moved.
+  Future<int> rescueOrphans() => transaction(() async {
+        final ids = (await getAllFolders()).map((f) => f.id).toSet();
+        var moved = 0;
+        for (final f in await getAllFolders()) {
+          final parent = f.parentFolderId;
+          if (parent != null && !ids.contains(parent)) {
+            await (update(folders)..where((t) => t.id.equals(f.id)))
+                .write(const FoldersCompanion(parentFolderId: Value(null)));
+            moved++;
+          }
+        }
+        for (final q in await getAllQuizzes()) {
+          final parent = q.folderId;
+          if (parent != null && !ids.contains(parent)) {
+            await (update(quizzes)..where((t) => t.id.equals(q.id)))
+                .write(const QuizzesCompanion(folderId: Value(null)));
+            moved++;
+          }
+        }
+        return moved;
+      });
 
   /// Deletes every row from every content table. Used by the dev wipe tool.
   /// Also clears tombstones so a wipe is a true clean slate (a leftover

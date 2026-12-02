@@ -17,9 +17,6 @@ enum MediaKind {
   bool get isImage => this == MediaKind.image;
   bool get isAudio => this == MediaKind.audio;
   bool get isVideo => this == MediaKind.video;
-
-  /// Audio and video go through a player; images do not.
-  bool get isPlayable => this != MediaKind.image;
 }
 
 const imageExtensions = <String>{

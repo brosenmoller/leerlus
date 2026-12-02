@@ -15,7 +15,9 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart' show SrsService;
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
+import 'package:leerlus/utils/app_backup.dart';
 import 'package:leerlus/utils/app_storage.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/media_migration.dart';
 import 'package:leerlus/utils/page_transitions.dart';
@@ -30,7 +32,11 @@ void main() async {
   MediaKit.ensureInitialized();
 
   final storageDir = await getAppStorageDir();
+  // A restore chosen in Settings swaps the files in before anything opens them.
+  AppBackup.storagePath = storageDir.path;
+  await AppBackup.applyPendingRestore();
   Hive.init(storageDir.path);
+  hiveHomePath = storageDir.path;
   Hive.registerAdapter(UserQuestionDataAdapter());
 
   final db = AppDatabase();
@@ -39,6 +45,8 @@ void main() async {
   // synchronous, and QuestionService loads media references immediately below.
   await initContentDir();
   await MediaMigration.run(db);
+  // Nothing may sit under a folder that no longer exists, or it is unreachable.
+  await db.rescueOrphans();
 
   final srsService = SrsService();
   final questionService = QuestionService();

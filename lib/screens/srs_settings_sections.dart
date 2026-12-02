@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:hive/hive.dart';
 import 'package:intl/intl.dart';
+import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
-import 'package:leerlus/utils/srs_backup.dart';
+import 'package:leerlus/utils/app_backup.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/settings_slider_row.dart';
 import 'package:path/path.dart' as p;
@@ -94,8 +96,8 @@ Future<bool> confirmSwitchToFsrs(BuildContext context) async {
   );
   if (ok != true) return false;
   try {
-    if (!await SrsBackup.hasPreFsrsBackup()) {
-      await SrsBackup.create(SrsBackupReason.preFsrs);
+    if (!await AppBackup.hasPreFsrsBackup()) {
+      await AppBackup.create(BackupReason.preFsrs);
       messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupCreated)));
     }
   } catch (e) {
@@ -307,37 +309,40 @@ class _FsrsSettingsPanelState extends State<FsrsSettingsPanel> {
   }
 }
 
-/// Backups of the SRS data and the review history export.
+/// Backups of everything except media, and the review history export.
 class SrsDataCard extends StatefulWidget {
-  /// Called after a restore, which may have switched the algorithm.
-  final VoidCallback onRestored;
-
-  const SrsDataCard({super.key, required this.onRestored});
+  const SrsDataCard({super.key});
 
   @override
   State<SrsDataCard> createState() => _SrsDataCardState();
 }
 
 class _SrsDataCardState extends State<SrsDataCard> {
-  late Future<List<SrsBackupInfo>> _backups = SrsBackup.list();
+  late Future<List<BackupInfo>> _backups = AppBackup.list();
+  bool _busy = false;
 
-  void _reload() => setState(() => _backups = SrsBackup.list());
+  void _reload() => setState(() => _backups = AppBackup.list());
 
-  String _reasonLabel(SrsBackupReason r, AppLocalizations l10n) => switch (r) {
-        SrsBackupReason.manual => l10n.srsBackupReasonManual,
-        SrsBackupReason.preFsrs => l10n.srsBackupReasonPreFsrs,
-        SrsBackupReason.preRestore => l10n.srsBackupReasonPreRestore,
-      };
+  String _reasonLabel(BackupInfo b, AppLocalizations l10n) {
+    final reason = switch (b.reason) {
+      BackupReason.manual => l10n.srsBackupReasonManual,
+      BackupReason.preFsrs => l10n.srsBackupReasonPreFsrs,
+      BackupReason.preRestore => l10n.srsBackupReasonPreRestore,
+    };
+    return b.full ? reason : '$reason (${l10n.backupSrsOnly})';
+  }
 
   Future<void> _backupNow() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
     try {
-      await SrsBackup.create(SrsBackupReason.manual);
+      await AppBackup.create(BackupReason.manual);
       messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupCreated)));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupFailed(e))));
     }
+    if (mounted) setState(() => _busy = false);
     _reload();
   }
 
@@ -363,27 +368,48 @@ class _SrsDataCardState extends State<SrsDataCard> {
         true;
   }
 
-  Future<void> _restore(SrsBackupInfo backup) async {
+  Future<void> _restore(BackupInfo backup) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     if (!await _confirm(l10n.srsBackupRestoreTitle, l10n.srsBackupRestoreBody,
         l10n.srsBackupRestore)) {
       return;
     }
+    setState(() => _busy = true);
     try {
-      await SrsBackup.restore(backup);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupRestored)));
-      widget.onRestored();
+      await AppBackup.scheduleRestore(backup);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupFailed(e))));
+      if (mounted) setState(() => _busy = false);
+      _reload();
+      return;
     }
-    _reload();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.backupRestartTitle),
+        content: Text(l10n.backupRestartBody),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.backupRestartClose),
+          ),
+        ],
+      ),
+    );
+    // Everything is written to disk before the files are swapped at the next
+    // launch.
+    await Hive.close();
+    await AppDatabase.instance.close();
+    exit(0);
   }
 
-  Future<void> _delete(SrsBackupInfo backup) async {
+  Future<void> _delete(BackupInfo backup) async {
     final l10n = AppLocalizations.of(context);
     if (!await _confirm(l10n.srsBackupDeleteTitle, null, l10n.delete)) return;
-    await SrsBackup.delete(backup);
+    await AppBackup.delete(backup);
     _reload();
   }
 
@@ -440,10 +466,17 @@ class _SrsDataCardState extends State<SrsDataCard> {
           child: OutlinedButton.icon(
             icon: const Icon(Icons.save_alt),
             label: Text(l10n.srsBackupNow),
-            onPressed: _backupNow,
+            onPressed: _busy ? null : _backupNow,
           ),
         ),
-        FutureBuilder<List<SrsBackupInfo>>(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Text(
+            l10n.backupContentsNote(AppBackup.keep),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        FutureBuilder<List<BackupInfo>>(
           future: _backups,
           builder: (context, snap) {
             final backups = snap.data;
@@ -454,16 +487,19 @@ class _SrsDataCardState extends State<SrsDataCard> {
             return Column(children: [
               for (final b in backups)
                 ListTile(
-                  dense: true,
-                  title: Text(_reasonLabel(b.reason, l10n)),
-                  subtitle: Text(l10n.srsBackupDetails(
-                    DateFormat.yMMMd(locale).add_Hm().format(b.createdAt),
+                  // The date leads: it is what tells backups apart.
+                  title: Text(
+                    DateFormat.yMMMMEEEEd(locale).add_Hm().format(b.createdAt),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(l10n.backupDetails(
+                    _reasonLabel(b, l10n),
                     b.cardCount,
                     algorithmLabel(b.algorithm, l10n),
                   )),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     TextButton(
-                      onPressed: () => _restore(b),
+                      onPressed: _busy ? null : () => _restore(b),
                       child: Text(l10n.srsBackupRestore),
                     ),
                     IconButton(

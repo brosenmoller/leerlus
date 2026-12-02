@@ -368,12 +368,6 @@ abstract class AppLocalizations {
   /// **'Longest interval a card can be scheduled.'**
   String get srsAlgoMaxIntervalDesc;
 
-  /// No description provided for @srsAlgoDays.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} days'**
-  String srsAlgoDays(int count);
-
   /// No description provided for @srsAlgoMonths.
   ///
   /// In en, this message translates to:
@@ -763,12 +757,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Calendar'**
   String get streakCalendarButton;
-
-  /// No description provided for @streakCalendarTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Streak calendar'**
-  String get streakCalendarTitle;
 
   /// No description provided for @streakCalendarLegendStudied.
   ///
@@ -1238,12 +1226,6 @@ abstract class AppLocalizations {
   /// **'Already up to date'**
   String get importAlreadyUpToDate;
 
-  /// No description provided for @importSuccess.
-  ///
-  /// In en, this message translates to:
-  /// **'Import successful'**
-  String get importSuccess;
-
   /// No description provided for @importUpdatedCount.
   ///
   /// In en, this message translates to:
@@ -1339,18 +1321,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Empty. Tap + to add a folder or quiz.'**
   String get emptyFolderManage;
-
-  /// No description provided for @builtIn.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in'**
-  String get builtIn;
-
-  /// No description provided for @builtInDebug.
-  ///
-  /// In en, this message translates to:
-  /// **'Built-in (editable in debug)'**
-  String get builtInDebug;
 
   /// No description provided for @deleteFolderTitle.
   ///
@@ -1664,18 +1634,6 @@ abstract class AppLocalizations {
   /// **'Back text (optional)'**
   String get flashcardBackTextOptional;
 
-  /// No description provided for @flashcardFrontImageOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Front image (optional)'**
-  String get flashcardFrontImageOptional;
-
-  /// No description provided for @flashcardBackImageOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Back image (optional)'**
-  String get flashcardBackImageOptional;
-
   /// No description provided for @flashcardFrontRequired.
   ///
   /// In en, this message translates to:
@@ -1693,12 +1651,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save & add reversed copy'**
   String get flashcardSaveAndAddReversed;
-
-  /// No description provided for @questionImageOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Question image (optional)'**
-  String get questionImageOptional;
 
   /// No description provided for @explanationOptional.
   ///
@@ -1904,18 +1856,6 @@ abstract class AppLocalizations {
   /// **'Students drag items into the correct order; disable to have them type each item'**
   String get showPreFilledSubtitle;
 
-  /// No description provided for @checkOrder.
-  ///
-  /// In en, this message translates to:
-  /// **'Check order'**
-  String get checkOrder;
-
-  /// No description provided for @sortingDragHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag to reorder'**
-  String get sortingDragHint;
-
   /// No description provided for @sortingCorrectAnswer.
   ///
   /// In en, this message translates to:
@@ -2035,6 +1975,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{deviceName} wants to sync with you.'**
   String syncAcceptMessage(String deviceName);
+
+  /// No description provided for @syncAcceptHardSyncWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{deviceName} wants to override this device. Content here that {deviceName} doesn\'t have will be permanently deleted, and your study progress, statistics and settings will be replaced by those on {deviceName}.'**
+  String syncAcceptHardSyncWarning(String deviceName);
 
   /// No description provided for @syncAccept.
   ///
@@ -2383,12 +2329,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{hidden} hidden, {highlight} highlighted ✓'**
   String occlusionSummary(int hidden, int highlight);
-
-  /// No description provided for @occlusionNoImage.
-  ///
-  /// In en, this message translates to:
-  /// **'Set an image first to add occlusion'**
-  String get occlusionNoImage;
 
   /// No description provided for @occlusionHideMode.
   ///
@@ -2767,12 +2707,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Attach anyway'**
   String get attachmentsAttachAnyway;
-
-  /// No description provided for @attachmentsUnsupportedForType.
-  ///
-  /// In en, this message translates to:
-  /// **'Audio and video can\'t be used with this answer type.'**
-  String get attachmentsUnsupportedForType;
 
   /// No description provided for @mediaPlay.
   ///
@@ -3353,13 +3287,13 @@ abstract class AppLocalizations {
   /// No description provided for @srsDataSectionSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Back up your SRS progress or export your answers'**
+  /// **'Back up your library and progress, or export your answers'**
   String get srsDataSectionSubtitle;
 
   /// No description provided for @srsBackupNow.
   ///
   /// In en, this message translates to:
-  /// **'Back up SRS data now'**
+  /// **'Create backup now'**
   String get srsBackupNow;
 
   /// No description provided for @srsBackupCreated.
@@ -3398,12 +3332,6 @@ abstract class AppLocalizations {
   /// **'Before a restore'**
   String get srsBackupReasonPreRestore;
 
-  /// No description provided for @srsBackupDetails.
-  ///
-  /// In en, this message translates to:
-  /// **'{date} · {count} questions · {algorithm}'**
-  String srsBackupDetails(String date, int count, String algorithm);
-
   /// No description provided for @srsBackupRestore.
   ///
   /// In en, this message translates to:
@@ -3419,20 +3347,50 @@ abstract class AppLocalizations {
   /// No description provided for @srsBackupRestoreBody.
   ///
   /// In en, this message translates to:
-  /// **'This replaces all SRS progress on this device with the backup and switches to the algorithm it was made with. Your current state is backed up first. Reviews you did since then on another device win again at the next sync.'**
+  /// **'This replaces your folders, quizzes, questions, study progress, statistics and settings on this device with the backup. A backup of the current state is made first, so you can go back. Leerlus closes to finish the restore. Your other devices will sync their newer changes back; to make the restored state win, run a hard sync from this device.'**
   String get srsBackupRestoreBody;
-
-  /// No description provided for @srsBackupRestored.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup restored'**
-  String get srsBackupRestored;
 
   /// No description provided for @srsBackupDeleteTitle.
   ///
   /// In en, this message translates to:
   /// **'Delete this backup?'**
   String get srsBackupDeleteTitle;
+
+  /// No description provided for @backupSrsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'SRS data only'**
+  String get backupSrsOnly;
+
+  /// No description provided for @backupContentsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup holds your folders, quizzes, questions, study progress, review history, statistics and settings. Images and other media are not included. The {count} most recent backups are kept.'**
+  String backupContentsNote(int count);
+
+  /// No description provided for @backupDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{reason} · {count} cards · {algorithm}'**
+  String backupDetails(String reason, int count, String algorithm);
+
+  /// No description provided for @backupRestartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart to finish'**
+  String get backupRestartTitle;
+
+  /// No description provided for @backupRestartBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus will now close. Open it again to finish restoring the backup.'**
+  String get backupRestartBody;
+
+  /// No description provided for @backupRestartClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Leerlus'**
+  String get backupRestartClose;
 
   /// No description provided for @reviewHistoryExport.
   ///

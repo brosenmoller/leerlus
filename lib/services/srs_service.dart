@@ -1,6 +1,4 @@
-﻿import 'dart:io';
-
-import 'package:flutter/foundation.dart';
+﻿import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/question_data.dart';
@@ -10,6 +8,7 @@ import 'package:leerlus/services/fsrs_scheduler.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 class SrsService {
   static final SrsService _instance = SrsService._internal();
@@ -30,12 +29,7 @@ class SrsService {
   /// Initialize Hive box
   Future<void> init() async {
     if (_initialized) { return; }
-    try {
-      _userQuestionBox = await Hive.openBox<UserQuestionData>(boxName);
-    } catch (_) {
-      await Hive.deleteBoxFromDisk(boxName);
-      _userQuestionBox = await Hive.openBox<UserQuestionData>(boxName);
-    }
+    _userQuestionBox = await openBoxSafely<UserQuestionData>(boxName);
     // Every answer is logged, so the log opens with the SRS data.
     await ReviewLogService().init();
     _initialized = true;
@@ -276,12 +270,6 @@ class SrsService {
     return sorted.sublist(0, limit);
   }
 
-  /// Return all due questions across all categories/quizzes
-  List<QuestionData> getAllDueQuestions() {
-    final allQuestions = _questionService.getAllQuestions();
-    return getDueQuestions(allQuestions);
-  }
-
   /// Get all questions in a specific quiz
   List<QuestionData> getQuestionsForQuiz({String? quizId, QuizData? quiz}) {
     QuizData? q = quiz ?? (quizId != null ? _questionService.getQuiz(quizId) : null);
@@ -306,23 +294,6 @@ class SrsService {
   /// Reset all user SRS data
   Future<void> resetAll() async {
     await _box.clear();
-  }
-
-  /// The box file on disk, for [SrsBackup].
-  String get boxPath => _box.path!;
-
-  /// Writes pending changes to disk, so a copy of [boxPath] is complete.
-  Future<void> flush() => _box.flush();
-
-  /// Replaces the whole box with the Hive file at [sourcePath] (a backup made
-  /// from [boxPath]) and reopens it.
-  Future<void> restoreBoxFile(String sourcePath) async {
-    final path = boxPath;
-    await _userQuestionBox.close();
-    _initialized = false;
-    await File(sourcePath).copy(path);
-    await init();
-    enrollmentRevision.value++;
   }
 
   /// Upsert SRS data from sync, merging it against any local entry.
@@ -425,30 +396,12 @@ class SrsService {
   /// Replaces all SRS data with [entries] exactly (hard sync overwrite).
   /// Unlike [upsertUserData] this drops any local entries not present in
   /// [entries], so this device mirrors the initiator.
+  /// Writes the new entries before removing the old ones, so an interruption
+  /// can never leave the box empty.
   Future<void> replaceAllFromSync(Iterable<UserQuestionData> entries) async {
-    await _box.clear();
-    for (final e in entries) {
-      await _box.put(e.questionId, e);
-    }
-  }
-
-  /// Get next due question in a quiz
-  QuestionData? getNextDueQuestionInQuiz(String quizId) {
-    final quiz = _questionService.getQuiz(quizId);
-    if (quiz == null) return null;
-
-    // Get all questions in this quiz
-    final quizQuestions = quiz.questionIds
-        .map((id) => _questionService.getQuestion(id))
-        .whereType<QuestionData>()
-        .toList();
-
-    // Filter due questions
-    final dueQuestions = getDueQuestions(quizQuestions);
-
-    if (dueQuestions.isEmpty) return null;
-
-    dueQuestions.shuffle();
-    return dueQuestions.first;
+    final next = {for (final e in entries) e.questionId: e};
+    await _box.putAll(next);
+    await _box.deleteAll(
+        _box.keys.where((k) => !next.containsKey(k)).toList());
   }
 }

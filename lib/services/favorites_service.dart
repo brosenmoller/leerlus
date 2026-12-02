@@ -1,8 +1,9 @@
 import 'package:hive/hive.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 class FavoritesService {
-  static const String _boxName = 'favoritesBox';
-  static const String _tombstoneBoxName = 'favoriteTombstones';
+  static const String boxName = 'favoritesBox';
+  static const String tombstoneBoxName = 'favoriteTombstones';
 
   static final FavoritesService _instance = FavoritesService._internal();
   factory FavoritesService() => _instance;
@@ -20,19 +21,12 @@ class FavoritesService {
 
   Future<void> init() async {
     if (_initialized) return;
-    _box = await _open(_boxName);
-    _tombstoneBox = await _open(_tombstoneBoxName);
+    _box = await _open(boxName);
+    _tombstoneBox = await _open(tombstoneBoxName);
     _initialized = true;
   }
 
-  Future<Box<String>> _open(String name) async {
-    try {
-      return await Hive.openBox<String>(name);
-    } catch (_) {
-      await Hive.deleteBoxFromDisk(name);
-      return await Hive.openBox<String>(name);
-    }
-  }
+  Future<Box<String>> _open(String name) => openBoxSafely<String>(name);
 
   /// IDs of all favorited quizzes.
   List<String> get allFavorites => _box.keys.cast<String>().toList();

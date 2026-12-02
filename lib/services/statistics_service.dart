@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:hive/hive.dart';
 import 'package:uuid/uuid.dart';
 import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 /// Per-device study statistics.
 ///
@@ -47,12 +48,7 @@ class StatisticsService {
 
   Future<void> init() async {
     if (_initialized) return;
-    try {
-      _box = await Hive.openBox(boxName);
-    } catch (_) {
-      await Hive.deleteBoxFromDisk(boxName);
-      _box = await Hive.openBox(boxName);
-    }
+    _box = await openBoxSafely<dynamic>(boxName);
     _initialized = true;
     _originId ??= _resolveOriginId();
   }
@@ -431,48 +427,50 @@ class StatisticsService {
   /// mirrors the initiator. This device's own origin id is kept, so counts it
   /// records afterwards still merge additively.
   Future<void> replaceFromSync(Map<String, dynamic> remote) async {
-    // Clear everything exportForSync would have produced.
-    final dayKeys = _box.keys
-        .whereType<String>()
-        .where((k) => k.startsWith('stats_day_'))
-        .toList();
-    for (final k in dayKeys) {
-      await _box.delete(k);
-    }
-    await _box.delete(_kAnswerTypeCounts);
-    await _box.delete(_kSrsQuality);
-    await _box.delete(_kTotalPerfectSessions);
-
-    // Import the remote snapshot verbatim, normalized to per-origin counters.
+    // Build the remote snapshot first, normalized to per-origin counters, and
+    // write it before removing anything, so an interruption can never leave
+    // the box empty.
+    final next = <String, dynamic>{};
     final remoteDailyRaw =
         (_remoteSection(remote, 'dailyData', 'dailyDataV2') as Map?) ?? {};
     for (final entry in remoteDailyRaw.entries) {
-      final day = (entry.value as Map)
+      next[entry.key as String] = (entry.value as Map)
           .map((k, v) => MapEntry(k as String, _counter(v)));
-      await _box.put(entry.key as String, day);
     }
 
     final rawAt =
         _remoteSection(remote, 'answerTypeCounts', 'answerTypeCountsV2') as Map?;
     if (rawAt != null) {
-      await _box.put(
-          _kAnswerTypeCounts,
-          rawAt.map((type, bucket) => MapEntry(
-              type as String,
-              (bucket as Map)
-                  .map((m, v) => MapEntry(m as String, _counter(v))))));
+      next[_kAnswerTypeCounts] = rawAt.map((type, bucket) => MapEntry(
+          type as String,
+          (bucket as Map).map((m, v) => MapEntry(m as String, _counter(v)))));
     }
 
     final rawSrs = _remoteSection(remote, 'srsQuality', 'srsQualityV2') as Map?;
     if (rawSrs != null) {
-      await _box.put(_kSrsQuality,
-          rawSrs.map((k, v) => MapEntry(k as String, _counter(v))));
+      next[_kSrsQuality] =
+          rawSrs.map((k, v) => MapEntry(k as String, _counter(v)));
     }
 
     final rawPerfect = _remoteSection(
         remote, 'totalPerfectSessions', 'totalPerfectSessionsV2');
     if (rawPerfect != null) {
-      await _box.put(_kTotalPerfectSessions, _counter(rawPerfect));
+      next[_kTotalPerfectSessions] = _counter(rawPerfect);
     }
+
+    await _box.putAll(next);
+
+    // Then drop everything exportForSync would have produced that the remote
+    // does not have.
+    final stale = _box.keys
+        .whereType<String>()
+        .where((k) =>
+            (k.startsWith('stats_day_') ||
+                k == _kAnswerTypeCounts ||
+                k == _kSrsQuality ||
+                k == _kTotalPerfectSessions) &&
+            !next.containsKey(k))
+        .toList();
+    await _box.deleteAll(stale);
   }
 }

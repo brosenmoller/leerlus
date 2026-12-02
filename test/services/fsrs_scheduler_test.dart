@@ -17,7 +17,7 @@ import 'fsrs_golden_vectors.dart';
 
 /// Tests for [FsrsScheduler], the adapter between Leerlus cards and the
 /// `fsrs` package: the SM-2 conversion, dual-writing the SM-2 fields, and the
-/// guarantees that make switching back safe. See CLAUDE.md "SRS scheduling".
+/// guarantees that make switching back safe.
 void main() {
   const day = Duration(days: 1);
   const scheduler = FsrsScheduler(FsrsSettings());

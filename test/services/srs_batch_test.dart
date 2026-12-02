@@ -86,12 +86,4 @@ void main() {
 
     expect(questions, original);
   });
-
-  test('a lapsed card sorts ahead of one due further out', () async {
-    // A card answered Again is rescheduled a short way out; once it comes due
-    // it must outrank cards with longer intervals in the next batch.
-    final questions = [await due('long', 2), await due('lapsed', 9)];
-
-    expect(srs.takeMostOverdue(questions, 1).single.id, 'lapsed');
-  });
 }

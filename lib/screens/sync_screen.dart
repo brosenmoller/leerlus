@@ -40,7 +40,7 @@ class _SyncScreenState extends State<SyncScreen> {
   bool _permissionPermanentlyDenied = false;
 
   late final StreamSubscription<List<SyncPeer>> _peersSub;
-  late final StreamSubscription<String> _requestSub;
+  late final StreamSubscription<SyncRequest> _requestSub;
   late final StreamSubscription<SyncProgress> _progressSub;
   late final StreamSubscription<SyncResult> _acceptorDoneSub;
 
@@ -144,9 +144,11 @@ class _SyncScreenState extends State<SyncScreen> {
 
   // ── Sync flow ─────────────────────────────────────────────────
 
-  void _onIncomingRequest(String incomingDeviceName) {
+  void _onIncomingRequest(SyncRequest request) {
     if (!mounted) return;
+    final incomingDeviceName = request.deviceName;
     final l10n = AppLocalizations.of(context);
+    final cs = Theme.of(context).colorScheme;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -163,6 +165,13 @@ class _SyncScreenState extends State<SyncScreen> {
             ),
             const SizedBox(height: 12),
             Text(l10n.syncAcceptMessage(incomingDeviceName)),
+            if (request.hardSync) ...[
+              const SizedBox(height: 12),
+              Text(
+                l10n.syncAcceptHardSyncWarning(incomingDeviceName),
+                style: TextStyle(color: cs.error, fontWeight: FontWeight.w600),
+              ),
+            ],
           ],
         ),
         actions: [

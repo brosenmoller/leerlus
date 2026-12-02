@@ -155,11 +155,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Longest interval a card can be scheduled.';
 
   @override
-  String srsAlgoDays(int count) {
-    return '$count days';
-  }
-
-  @override
   String srsAlgoMonths(int count) {
     return '$count mo';
   }
@@ -412,9 +407,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streakCalendarButton => 'Calendar';
-
-  @override
-  String get streakCalendarTitle => 'Streak calendar';
 
   @override
   String get streakCalendarLegendStudied => 'Studied';
@@ -760,9 +752,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importAlreadyUpToDate => 'Already up to date';
 
   @override
-  String get importSuccess => 'Import successful';
-
-  @override
   String importUpdatedCount(int count) {
     return 'Updated $count existing items';
   }
@@ -820,12 +809,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emptyFolderManage => 'Empty. Tap + to add a folder or quiz.';
-
-  @override
-  String get builtIn => 'Built-in';
-
-  @override
-  String get builtInDebug => 'Built-in (editable in debug)';
 
   @override
   String get deleteFolderTitle => 'Delete Folder?';
@@ -1019,12 +1002,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flashcardBackTextOptional => 'Back text (optional)';
 
   @override
-  String get flashcardFrontImageOptional => 'Front image (optional)';
-
-  @override
-  String get flashcardBackImageOptional => 'Back image (optional)';
-
-  @override
   String get flashcardFrontRequired =>
       'Front side needs at least text or an image';
 
@@ -1034,9 +1011,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get flashcardSaveAndAddReversed => 'Save & add reversed copy';
-
-  @override
-  String get questionImageOptional => 'Question image (optional)';
 
   @override
   String get explanationOptional => 'Explanation (optional)';
@@ -1150,12 +1124,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Students drag items into the correct order; disable to have them type each item';
 
   @override
-  String get checkOrder => 'Check order';
-
-  @override
-  String get sortingDragHint => 'Drag to reorder';
-
-  @override
   String sortingCorrectAnswer(String answer) {
     return 'Correct: $answer';
   }
@@ -1223,6 +1191,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String syncAcceptMessage(String deviceName) {
     return '$deviceName wants to sync with you.';
+  }
+
+  @override
+  String syncAcceptHardSyncWarning(String deviceName) {
+    return '$deviceName wants to override this device. Content here that $deviceName doesn\'t have will be permanently deleted, and your study progress, statistics and settings will be replaced by those on $deviceName.';
   }
 
   @override
@@ -1527,9 +1500,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get occlusionNoImage => 'Set an image first to add occlusion';
-
-  @override
   String get occlusionHideMode => 'Hide';
 
   @override
@@ -1741,10 +1711,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentsAttachAnyway => 'Attach anyway';
-
-  @override
-  String get attachmentsUnsupportedForType =>
-      'Audio and video can\'t be used with this answer type.';
 
   @override
   String get mediaPlay => 'Play';
@@ -2127,10 +2093,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get srsDataSectionSubtitle =>
-      'Back up your SRS progress or export your answers';
+      'Back up your library and progress, or export your answers';
 
   @override
-  String get srsBackupNow => 'Back up SRS data now';
+  String get srsBackupNow => 'Create backup now';
 
   @override
   String get srsBackupCreated => 'Backup created';
@@ -2153,11 +2119,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srsBackupReasonPreRestore => 'Before a restore';
 
   @override
-  String srsBackupDetails(String date, int count, String algorithm) {
-    return '$date · $count questions · $algorithm';
-  }
-
-  @override
   String get srsBackupRestore => 'Restore';
 
   @override
@@ -2165,13 +2126,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get srsBackupRestoreBody =>
-      'This replaces all SRS progress on this device with the backup and switches to the algorithm it was made with. Your current state is backed up first. Reviews you did since then on another device win again at the next sync.';
-
-  @override
-  String get srsBackupRestored => 'Backup restored';
+      'This replaces your folders, quizzes, questions, study progress, statistics and settings on this device with the backup. A backup of the current state is made first, so you can go back. Leerlus closes to finish the restore. Your other devices will sync their newer changes back; to make the restored state win, run a hard sync from this device.';
 
   @override
   String get srsBackupDeleteTitle => 'Delete this backup?';
+
+  @override
+  String get backupSrsOnly => 'SRS data only';
+
+  @override
+  String backupContentsNote(int count) {
+    return 'A backup holds your folders, quizzes, questions, study progress, review history, statistics and settings. Images and other media are not included. The $count most recent backups are kept.';
+  }
+
+  @override
+  String backupDetails(String reason, int count, String algorithm) {
+    return '$reason · $count cards · $algorithm';
+  }
+
+  @override
+  String get backupRestartTitle => 'Restart to finish';
+
+  @override
+  String get backupRestartBody =>
+      'Leerlus will now close. Open it again to finish restoring the backup.';
+
+  @override
+  String get backupRestartClose => 'Close Leerlus';
 
   @override
   String get reviewHistoryExport => 'Export review history (CSV)';

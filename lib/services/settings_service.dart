@@ -6,6 +6,7 @@ import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/utils/hive_safe_open.dart';
 
 class SettingsService {
   SettingsService._internal();
@@ -145,22 +146,12 @@ class SettingsService {
     return changed;
   }
 
-  /// The settings box file on disk, for [SrsBackup].
-  String get boxPath => _box.path!;
-
-  Future<void> flush() => _box.flush();
-
   /// Notifier for the currently active locale. null = follow system locale.
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier(null);
 
   /// [firstRun] (no settings box on disk yet) seeds FSRS as the algorithm.
   Future<void> init({bool firstRun = false}) async {
-    try {
-      _box = await Hive.openBox('settings');
-    } catch (_) {
-      await Hive.deleteBoxFromDisk('settings');
-      _box = await Hive.openBox('settings');
-    }
+    _box = await openBoxSafely<dynamic>('settings');
     if (firstRun && !_box.containsKey(_kSrsAlgorithm)) {
       // Unstamped on purpose: a missing stamp never wins a merge, so this
       // default cannot switch an older peer off SM-2 (and past its pre-FSRS

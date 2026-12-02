@@ -178,16 +178,7 @@ void _decodeIsolateEntry(List<dynamic> args) {
 /// A .lus file is a ZIP containing:
 ///   content.json   — the standard export JSON with image paths as basenames
 ///   images/        — all referenced user image files
-///
-/// Asset paths (starting with "assets/") are bundled in the app and are
-/// left unchanged in content.json; their files are not included in the ZIP.
 class LusArchiveService {
-  static Future<Uint8List> packToLus(Map<String, dynamic> contentJson) async {
-    final entries = await gatherEntries(contentJson);
-    final encode = await CancellableLusEncode.start(entries);
-    return encode.result;
-  }
-
   /// Gathers all archive entries (path → bytes) on the calling isolate: the
   /// `content.json` blob plus every referenced user image file. The heavy ZIP
   /// encoding is done separately (see [CancellableLusEncode]) so it can run in
@@ -213,11 +204,6 @@ class LusArchiveService {
     }
 
     return entries;
-  }
-
-  static Future<Map<String, dynamic>> unpackFromLus(Uint8List lusBytes) async {
-    final imgDir = contentDir.path;
-    return decodeAndLocalize(lusBytes, imgDir);
   }
 
   /// Decodes [lusBytes], extracts its images into [imgDir] (skipping images

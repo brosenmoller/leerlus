@@ -13,7 +13,7 @@ import 'package:leerlus/services/srs_service.dart';
 
 /// [SrsService] with the algorithm setting: answers go to the selected
 /// scheduler and are logged, sync merges carry the FSRS state with the
-/// schedule it belongs to, and a backup file restores the whole box.
+/// schedule it belongs to.
 void main() {
   late Directory tempDir;
   final srs = SrsService();
@@ -120,24 +120,6 @@ void main() {
     // An older entry changes nothing.
     expect(await srs.upsertUserData(reviewed('q1')), isFalse);
     expect(stored('q1').stability, 42);
-  });
-
-  test('restoring a backup file brings the whole box back', () async {
-    await srs.updateUserData(reviewed('q1'));
-    await srs.updateUserData(reviewed('q2'));
-    await srs.flush();
-    final backup = File('${tempDir.path}/backup.hive');
-    await File(srs.boxPath).copy(backup.path);
-
-    await srs.deleteUserData('q1');
-    await srs.updateUserData(reviewed('q3'));
-    srs.applyAnswer(stored('q2'), SrsQuality.again);
-    await srs.updateUserData(stored('q2'));
-
-    await srs.restoreBoxFile(backup.path);
-    expect(srs.getAllUserData().map((d) => d.questionId).toSet(),
-        {'q1', 'q2'});
-    expect(stored('q2').streak, 3);
   });
 
   test('custom FSRS weights from settings reach the scheduler', () async {

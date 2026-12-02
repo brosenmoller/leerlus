@@ -49,7 +49,6 @@
   "srsAlgoInitialEaseDesc": "Starting ease factor for newly enrolled cards.",
   "srsAlgoMaxInterval": "Max interval",
   "srsAlgoMaxIntervalDesc": "Longest interval a card can be scheduled.",
-  "srsAlgoDays": "{count} days",
   "srsAlgoMonths": "{count} mo",
   "@srsAlgoMonths": {
     "placeholders": {
@@ -58,11 +57,6 @@
   },
   "srsAlgoYears": "{count} yr",
   "@srsAlgoYears": {
-    "placeholders": {
-      "count": { "type": "int" }
-    }
-  },
-  "@srsAlgoDays": {
     "placeholders": {
       "count": { "type": "int" }
     }
@@ -177,7 +171,6 @@
     }
   },
   "streakCalendarButton": "Calendar",
-  "streakCalendarTitle": "Streak calendar",
   "streakCalendarLegendStudied": "Studied",
   "streakCalendarLegendFreeze": "Freeze",
 
@@ -381,7 +374,6 @@
     }
   },
   "importAlreadyUpToDate": "Already up to date",
-  "importSuccess": "Import successful",
   "importUpdatedCount": "Updated {count} existing items",
   "@importUpdatedCount": {
     "placeholders": {
@@ -424,8 +416,6 @@
   },
   "folderContents": "Folder contents",
   "emptyFolderManage": "Empty. Tap + to add a folder or quiz.",
-  "builtIn": "Built-in",
-  "builtInDebug": "Built-in (editable in debug)",
   "deleteFolderTitle": "Delete Folder?",
   "deleteFolderContent": "This will delete \"{name}\" and everything inside it.",
   "@deleteFolderContent": {
@@ -516,12 +506,9 @@
   "flashcardBackSide": "Back side",
   "flashcardFrontTextOptional": "Front text (optional)",
   "flashcardBackTextOptional": "Back text (optional)",
-  "flashcardFrontImageOptional": "Front image (optional)",
-  "flashcardBackImageOptional": "Back image (optional)",
   "flashcardFrontRequired": "Front side needs at least text or an image",
   "flashcardBackRequired": "Back side needs at least text or an image",
   "flashcardSaveAndAddReversed": "Save & add reversed copy",
-  "questionImageOptional": "Question image (optional)",
   "explanationOptional": "Explanation (optional)",
   "explanationTitle": "Explanation",
   "showExplanation": "Show explanation",
@@ -566,8 +553,6 @@
   "addItem": "Add item",
   "showPreFilled": "Show items pre-filled",
   "showPreFilledSubtitle": "Students drag items into the correct order; disable to have them type each item",
-  "checkOrder": "Check order",
-  "sortingDragHint": "Drag to reorder",
   "sortingCorrectAnswer": "Correct: {answer}",
   "@sortingCorrectAnswer": {
     "placeholders": {
@@ -606,6 +591,8 @@
       "deviceName": { "type": "String" }
     }
   },
+  "syncAcceptHardSyncWarning": "{deviceName} wants to override this device. Content here that {deviceName} doesn't have will be permanently deleted, and your study progress, statistics and settings will be replaced by those on {deviceName}.",
+  "@syncAcceptHardSyncWarning": {"placeholders": {"deviceName": {"type": "String"}}},
   "syncAccept": "Accept",
   "syncReject": "Reject",
   "syncInProgress": "Syncing…",
@@ -770,7 +757,6 @@
       "highlight": { "type": "int" }
     }
   },
-  "occlusionNoImage": "Set an image first to add occlusion",
   "occlusionHideMode": "Hide",
   "occlusionHighlightMode": "Highlight",
   "occlusionClear": "Clear occlusion",
@@ -874,7 +860,6 @@
     }
   },
   "attachmentsAttachAnyway": "Attach anyway",
-  "attachmentsUnsupportedForType": "Audio and video can't be used with this answer type.",
   "mediaPlay": "Play",
   "mediaPause": "Pause",
   "mediaReplay": "Replay",
@@ -1057,8 +1042,8 @@
   "fsrsParametersCustom": "Custom",
   "fsrsParametersInvalid": "Expected 21 numbers within the allowed range",
   "srsDataSectionTitle": "Backups and review history",
-  "srsDataSectionSubtitle": "Back up your SRS progress or export your answers",
-  "srsBackupNow": "Back up SRS data now",
+  "srsDataSectionSubtitle": "Back up your library and progress, or export your answers",
+  "srsBackupNow": "Create backup now",
   "srsBackupCreated": "Backup created",
   "srsBackupFailed": "Backup failed: {error}",
   "@srsBackupFailed": {"placeholders": {"error": {"type": "Object"}}},
@@ -1066,13 +1051,18 @@
   "srsBackupReasonManual": "Manual backup",
   "srsBackupReasonPreFsrs": "Before switching to FSRS",
   "srsBackupReasonPreRestore": "Before a restore",
-  "srsBackupDetails": "{date} · {count} questions · {algorithm}",
-  "@srsBackupDetails": {"placeholders": {"date": {"type": "String"}, "count": {"type": "int"}, "algorithm": {"type": "String"}}},
   "srsBackupRestore": "Restore",
   "srsBackupRestoreTitle": "Restore this backup?",
-  "srsBackupRestoreBody": "This replaces all SRS progress on this device with the backup and switches to the algorithm it was made with. Your current state is backed up first. Reviews you did since then on another device win again at the next sync.",
-  "srsBackupRestored": "Backup restored",
+  "srsBackupRestoreBody": "This replaces your folders, quizzes, questions, study progress, statistics and settings on this device with the backup. A backup of the current state is made first, so you can go back. Leerlus closes to finish the restore. Your other devices will sync their newer changes back; to make the restored state win, run a hard sync from this device.",
   "srsBackupDeleteTitle": "Delete this backup?",
+  "backupSrsOnly": "SRS data only",
+  "backupContentsNote": "A backup holds your folders, quizzes, questions, study progress, review history, statistics and settings. Images and other media are not included. The {count} most recent backups are kept.",
+  "@backupContentsNote": {"placeholders": {"count": {"type": "int"}}},
+  "backupDetails": "{reason} · {count} cards · {algorithm}",
+  "@backupDetails": {"placeholders": {"reason": {"type": "String"}, "count": {"type": "int"}, "algorithm": {"type": "String"}}},
+  "backupRestartTitle": "Restart to finish",
+  "backupRestartBody": "Leerlus will now close. Open it again to finish restoring the backup.",
+  "backupRestartClose": "Close Leerlus",
   "reviewHistoryExport": "Export review history (CSV)",
   "reviewHistoryCount": "{count, plural, =0{No answers recorded yet} =1{1 answer recorded} other{{count} answers recorded}}",
   "@reviewHistoryCount": {"placeholders": {"count": {"type": "int"}}},
