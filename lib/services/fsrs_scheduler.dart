@@ -19,9 +19,8 @@ import 'package:leerlus/models/user_question_data.dart';
 /// See CLAUDE.md "SRS scheduling".
 class FsrsScheduler {
   final FsrsSettings settings;
-  final int maxIntervalDays;
 
-  const FsrsScheduler(this.settings, {required this.maxIntervalDays});
+  const FsrsScheduler(this.settings);
 
   static const double _day = 24.0 * 3600;
 
@@ -46,7 +45,7 @@ class FsrsScheduler {
       relearningSteps: [
         for (final m in settings.relearningStepsMinutes) Duration(minutes: m)
       ],
-      maximumInterval: math.max(1, maxIntervalDays),
+      maximumInterval: math.max(1, settings.effectiveMaxIntervalDays),
     );
   }
 

@@ -20,7 +20,7 @@ import 'fsrs_golden_vectors.dart';
 /// guarantees that make switching back safe. See CLAUDE.md "SRS scheduling".
 void main() {
   const day = Duration(days: 1);
-  const scheduler = FsrsScheduler(FsrsSettings(), maxIntervalDays: 36500);
+  const scheduler = FsrsScheduler(FsrsSettings());
   final w = fsrs.defaultParameters;
   final t0 = DateTime(2026, 6, 1, 12);
 
@@ -195,8 +195,8 @@ void main() {
         desiredRetention: 0.8,
         learningStepsMinutes: const [],
         parameters: weights,
+        maxIntervalDays: 365,
       ),
-      maxIntervalDays: 365,
     );
     final d = UserQuestionData(questionId: 'q', lastReviewed: t0);
     custom.answer(d, SrsQuality.good, now: t0);
@@ -205,6 +205,28 @@ void main() {
     expect(d.fsrsState, fsrs.State.review.value);
     expect(d.stability, 5.0);
     expect(d.nextReview.difference(d.lastReviewed).inDays, greaterThan(5));
+  });
+
+  test('no maximum interval by default, and a set one caps the interval', () {
+    expect(const FsrsSettings().maxIntervalDays, isNull);
+    expect(const FsrsSettings().effectiveMaxIntervalDays,
+        FsrsSettings.noLimitDays);
+
+    UserQuestionData mature() => UserQuestionData(
+          questionId: 'q',
+          lastReviewed: t0.subtract(const Duration(days: 400)),
+          stability: 400,
+          difficulty: 5,
+          fsrsState: fsrs.State.review.value,
+        );
+    final free = mature();
+    scheduler.answer(free, SrsQuality.good, now: t0);
+    expect(free.nextReview.difference(t0).inDays, greaterThan(60));
+
+    final capped = mature();
+    const FsrsScheduler(FsrsSettings(maxIntervalDays: 60))
+        .answer(capped, SrsQuality.good, now: t0);
+    expect(capped.nextReview.difference(t0).inDays, lessThanOrEqualTo(60));
   });
 
   group('FsrsSettings parsing', () {

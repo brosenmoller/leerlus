@@ -2047,12 +2047,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srsAlgoFsrs => 'FSRS';
 
   @override
-  String get srsAlgoSm2Desc =>
-      'The classic algorithm, tuned with the sliders below.';
+  String get srsAlgoInfoTooltip => 'About the algorithms';
 
   @override
-  String get srsAlgoFsrsDesc =>
-      'Predicts for each question when you are about to forget it. Usually fewer reviews for the same recall.';
+  String get srsAlgoInfoTitle => 'SM-2 or FSRS?';
+
+  @override
+  String get srsAlgoInfoFsrs =>
+      'A modern algorithm that models how well you know each question (its stability and difficulty) and schedules the next review for when you are about to forget it. In large benchmarks it needs noticeably fewer reviews than SM-2 for the same recall, and it copes well with reviews done late or early. You steer it with one meaningful knob, the desired retention.\n\nDownsides: the intervals are harder to predict by hand, and tuning it to your own memory needs a long review history plus the optimizer script.';
+
+  @override
+  String get srsAlgoInfoSm2 =>
+      'The classic algorithm from 1987, the basis of older Anki versions. Every question has an ease factor that grows or shrinks with your answers, and every rule is a slider you can understand.\n\nDownsides: it learns little about each question, a few wrong answers can leave a question stuck on short intervals, and it generally asks for more reviews to reach the same recall.';
+
+  @override
+  String get srsAlgoInfoVerdict =>
+      'For most people FSRS is the better choice. SM-2 remains for anyone who prefers simple, predictable intervals. Switching to FSRS makes a backup first and keeps your current due dates.';
+
+  @override
+  String get fsrsMaxIntervalNoLimit => 'No limit';
+
+  @override
+  String get fsrsMaxIntervalDesc =>
+      'Longest interval a card can be scheduled. FSRS works best without a limit: a cap brings questions you know well back sooner than needed.';
 
   @override
   String get fsrsSwitchTitle => 'Switch to FSRS?';

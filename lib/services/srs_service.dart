@@ -225,11 +225,8 @@ class SrsService {
   }
 
   /// The FSRS scheduler for the current settings.
-  FsrsScheduler get fsrsScheduler {
-    final settings = SettingsService();
-    return FsrsScheduler(settings.fsrsSettings,
-        maxIntervalDays: settings.srsSettings.maxIntervalDays);
-  }
+  FsrsScheduler get fsrsScheduler =>
+      FsrsScheduler(SettingsService().fsrsSettings);
 
   /// Schedules [data] in place after an answer of [quality], with whichever
   /// algorithm is selected. Pure apart from mutating [data], so the SRS

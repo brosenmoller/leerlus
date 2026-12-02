@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'dart:io';
+
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -18,6 +20,7 @@ import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/media_migration.dart';
 import 'package:leerlus/utils/page_transitions.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:path/path.dart' as p;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,8 +47,10 @@ void main() async {
   final notificationService = NotificationService();
   final streakService = StreakService();
 
-  // Settings first: SRS enrollment reads the new-question limit.
-  await settingsService.init();
+  // Settings first: SRS enrollment reads the new-question limit. Every install
+  // that ever launched has a settings box, so its absence means a first run.
+  await settingsService.init(
+      firstRun: !File(p.join(storageDir.path, 'settings.hive')).existsSync());
   await srsService.init();
   await questionService.init(db);
   // Back-fill SRS enrollment for questions added to already-enabled quizzes.

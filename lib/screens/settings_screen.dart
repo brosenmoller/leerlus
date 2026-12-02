@@ -154,9 +154,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.srsAlgoChoice,
-              style: Theme.of(context).textTheme.bodyMedium),
-          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(l10n.srsAlgoChoice,
+                    style: Theme.of(context).textTheme.bodyMedium),
+              ),
+              IconButton(
+                icon: const Icon(Icons.info_outline, size: 20),
+                tooltip: l10n.srsAlgoInfoTooltip,
+                visualDensity: VisualDensity.compact,
+                onPressed: () => showAlgorithmInfo(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
           SegmentedButton<SrsAlgorithm>(
             segments: [
               for (final a in SrsAlgorithm.values)
@@ -165,22 +177,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             selected: {_algorithm},
             onSelectionChanged: (s) => _setAlgorithm(s.single),
           ),
-          const SizedBox(height: 6),
-          Text(
-            _algorithm == SrsAlgorithm.sm2
-                ? l10n.srsAlgoSm2Desc
-                : l10n.srsAlgoFsrsDesc,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: Colors.grey[600]),
-          ),
         ],
       ),
     );
   }
 
-  /// The SM-2 knobs; the maximum interval is shared and stays in the tile.
+  /// The SM-2 knobs, apart from the maximum interval slider in the tile.
   List<Widget> _sm2Sliders(AppLocalizations l10n) => [
       SettingsSliderRow(
         key: ValueKey('hardStart_${_srs.hardStartMinutes}'),
@@ -793,29 +795,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     childrenPadding: const EdgeInsets.only(bottom: 12),
                     children: [
                       _algorithmPicker(l10n),
-                      if (_algorithm == SrsAlgorithm.sm2)
-                        ..._sm2Sliders(l10n)
-                      else
-                        const FsrsSettingsPanel(),
-                      SettingsSliderRow(
-                        key: ValueKey('maxInterval_${_srs.maxIntervalDays}'),
-                        label: l10n.srsAlgoMaxInterval,
-                        initialValue: (_srs.maxIntervalDays / 365.0 * 4).round() / 4.0,
-                        min: 0.25,
-                        max: 3.0,
-                        divisions: 11,
-                        formatValue: (v) {
-                          if (v < 1.0) return l10n.srsAlgoMonths((v * 12).round());
-                          final wholeYears = v.truncate();
-                          final months = ((v - wholeYears) * 12).round();
-                          if (months == 0) return l10n.srsAlgoYears(wholeYears);
-                          return '${l10n.srsAlgoYears(wholeYears)} ${l10n.srsAlgoMonths(months)}';
-                        },
-                        description: l10n.srsAlgoMaxIntervalDesc,
-                        onChangeEnd: (v) =>
-                            _saveSrs(_srs.copyWith(maxIntervalDays: (v * 365).round())),
-                      ),
-                      if (_algorithm == SrsAlgorithm.sm2)
+                      if (_algorithm == SrsAlgorithm.fsrs)
+                        const FsrsSettingsPanel()
+                      else ...[
+                        ..._sm2Sliders(l10n),
+                        SettingsSliderRow(
+                          key: ValueKey('maxInterval_${_srs.maxIntervalDays}'),
+                          label: l10n.srsAlgoMaxInterval,
+                          initialValue:
+                              (_srs.maxIntervalDays / 365.0 * 4).round() / 4.0,
+                          min: 0.25,
+                          max: 3.0,
+                          divisions: 11,
+                          formatValue: (v) => formatIntervalYears(v, l10n),
+                          description: l10n.srsAlgoMaxIntervalDesc,
+                          onChangeEnd: (v) => _saveSrs(
+                              _srs.copyWith(maxIntervalDays: (v * 365).round())),
+                        ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: OutlinedButton.icon(
@@ -824,6 +820,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onPressed: _resetSrs,
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),

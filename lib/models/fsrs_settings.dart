@@ -3,9 +3,10 @@ import 'package:fsrs/fsrs.dart' as fsrs;
 /// Which scheduler drives spaced repetition. See CLAUDE.md "SRS scheduling".
 enum SrsAlgorithm { sm2, fsrs }
 
-/// The FSRS knobs. The maximum interval is shared with SM-2
-/// ([SrsSettings.maxIntervalDays]) and passed in separately.
+/// The FSRS knobs.
 class FsrsSettings {
+  /// What "no limit" hands the package: its own default, 100 years.
+  static const int noLimitDays = 36500;
   static const double defaultDesiredRetention = 0.9;
   static const double minDesiredRetention = 0.7;
   static const double maxDesiredRetention = 0.97;
@@ -26,16 +27,26 @@ class FsrsSettings {
   /// the output of the optimizer (`tool/fsrs_optimize.py`).
   final List<double>? parameters;
 
+  /// Longest interval a card can get, or null for no limit (the default, as
+  /// in the reference implementations and Anki). Separate from SM-2's
+  /// [SrsSettings.maxIntervalDays]: a cap makes FSRS review well-known cards
+  /// at a higher recall than the desired retention, which wastes reviews.
+  final int? maxIntervalDays;
+
   const FsrsSettings({
     this.desiredRetention = defaultDesiredRetention,
     this.learningStepsMinutes = defaultLearningStepsMinutes,
     this.relearningStepsMinutes = defaultRelearningStepsMinutes,
     this.parameters,
+    this.maxIntervalDays,
   });
 
   /// The weights the scheduler actually uses.
   List<double> get effectiveParameters =>
       parameters ?? fsrs.defaultParameters;
+
+  /// The maximum interval the scheduler actually uses.
+  int get effectiveMaxIntervalDays => maxIntervalDays ?? noLimitDays;
 
   FsrsSettings copyWith({
     double? desiredRetention,
@@ -48,8 +59,19 @@ class FsrsSettings {
       relearningStepsMinutes:
           relearningStepsMinutes ?? this.relearningStepsMinutes,
       parameters: parameters,
+      maxIntervalDays: maxIntervalDays,
     );
   }
+
+  /// A copy with the maximum interval set to [days] (null for no limit),
+  /// which [copyWith] cannot express.
+  FsrsSettings withMaxInterval(int? days) => FsrsSettings(
+        desiredRetention: desiredRetention,
+        learningStepsMinutes: learningStepsMinutes,
+        relearningStepsMinutes: relearningStepsMinutes,
+        parameters: parameters,
+        maxIntervalDays: days,
+      );
 
   /// Parses "1, 10" into minutes. Returns null when any entry is not a
   /// positive whole number. An empty string is a valid empty list.

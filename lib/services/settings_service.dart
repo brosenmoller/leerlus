@@ -51,6 +51,7 @@ class SettingsService {
     _kFsrsLearningSteps,
     _kFsrsRelearningSteps,
     _kFsrsParameters,
+    _kFsrsMaxDays,
   };
 
   static const localKeys = {
@@ -152,12 +153,19 @@ class SettingsService {
   /// Notifier for the currently active locale. null = follow system locale.
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier(null);
 
-  Future<void> init() async {
+  /// [firstRun] (no settings box on disk yet) seeds FSRS as the algorithm.
+  Future<void> init({bool firstRun = false}) async {
     try {
       _box = await Hive.openBox('settings');
     } catch (_) {
       await Hive.deleteBoxFromDisk('settings');
       _box = await Hive.openBox('settings');
+    }
+    if (firstRun && !_box.containsKey(_kSrsAlgorithm)) {
+      // Unstamped on purpose: a missing stamp never wins a merge, so this
+      // default cannot switch an older peer off SM-2 (and past its pre-FSRS
+      // backup). Any explicit choice on a peer still wins over it.
+      await _box.put(_kSrsAlgorithm, SrsAlgorithm.fsrs.name);
     }
     final code = _box.get(_kLanguageCode) as String?;
     if (code != null) {
@@ -252,9 +260,12 @@ class SettingsService {
   static const _kFsrsLearningSteps = 'fsrs_learning_steps';
   static const _kFsrsRelearningSteps = 'fsrs_relearning_steps';
   static const _kFsrsParameters = 'fsrs_parameters';
+  // Unset means no limit.
+  static const _kFsrsMaxDays = 'fsrs_max_interval_days';
 
-  /// SM-2 until the user opts in. Stored by enum name; an unknown value falls
-  /// back to SM-2.
+  /// New installs are seeded with FSRS in [init]; an install that predates it
+  /// has no value and stays on SM-2 until the user opts in. Stored by enum
+  /// name; an unknown value falls back to SM-2.
   SrsAlgorithm get srsAlgorithm {
     final name = _box.get(_kSrsAlgorithm) as String?;
     return SrsAlgorithm.values.firstWhere(
@@ -281,6 +292,7 @@ class SettingsService {
       relearningStepsMinutes: steps(
           _kFsrsRelearningSteps, FsrsSettings.defaultRelearningStepsMinutes),
       parameters: params == null ? null : FsrsSettings.parseParameters(params),
+      maxIntervalDays: _box.get(_kFsrsMaxDays) as int?,
     );
   }
 
@@ -290,6 +302,7 @@ class SettingsService {
         FsrsSettings.formatSteps(s.learningStepsMinutes));
     await _set(_kFsrsRelearningSteps,
         FsrsSettings.formatSteps(s.relearningStepsMinutes));
+    await _set(_kFsrsMaxDays, s.maxIntervalDays);
   }
 
   /// Custom model weights from the optimizer, or null for the defaults.
@@ -303,6 +316,7 @@ class SettingsService {
       _kFsrsRetention,
       _kFsrsLearningSteps,
       _kFsrsRelearningSteps,
+      _kFsrsMaxDays,
     ]) {
       await _set(key, null);
     }

@@ -19,6 +19,57 @@ String algorithmLabel(SrsAlgorithm a, AppLocalizations l10n) => switch (a) {
       SrsAlgorithm.fsrs => l10n.srsAlgoFsrs,
     };
 
+/// A maximum interval slider value in years, as "9 mo" or "1 yr 6 mo".
+String formatIntervalYears(double years, AppLocalizations l10n) {
+  if (years < 1.0) return l10n.srsAlgoMonths((years * 12).round());
+  final wholeYears = years.truncate();
+  final months = ((years - wholeYears) * 12).round();
+  if (months == 0) return l10n.srsAlgoYears(wholeYears);
+  return '${l10n.srsAlgoYears(wholeYears)} ${l10n.srsAlgoMonths(months)}';
+}
+
+/// Explains both algorithms, so the choice is informed before the (heavy)
+/// switch rather than after it.
+Future<void> showAlgorithmInfo(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  final theme = Theme.of(context);
+  Widget heading(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(text,
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold)),
+      );
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l10n.srsAlgoInfoTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            heading(l10n.srsAlgoFsrs),
+            Text(l10n.srsAlgoInfoFsrs),
+            const SizedBox(height: 16),
+            heading(l10n.srsAlgoSm2),
+            Text(l10n.srsAlgoInfoSm2),
+            const SizedBox(height: 16),
+            Text(l10n.srsAlgoInfoVerdict,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(fontStyle: FontStyle.italic)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l10n.close),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Asks before the switch to FSRS and, the first time, backs up the SRS data
 /// it is about to start rewriting. Returns whether to go ahead.
 Future<bool> confirmSwitchToFsrs(BuildContext context) async {
@@ -56,7 +107,6 @@ Future<bool> confirmSwitchToFsrs(BuildContext context) async {
 }
 
 /// The FSRS knobs, shown in the SRS algorithm tile when FSRS is selected.
-/// The maximum interval slider is shared with SM-2 and lives in the tile.
 class FsrsSettingsPanel extends StatefulWidget {
   const FsrsSettingsPanel({super.key});
 
@@ -65,6 +115,11 @@ class FsrsSettingsPanel extends StatefulWidget {
 }
 
 class _FsrsSettingsPanelState extends State<FsrsSettingsPanel> {
+  /// The maximum interval slider runs in quarter years up to 3 years, and its
+  /// last stop past that is "no limit".
+  static const double _maxCapYears = 3.0;
+  static const double _noLimitYears = 3.25;
+
   final _settings = SettingsService();
   late FsrsSettings _fsrs;
   late final TextEditingController _learning;
@@ -194,6 +249,24 @@ class _FsrsSettingsPanelState extends State<FsrsSettingsPanel> {
           setValid: (v) => setState(() => _relearningValid = v),
           onValid: (steps) =>
               _save(_fsrs.copyWith(relearningStepsMinutes: steps)),
+        ),
+        const SizedBox(height: 8),
+        SettingsSliderRow(
+          key: ValueKey('fsrsMaxInterval_${_fsrs.maxIntervalDays}'),
+          label: l10n.srsAlgoMaxInterval,
+          initialValue: _fsrs.maxIntervalDays == null
+              ? _noLimitYears
+              : ((_fsrs.maxIntervalDays! / 365.0 * 4).round() / 4.0)
+                  .clamp(0.25, _maxCapYears),
+          min: 0.25,
+          max: _noLimitYears,
+          divisions: 12,
+          formatValue: (v) => v > _maxCapYears
+              ? l10n.fsrsMaxIntervalNoLimit
+              : formatIntervalYears(v, l10n),
+          description: l10n.fsrsMaxIntervalDesc,
+          onChangeEnd: (v) => _save(_fsrs.withMaxInterval(
+              v > _maxCapYears ? null : (v * 365).round())),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

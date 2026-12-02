@@ -150,6 +150,7 @@ void main() {
       desiredRetention: 0.85,
       learningStepsMinutes: [2, 15],
       relearningStepsMinutes: [],
+      maxIntervalDays: 730,
     ));
     await svc.setFsrsParameters(weights);
     final fromA = wire(svc.exportForSync());
@@ -162,6 +163,7 @@ void main() {
     expect(f.desiredRetention, 0.85);
     expect(f.learningStepsMinutes, [2, 15]);
     expect(f.relearningStepsMinutes, isEmpty);
+    expect(f.maxIntervalDays, 730);
     expect(f.parameters![0], 0.5);
     expect(f.parameters!.sublist(1), fsrs.defaultParameters.sublist(1));
 
@@ -175,7 +177,29 @@ void main() {
         FsrsSettings.defaultDesiredRetention);
     expect(svc.fsrsSettings.learningStepsMinutes,
         FsrsSettings.defaultLearningStepsMinutes);
+    expect(svc.fsrsSettings.maxIntervalDays, isNull, reason: 'no limit');
     expect(svc.fsrsSettings.parameters, isNotNull);
+  });
+
+  test('a first run seeds FSRS, unstamped, and it never overrides a peer',
+      () async {
+    await svc.init(firstRun: true);
+    expect(svc.srsAlgorithm, SrsAlgorithm.fsrs);
+    final fresh = wire(svc.exportForSync());
+    expect((fresh['updatedAt'] as Map).containsKey('srs_algorithm'), isFalse);
+
+    // An upgraded install (no value) and one that explicitly chose SM-2 both
+    // stay on SM-2.
+    await resetDevice();
+    expect(await svc.mergeFromSync(fresh, overwrite: false), isFalse);
+    expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
+    await svc.setSrsAlgorithm(SrsAlgorithm.sm2);
+    await svc.mergeFromSync(fresh, overwrite: false);
+    expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
+
+    // A later launch (not a first run) leaves the stored choice alone.
+    await svc.init();
+    expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
   });
 
   test('a whole-number retention survives the JSON round trip', () async {

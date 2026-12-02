@@ -2058,12 +2058,29 @@ class AppLocalizationsNl extends AppLocalizations {
   String get srsAlgoFsrs => 'FSRS';
 
   @override
-  String get srsAlgoSm2Desc =>
-      'Het klassieke algoritme, af te stellen met de schuifregelaars hieronder.';
+  String get srsAlgoInfoTooltip => 'Over de algoritmes';
 
   @override
-  String get srsAlgoFsrsDesc =>
-      'Voorspelt per vraag wanneer je die bijna vergeet. Meestal minder herhalingen voor dezelfde kennis.';
+  String get srsAlgoInfoTitle => 'SM-2 of FSRS?';
+
+  @override
+  String get srsAlgoInfoFsrs =>
+      'Een modern algoritme dat bijhoudt hoe goed je elke vraag kent (de stabiliteit en moeilijkheid) en de volgende herhaling plant op het moment dat je die bijna vergeet. In grote vergelijkingen heeft het merkbaar minder herhalingen nodig dan SM-2 voor dezelfde kennis, en het gaat goed om met herhalingen die te laat of te vroeg zijn. Je stuurt het met één zinvolle knop: de gewenste retentie.\n\nNadelen: de intervallen zijn lastiger zelf te voorspellen, en het afstemmen op je eigen geheugen vraagt een lange herhalingsgeschiedenis plus het optimalisatiescript.';
+
+  @override
+  String get srsAlgoInfoSm2 =>
+      'Het klassieke algoritme uit 1987, de basis van oudere Anki-versies. Elke vraag heeft een gemaksfactor die met je antwoorden groeit of krimpt, en elke regel is een schuifregelaar die je kunt begrijpen.\n\nNadelen: het leert weinig over elke afzonderlijke vraag, een paar foute antwoorden kunnen een vraag vastzetten op korte intervallen, en het vraagt meestal meer herhalingen voor dezelfde kennis.';
+
+  @override
+  String get srsAlgoInfoVerdict =>
+      'Voor de meeste mensen is FSRS de betere keuze. SM-2 blijft beschikbaar voor wie liever eenvoudige, voorspelbare intervallen heeft. Overstappen op FSRS maakt eerst een back-up en houdt je huidige vervaldatums aan.';
+
+  @override
+  String get fsrsMaxIntervalNoLimit => 'Geen limiet';
+
+  @override
+  String get fsrsMaxIntervalDesc =>
+      'Langste interval waarvoor een kaart ingepland kan worden. FSRS werkt het best zonder limiet: een limiet haalt vragen die je goed kent eerder terug dan nodig.';
 
   @override
   String get fsrsSwitchTitle => 'Overstappen op FSRS?';

@@ -3212,17 +3212,47 @@ abstract class AppLocalizations {
   /// **'FSRS'**
   String get srsAlgoFsrs;
 
-  /// No description provided for @srsAlgoSm2Desc.
+  /// No description provided for @srsAlgoInfoTooltip.
   ///
   /// In en, this message translates to:
-  /// **'The classic algorithm, tuned with the sliders below.'**
-  String get srsAlgoSm2Desc;
+  /// **'About the algorithms'**
+  String get srsAlgoInfoTooltip;
 
-  /// No description provided for @srsAlgoFsrsDesc.
+  /// No description provided for @srsAlgoInfoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Predicts for each question when you are about to forget it. Usually fewer reviews for the same recall.'**
-  String get srsAlgoFsrsDesc;
+  /// **'SM-2 or FSRS?'**
+  String get srsAlgoInfoTitle;
+
+  /// No description provided for @srsAlgoInfoFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'A modern algorithm that models how well you know each question (its stability and difficulty) and schedules the next review for when you are about to forget it. In large benchmarks it needs noticeably fewer reviews than SM-2 for the same recall, and it copes well with reviews done late or early. You steer it with one meaningful knob, the desired retention.\n\nDownsides: the intervals are harder to predict by hand, and tuning it to your own memory needs a long review history plus the optimizer script.'**
+  String get srsAlgoInfoFsrs;
+
+  /// No description provided for @srsAlgoInfoSm2.
+  ///
+  /// In en, this message translates to:
+  /// **'The classic algorithm from 1987, the basis of older Anki versions. Every question has an ease factor that grows or shrinks with your answers, and every rule is a slider you can understand.\n\nDownsides: it learns little about each question, a few wrong answers can leave a question stuck on short intervals, and it generally asks for more reviews to reach the same recall.'**
+  String get srsAlgoInfoSm2;
+
+  /// No description provided for @srsAlgoInfoVerdict.
+  ///
+  /// In en, this message translates to:
+  /// **'For most people FSRS is the better choice. SM-2 remains for anyone who prefers simple, predictable intervals. Switching to FSRS makes a backup first and keeps your current due dates.'**
+  String get srsAlgoInfoVerdict;
+
+  /// No description provided for @fsrsMaxIntervalNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get fsrsMaxIntervalNoLimit;
+
+  /// No description provided for @fsrsMaxIntervalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest interval a card can be scheduled. FSRS works best without a limit: a cap brings questions you know well back sooner than needed.'**
+  String get fsrsMaxIntervalDesc;
 
   /// No description provided for @fsrsSwitchTitle.
   ///
