@@ -5,6 +5,7 @@ enum AnswerType {
   flashcard,
   sorting,
   set,
+  external,
 }
 
 extension AnswerTypeJson on AnswerType {
@@ -22,6 +23,7 @@ extension AnswerTypeJson on AnswerType {
         AnswerType.flashcard => 'flashcardConfig',
         AnswerType.sorting => 'sortingConfig',
         AnswerType.set => 'setConfig',
+        AnswerType.external => 'externalConfig',
       };
 }
 

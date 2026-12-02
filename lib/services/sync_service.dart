@@ -11,6 +11,7 @@ import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/media_paths.dart';
 import 'package:leerlus/models/sync_models.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/services/external_score_service.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -331,6 +332,8 @@ class SyncService {
           'srsData': _buildSrsData(),
           // Only what the initiator lacks; what it sent is merged already.
           'reviewLogs': ReviewLogService().exportSince(payload.reviewLogHeads),
+          'externalScores': ExternalScoreService()
+              .exportSince(payload.externalScoreHeads),
           'revivedFolderIds': revivedFolders,
         }),
         headers: {'content-type': 'application/json'},
@@ -764,6 +767,7 @@ class SyncService {
       includeSrs: true,
       includeFavorites: true,
       reviewLogsFor: remoteManifest.reviewLogHeads,
+      externalScoresFor: remoteManifest.externalScoreHeads,
     );
     final pushBody = pushPayload.toJson();
     pushBody['senderPort'] = _httpPort; // Tell remote where to fetch images
@@ -831,6 +835,8 @@ class SyncService {
             await _applySettings(settingsBack, overwrite: false);
         await ReviewLogService().merge(
             (respData['reviewLogs'] as List?)?.cast<Map>() ?? const []);
+        await ExternalScoreService().merge(
+            (respData['externalScores'] as List?)?.cast<Map>() ?? const []);
       } catch (_) {} // Non-fatal — content sync already succeeded.
     }
 
@@ -1007,6 +1013,7 @@ class SyncService {
       tombstones: await _collectLocalTombstones(),
       favoriteAddedAt: _localFavoriteAddedAt(),
       reviewLogHeads: ReviewLogService().heads,
+      externalScoreHeads: ExternalScoreService().heads,
     );
   }
 
@@ -1199,6 +1206,7 @@ class SyncService {
     bool includeSrs = false,
     bool includeFavorites = false,
     Map<String, int>? reviewLogsFor,
+    Map<String, int>? externalScoresFor,
   }) async {
     final foldersJson = <Map<String, dynamic>>[];
     for (final id in folderIds) {
@@ -1321,6 +1329,11 @@ class SyncService {
           : ReviewLogService().exportSince(reviewLogsFor),
       reviewLogHeads:
           reviewLogsFor == null ? const {} : ReviewLogService().heads,
+      externalScores: externalScoresFor == null
+          ? const []
+          : ExternalScoreService().exportSince(externalScoresFor),
+      externalScoreHeads:
+          externalScoresFor == null ? const {} : ExternalScoreService().heads,
     );
   }
 
@@ -1678,9 +1691,10 @@ class SyncService {
     bool settingsWereMerged = false;
     if (applyNonContentState) {
       srsUpdated = await _applySrs(payload.srsData, overwrite: overwriteState);
-      // Review history is unioned in both modes: it is a record of answers
-      // given, not state a hard sync should roll back.
+      // Review and score history are unioned in both modes: they are a
+      // record of answers given, not state a hard sync should roll back.
       await ReviewLogService().merge(payload.reviewLogs);
+      await ExternalScoreService().merge(payload.externalScores);
       // Statistics carry the practice-day history, so merge them first; the
       // streak count is then derived from the combined studied-day set. Only
       // the all-time highest is carried across from the peer scalar.

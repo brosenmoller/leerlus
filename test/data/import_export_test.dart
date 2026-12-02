@@ -131,6 +131,41 @@ void main() {
       expect(config.options, ['a', 'b']);
       expect(config.correctIndices, [1]);
     });
+
+    test('external quiz config round trips', () async {
+      final quizId = await seedQuiz(source);
+      await source.insertQuestionIntoQuiz(
+        question: question(
+          'q-ext',
+          'Countries of Africa',
+          'external',
+          ExternalConfig(
+            url: 'https://example.org/africa',
+            appInstructions: 'Map app, Africa level',
+            appPlatforms: {'android'},
+            itemCount: 54,
+          ).toJson(),
+        ),
+        quizId: quizId,
+      );
+
+      final exported = await source.exportToJsonMap();
+      expect(
+        (exported['questions'] as List)
+            .cast<Map<String, dynamic>>()
+            .single['externalConfig'],
+        isNotNull,
+      );
+      await target.importFromJson(exported);
+
+      final config = ExternalConfig.fromJson(jsonDecode(
+          (await target.getQuestionById('q-ext'))!.answerConfig)
+          as Map<String, dynamic>);
+      expect(config.url, 'https://example.org/africa');
+      expect(config.appInstructions, 'Map app, Africa level');
+      expect(config.appPlatforms, {'android'});
+      expect(config.itemCount, 54);
+    });
   });
 
   group('importFromJson update mode', () {

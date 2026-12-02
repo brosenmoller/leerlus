@@ -45,6 +45,10 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   /// of its model, so under FSRS a lapse comes back when its step is due.
   final Set<String> _againIds = {};
 
+  /// Questions skipped this session (an external quiz this platform cannot
+  /// open). Left ungraded and still due, but not offered again right away.
+  final Set<String> _skippedIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -54,15 +58,16 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     _questions = scrambleQuestions(widget.questions);
   }
 
-  void _nextQuestion(bool wasCorrect) async {
-    if (wasCorrect) correctAnswers++;
+  void _nextQuestion(bool wasCorrect, {bool skipped = false}) async {
+    if (wasCorrect && !skipped) correctAnswers++;
 
     if (currentIndex < _questions.length - 1) {
       setState(() => currentIndex++);
     } else {
       final streakEvent = await StreakService().recordActivity();
       await StatisticsService().recordSessionComplete(true);
-      if (correctAnswers == _questions.length) {
+      final answered = _questions.length - _skippedIds.length;
+      if (answered > 0 && correctAnswers == answered) {
         await StatisticsService().recordPerfectSession();
       }
       if (!mounted) return;
@@ -74,14 +79,14 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
           _questions.where((q) => _againIds.contains(q.id)).toList();
       final stillDue = _srsService
           .getDueQuestions(pool)
-          .where((q) => !_againIds.contains(q.id));
+          .where((q) => !_againIds.contains(q.id) && !_skippedIds.contains(q.id));
 
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
           builder: (_) => SrsCompletionScreen(
             completedQuizTitle: widget.sessionTitle,
-            reviewedCount: _questions.length,
+            reviewedCount: answered,
             streakEvent: streakEvent,
             continuePool: [...lapsed, ...stillDue],
             continueScope: pool,
@@ -121,6 +126,16 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
           await _srsService.updateAfterAnswer(question, effective);
         }
         _nextQuestion(wasCorrect);
+      },
+      onExternalScored: (correct, total) async {
+        final quality = await _srsService.updateAfterExternalAnswer(
+            question, correct, total);
+        await StatisticsService().recordSrsQuality(quality);
+        _nextQuestion(quality != SrsQuality.again);
+      },
+      onSkip: () {
+        _skippedIds.add(question.id);
+        _nextQuestion(false, skipped: true);
       },
     );
   }

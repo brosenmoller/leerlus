@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
 import 'package:leerlus/utils/typo_match.dart';
 
 class ImageClickConfig {
@@ -390,4 +392,88 @@ class TypedAnswerConfig {
   Map<String, dynamic> toJson() => {
     'acceptedAnswers': acceptedAnswers,
   };
+}
+
+/// A quiz practised outside Leerlus (a website, an app, or both). Studying it
+/// means doing the quiz there and entering the score, which grades the card.
+class ExternalConfig {
+  /// Every platform an app can be marked as available on, in display order.
+  static const allPlatforms = ['android', 'ios', 'windows', 'macos', 'linux'];
+  static const defaultAppPlatforms = {'android', 'ios'};
+
+  /// This device's platform as an [allPlatforms] name.
+  static String get currentPlatform =>
+      defaultTargetPlatform.name.toLowerCase();
+
+  /// Website to open. Works on every platform, mobile included.
+  final String? url;
+
+  /// Free text telling the user what to practise in which app.
+  final String? appInstructions;
+
+  /// Platforms (names from [allPlatforms]) the app exists on.
+  final Set<String> appPlatforms;
+
+  /// Usual number of items in one round; prefills the score's total.
+  final int itemCount;
+
+  ExternalConfig({
+    this.url,
+    this.appInstructions,
+    this.appPlatforms = defaultAppPlatforms,
+    this.itemCount = 10,
+  });
+
+  bool get websiteAvailable => url != null && url!.trim().isNotEmpty;
+
+  bool get hasApp =>
+      appInstructions != null && appInstructions!.trim().isNotEmpty;
+
+  bool appAvailableOn(String platform) =>
+      hasApp && appPlatforms.contains(platform);
+
+  bool compatibleWith(String platform) =>
+      websiteAvailable || appAvailableOn(platform);
+
+  /// Grades a score of [correct] out of [total] against [target], the share
+  /// a well-remembered round should reach: at or above it is easy, each 10
+  /// points below drops one grade, and more than 20 below is again.
+  static SrsQuality gradeFor(int correct, int total, double target) {
+    final pct = total <= 0 ? 0.0 : correct / total;
+    // Rounded so 0.9 - 0.1 compares as 0.8 instead of 0.7999...
+    double cut(double minus) => ((target - minus) * 1000).round() / 1000;
+    if (pct >= cut(0)) return SrsQuality.easy;
+    if (pct >= cut(0.1)) return SrsQuality.good;
+    if (pct >= cut(0.2)) return SrsQuality.hard;
+    return SrsQuality.again;
+  }
+
+  /// Target used outside FSRS, and for pass/fail outside SRS mode.
+  static const double defaultTarget = 0.95;
+
+  /// Whether a score counts as correct in a plain (non-SRS) quiz.
+  static bool passed(int correct, int total) =>
+      gradeFor(correct, total, defaultTarget) != SrsQuality.again;
+
+  factory ExternalConfig.fromJson(Map<String, dynamic> json) {
+    final platforms = json['appPlatforms'] as List?;
+    return ExternalConfig(
+      url: json['url'] as String?,
+      appInstructions: json['appInstructions'] as String?,
+      appPlatforms: platforms == null
+          ? defaultAppPlatforms
+          : platforms.cast<String>().toSet(),
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? 10,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (url != null) 'url': url,
+        if (appInstructions != null) 'appInstructions': appInstructions,
+        'appPlatforms': [
+          for (final p in allPlatforms)
+            if (appPlatforms.contains(p)) p,
+        ],
+        'itemCount': itemCount,
+      };
 }

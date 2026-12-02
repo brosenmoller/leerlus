@@ -21,6 +21,7 @@ class AnswerTypeSelector extends StatelessWidget {
       (value: 'imageClick',     label: l10n.answerTypeImageClickLabel,  icon: Icons.mouse_rounded),
       (value: 'sorting',        label: l10n.answerTypeSortingLabel,     icon: Icons.sort),
       (value: 'set',            label: l10n.answerTypeSetLabel,         icon: Icons.checklist_rounded),
+      (value: 'external',       label: l10n.answerTypeExternalLabel,    icon: Icons.open_in_new),
     ];
 
     return LayoutBuilder(

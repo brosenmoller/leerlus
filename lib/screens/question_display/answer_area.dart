@@ -9,6 +9,7 @@ import 'package:leerlus/widgets/image_click_widget.dart';
 import 'package:leerlus/widgets/flashcard_widget.dart';
 import 'package:leerlus/widgets/sorting_widget.dart';
 import 'package:leerlus/widgets/set_widget.dart';
+import 'package:leerlus/widgets/external_quiz_widget.dart';
 
 class AnswerArea extends StatelessWidget {
   final QuestionData question;
@@ -19,6 +20,11 @@ class AnswerArea extends StatelessWidget {
   final Function(SrsQuality)? onFlashcardSrsAnswered;
   final VoidCallback? onFlashcardFlipped;
 
+  /// External quizzes report a score instead of right/wrong.
+  final void Function(int correct, int total)? onExternalScored;
+  final VoidCallback? onSkip;
+  final double? externalGradeTarget;
+
   const AnswerArea({
     super.key,
     required this.question,
@@ -28,6 +34,9 @@ class AnswerArea extends StatelessWidget {
     this.spacedRepetitionMode = false,
     this.onFlashcardSrsAnswered,
     this.onFlashcardFlipped,
+    this.onExternalScored,
+    this.onSkip,
+    this.externalGradeTarget,
   });
 
   @override
@@ -76,6 +85,14 @@ class AnswerArea extends StatelessWidget {
           locked: locked,
           answerState: answerState,
           onAnswered: onAnswered,
+        );
+      case AnswerType.external:
+        return ExternalQuizWidget(
+          question: question,
+          locked: locked,
+          onScored: onExternalScored ?? (correct, total) {},
+          onSkip: onSkip,
+          gradeTarget: externalGradeTarget,
         );
     }
   }

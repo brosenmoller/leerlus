@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:confetti/confetti.dart';
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/answer_type.dart';
 import 'package:leerlus/models/question_data.dart';
@@ -13,6 +14,7 @@ import 'package:leerlus/screens/question_display/explanation_overlay.dart';
 import 'package:leerlus/screens/question_display/question_layout.dart';
 import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/widgets/auto_scale_text.dart';
 
@@ -20,6 +22,14 @@ class QuestionDisplayScreen extends StatefulWidget {
   final QuestionData question;
   final bool spacedRepetitionMode;
   final Function(bool wasCorrect, SrsQuality? quality) onContinue;
+
+  /// An external quiz's round score. The session schedules it (and records
+  /// the score); this screen only counts the answer in the statistics.
+  final void Function(int correct, int total)? onExternalScored;
+
+  /// Leaves the question ungraded and moves on (an external quiz that cannot
+  /// be practised on this platform). Null hides the option.
+  final VoidCallback? onSkip;
 
   /// 1-based position of this question within the session, and the session
   /// length. Null when the caller has no session context; the progress
@@ -31,6 +41,8 @@ class QuestionDisplayScreen extends StatefulWidget {
     super.key,
     required this.question,
     required this.onContinue,
+    this.onExternalScored,
+    this.onSkip,
     this.spacedRepetitionMode = false,
     this.questionNumber,
     this.totalQuestions,
@@ -145,6 +157,27 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     widget.onContinue(wasCorrect, quality);
   }
 
+  /// External quizzes advance as soon as the score is in: the score is the
+  /// grade, so there is no rating panel and no continue button. In SRS mode
+  /// it counts as correct unless it grades Again.
+  void _handleExternalScored(int correct, int total) {
+    final wasCorrect = widget.spacedRepetitionMode
+        ? ExternalConfig.gradeFor(
+                correct, total, SrsService().externalGradeTarget) !=
+            SrsQuality.again
+        : ExternalConfig.passed(correct, total);
+    StatisticsService().recordAnswer(
+        widget.question.answerType.name, wasCorrect, widget.spacedRepetitionMode);
+    setState(() => answerState =
+        wasCorrect ? AnswerState.correct : AnswerState.incorrect);
+    final onScored = widget.onExternalScored;
+    if (onScored != null) {
+      onScored(correct, total);
+    } else {
+      widget.onContinue(wasCorrect, null);
+    }
+  }
+
   /// The SRS quality buttons after a correct answer: a dimmed barrier over the
   /// whole screen (app bar included) with the buttons sliding up from below,
   /// matching the modal bottom sheet this used to be.
@@ -256,10 +289,12 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   @override
   Widget build(BuildContext context) {
     // Flashcards never show the continue button: in SRS mode the quality
-    // buttons advance, otherwise Correct/Incorrect auto-continue.
+    // buttons advance, otherwise Correct/Incorrect auto-continue. External
+    // quizzes advance on submitting the score.
     final showContinue = answerState != AnswerState.unanswered &&
         !(widget.spacedRepetitionMode && answerState == AnswerState.correct) &&
-        widget.question.answerType != AnswerType.flashcard;
+        widget.question.answerType != AnswerType.flashcard &&
+        widget.question.answerType != AnswerType.external;
 
     final explanation = widget.question.explanation?.trim() ?? '';
     final explanationAvailable = explanation.isNotEmpty &&
@@ -335,6 +370,11 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                       : null,
                   onFlashcardFlipped: () =>
                       setState(() => _flashcardFlipped = true),
+                  onExternalScored: _handleExternalScored,
+                  onSkip: widget.onSkip,
+                  externalGradeTarget: widget.spacedRepetitionMode
+                      ? SrsService().externalGradeTarget
+                      : ExternalConfig.defaultTarget,
                 );
 
                 if (_usesQuestionLayout) {

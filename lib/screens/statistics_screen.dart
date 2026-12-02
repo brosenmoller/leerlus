@@ -371,6 +371,8 @@ class _AnswerTypesCard extends StatelessWidget {
         return l10n.answerTypeSortingLabel;
       case 'set':
         return l10n.answerTypeSetLabel;
+      case 'external':
+        return l10n.answerTypeExternalLabel;
       default:
         return answerType[0].toUpperCase() + answerType.substring(1);
     }
@@ -521,7 +523,7 @@ class _MemoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final srs = SrsService();
     final stats = MemoryStats.compute(
-      cards: srs.getAllUserData(),
+      cards: srs.getRecallUserData(),
       logs: ReviewLogService().entries,
       scheduler: srs.fsrsScheduler,
     );

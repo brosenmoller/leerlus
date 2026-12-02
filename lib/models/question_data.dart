@@ -1,4 +1,4 @@
-﻿import 'package:leerlus/models/answer_configs.dart' show FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+﻿import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/models/answer_type.dart' show AnswerType;
 import 'package:leerlus/models/occlusion_data.dart' show OcclusionData;
 
@@ -23,6 +23,7 @@ class QuestionData {
   final FlashcardConfig? flashcardConfig;
   final SortingConfig? sortingConfig;
   final SetConfig? setConfig;
+  final ExternalConfig? externalConfig;
 
   QuestionData({
     required this.id,
@@ -38,6 +39,7 @@ class QuestionData {
     this.flashcardConfig,
     this.sortingConfig,
     this.setConfig,
+    this.externalConfig,
   });
 
   factory QuestionData.fromJson(Map<String, dynamic> json) {
@@ -67,6 +69,8 @@ class QuestionData {
           ? SortingConfig.fromJson(json['sortingConfig']) : null,
       setConfig: json['setConfig'] != null
           ? SetConfig.fromJson(json['setConfig']) : null,
+      externalConfig: json['externalConfig'] != null
+          ? ExternalConfig.fromJson(json['externalConfig']) : null,
     );
   }
 }

@@ -3,7 +3,7 @@ import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/folder_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
-import 'package:leerlus/models/answer_configs.dart' show FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/models/answer_type.dart';
 import 'package:leerlus/models/occlusion_data.dart';
 
@@ -153,6 +153,8 @@ class QuestionService {
               ? SortingConfig.fromJson(config) : null,
           setConfig: answerType == AnswerType.set
               ? SetConfig.fromJson(config) : null,
+          externalConfig: answerType == AnswerType.external
+              ? ExternalConfig.fromJson(config) : null,
         );
       }
 

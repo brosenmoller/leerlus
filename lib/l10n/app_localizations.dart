@@ -1748,6 +1748,180 @@ abstract class AppLocalizations {
   /// **'Set'**
   String get answerTypeSetChip;
 
+  /// No description provided for @answerTypeExternalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'External quiz'**
+  String get answerTypeExternalLabel;
+
+  /// No description provided for @answerTypeExternalChip.
+  ///
+  /// In en, this message translates to:
+  /// **'External'**
+  String get answerTypeExternalChip;
+
+  /// No description provided for @externalOpenWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Open website'**
+  String get externalOpenWebsite;
+
+  /// No description provided for @externalOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the website.'**
+  String get externalOpenFailed;
+
+  /// No description provided for @externalInAppTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In the app'**
+  String get externalInAppTitle;
+
+  /// No description provided for @externalNotAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on this platform'**
+  String get externalNotAvailableTitle;
+
+  /// No description provided for @externalNotAvailableBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This quiz is practised in an app on {platforms}.'**
+  String externalNotAvailableBody(String platforms);
+
+  /// No description provided for @externalPractiseAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Practise anyway'**
+  String get externalPractiseAnyway;
+
+  /// No description provided for @externalSkipForNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get externalSkipForNow;
+
+  /// No description provided for @externalScorePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'How many did you get right?'**
+  String get externalScorePrompt;
+
+  /// No description provided for @externalCorrectLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get externalCorrectLabel;
+
+  /// No description provided for @externalTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total'**
+  String get externalTotalLabel;
+
+  /// No description provided for @externalSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit'**
+  String get externalSubmit;
+
+  /// No description provided for @externalScoreInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a score from 0 up to the total.'**
+  String get externalScoreInvalid;
+
+  /// No description provided for @externalHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent rounds'**
+  String get externalHistoryTitle;
+
+  /// No description provided for @externalHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No rounds recorded yet.'**
+  String get externalHistoryEmpty;
+
+  /// No description provided for @externalHistoryEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'{date}: {correct}/{total} ({percent}%)'**
+  String externalHistoryEntry(String date, int correct, int total, int percent);
+
+  /// No description provided for @externalHistoryChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Score trend over the last {count} rounds'**
+  String externalHistoryChart(int count);
+
+  /// No description provided for @externalUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Website (optional)'**
+  String get externalUrlLabel;
+
+  /// No description provided for @externalAppLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App instructions (optional)'**
+  String get externalAppLabel;
+
+  /// No description provided for @externalAppHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What to practise in which app'**
+  String get externalAppHint;
+
+  /// No description provided for @externalAppPlatformsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App available on'**
+  String get externalAppPlatformsLabel;
+
+  /// No description provided for @externalItemCountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Items per round'**
+  String get externalItemCountLabel;
+
+  /// No description provided for @externalSectionHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Practise this quiz on the website or in the app, then enter your score. The score sets when it comes back.'**
+  String get externalSectionHelp;
+
+  /// No description provided for @externalGradingInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'{easy}% or more is Easy, {good}% Good, {hard}% Hard, lower is Again.'**
+  String externalGradingInfo(int easy, int good, int hard);
+
+  /// No description provided for @externalNeedsSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a website or app instructions.'**
+  String get externalNeedsSource;
+
+  /// No description provided for @externalInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http or https address.'**
+  String get externalInvalidUrl;
+
+  /// No description provided for @externalNeedsPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one platform for the app.'**
+  String get externalNeedsPlatform;
+
+  /// No description provided for @externalItemCountInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Items per round must be at least 1.'**
+  String get externalItemCountInvalid;
+
   /// No description provided for @setAnswersLabel.
   ///
   /// In en, this message translates to:

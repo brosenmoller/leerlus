@@ -28,8 +28,10 @@ class QuizCompletionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final percentage =
-        ((correctAnswers / totalQuestions) * 100).toStringAsFixed(1);
+    // Zero when every question was skipped.
+    final percentage = totalQuestions == 0
+        ? '0.0'
+        : ((correctAnswers / totalQuestions) * 100).toStringAsFixed(1);
 
     return Scaffold(
       appBar: AppBar(

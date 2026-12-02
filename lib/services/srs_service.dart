@@ -1,9 +1,12 @@
 ﻿import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
+import 'package:leerlus/models/answer_type.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/services/external_score_service.dart';
 import 'package:leerlus/services/fsrs_scheduler.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/review_log_service.dart';
@@ -30,8 +33,9 @@ class SrsService {
   Future<void> init() async {
     if (_initialized) { return; }
     _userQuestionBox = await openBoxSafely<UserQuestionData>(boxName);
-    // Every answer is logged, so the log opens with the SRS data.
+    // Every answer is logged, so the logs open with the SRS data.
     await ReviewLogService().init();
+    await ExternalScoreService().init();
     _initialized = true;
   }
 
@@ -74,9 +78,16 @@ class SrsService {
 
   /// A freshly enrolled card waits in the new-question queue when the limit is
   /// on and it has never been studied. Re-enrolling a studied card keeps it in
-  /// rotation.
+  /// rotation. An external quiz never waits: it is a reminder the user added
+  /// on purpose, not a new fact to pace.
   bool _shouldQueue(UserQuestionData data) =>
-      SettingsService().newCardLimitEnabled && !data.hasProgress;
+      SettingsService().newCardLimitEnabled &&
+      !data.hasProgress &&
+      !_isExternal(data.questionId);
+
+  bool _isExternal(String questionId) =>
+      _questionService.getQuestion(questionId)?.answerType ==
+      AnswerType.external;
 
   /// Enroll [questionId] in SRS iff its quiz already has SRS enabled (any other
   /// question in the quiz is enrolled). Call right after inserting a new question.
@@ -164,7 +175,10 @@ class SrsService {
       } else {
         final activeNew = _box.values
             .where((d) =>
-                d.spacedRepetitionEnabled && !d.queued && !d.hasProgress)
+                d.spacedRepetitionEnabled &&
+                !d.queued &&
+                !d.hasProgress &&
+                !_isExternal(d.questionId))
             .length;
         final budget = limit - settings.newCardsReleasedToday;
         final room = limit - activeNew;
@@ -249,6 +263,41 @@ class SrsService {
     );
   }
 
+  /// Shortest wait after grading an external quiz. Again would otherwise
+  /// come back in minutes, which makes no sense for a whole round.
+  static const Duration externalMinInterval = Duration(days: 1);
+
+  /// The share of a round that counts as well remembered when grading an
+  /// external quiz ([ExternalConfig.gradeFor]): FSRS's desired retention, or
+  /// [ExternalConfig.defaultTarget] under SM-2.
+  double get externalGradeTarget {
+    final settings = SettingsService();
+    return switch (settings.srsAlgorithm) {
+      SrsAlgorithm.sm2 => ExternalConfig.defaultTarget,
+      SrsAlgorithm.fsrs => settings.fsrsSettings.desiredRetention,
+    };
+  }
+
+  /// Schedules an external quiz after a round scored [correct] out of
+  /// [total], and records the score. Deliberately not in the review log: a
+  /// whole-quiz score is not one recall, and must not reach the optimizer or
+  /// the retention statistics.
+  Future<SrsQuality> updateAfterExternalAnswer(
+      QuestionData question, int correct, int total) async {
+    final quality =
+        ExternalConfig.gradeFor(correct, total, externalGradeTarget);
+    final userData = getUserData(question);
+    applyAnswer(userData, quality);
+    final earliest = DateTime.now().add(externalMinInterval);
+    if (userData.nextReview.isBefore(earliest)) {
+      userData.nextReview = earliest;
+    }
+    await _box.put(question.id, userData);
+    await ExternalScoreService()
+        .record(questionId: question.id, correct: correct, total: total);
+    return quality;
+  }
+
   /// Return all questions due for review from a given list
   List<QuestionData> getDueQuestions(List<QuestionData> allQuestions) {
     return allQuestions
@@ -285,6 +334,11 @@ class SrsService {
   List<UserQuestionData> getAllUserData() {
     return _box.values.toList();
   }
+
+  /// All UserQuestionData except external quizzes, whose schedule follows a
+  /// whole round's score rather than a single recall. For memory statistics.
+  List<UserQuestionData> getRecallUserData() =>
+      _box.values.where((d) => !_isExternal(d.questionId)).toList();
 
   /// Remove SRS data for a deleted question.
   Future<void> deleteUserData(String questionId) async {

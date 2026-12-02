@@ -525,6 +525,47 @@
   "answerTypeSortingChip": "Sorting",
   "answerTypeSetLabel": "Set",
   "answerTypeSetChip": "Set",
+  "answerTypeExternalLabel": "External quiz",
+  "answerTypeExternalChip": "External",
+  "externalOpenWebsite": "Open website",
+  "externalOpenFailed": "Could not open the website.",
+  "externalInAppTitle": "In the app",
+  "externalNotAvailableTitle": "Not available on this platform",
+  "externalNotAvailableBody": "This quiz is practised in an app on {platforms}.",
+  "@externalNotAvailableBody": {
+    "placeholders": {"platforms": {"type": "String"}}
+  },
+  "externalPractiseAnyway": "Practise anyway",
+  "externalSkipForNow": "Skip for now",
+  "externalScorePrompt": "How many did you get right?",
+  "externalCorrectLabel": "Correct",
+  "externalTotalLabel": "Total",
+  "externalSubmit": "Submit",
+  "externalScoreInvalid": "Enter a score from 0 up to the total.",
+  "externalHistoryTitle": "Recent rounds",
+  "externalHistoryEmpty": "No rounds recorded yet.",
+  "externalHistoryEntry": "{date}: {correct}/{total} ({percent}%)",
+  "@externalHistoryEntry": {
+    "placeholders": {"date": {"type": "String"}, "correct": {"type": "int"}, "total": {"type": "int"}, "percent": {"type": "int"}}
+  },
+  "externalHistoryChart": "Score trend over the last {count} rounds",
+  "@externalHistoryChart": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "externalUrlLabel": "Website (optional)",
+  "externalAppLabel": "App instructions (optional)",
+  "externalAppHint": "What to practise in which app",
+  "externalAppPlatformsLabel": "App available on",
+  "externalItemCountLabel": "Items per round",
+  "externalSectionHelp": "Practise this quiz on the website or in the app, then enter your score. The score sets when it comes back.",
+  "externalGradingInfo": "{easy}% or more is Easy, {good}% Good, {hard}% Hard, lower is Again.",
+  "@externalGradingInfo": {
+    "placeholders": {"easy": {"type": "int"}, "good": {"type": "int"}, "hard": {"type": "int"}}
+  },
+  "externalNeedsSource": "Add a website or app instructions.",
+  "externalInvalidUrl": "Enter a valid http or https address.",
+  "externalNeedsPlatform": "Choose at least one platform for the app.",
+  "externalItemCountInvalid": "Items per round must be at least 1.",
   "setAnswersLabel": "Correct answers",
   "setAnswersHelp": "First entry is the correct answer; add comma-separated alternatives.",
   "setAnswerN": "Answer {n}",

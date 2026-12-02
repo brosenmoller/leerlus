@@ -1,6 +1,8 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/quiz_data.dart';
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
+import 'package:leerlus/services/external_score_service.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
@@ -35,6 +37,7 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   int currentIndex = 0;
   int correctAnswers = 0;
   int totalQuestions = 0;
+  int skipped = 0;
 
   @override
   void initState() {
@@ -50,8 +53,10 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
     }
   }
 
-  void _nextQuestion(bool wasCorrect) async {
-    if (wasCorrect) {
+  void _nextQuestion(bool wasCorrect, {bool wasSkipped = false}) async {
+    if (wasSkipped) {
+      skipped++;
+    } else if (wasCorrect) {
       correctAnswers++;
     }
 
@@ -62,7 +67,8 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
     } else {
       final streakEvent = await StreakService().recordActivity();
       await StatisticsService().recordSessionComplete(false);
-      if (correctAnswers == totalQuestions) {
+      final answered = totalQuestions - skipped;
+      if (answered > 0 && correctAnswers == answered) {
         await StatisticsService().recordPerfectSession();
       }
       if (!mounted) return;
@@ -72,7 +78,7 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
           builder: (_) => QuizCompletionScreen(
             quizName: widget.quizData?.title ?? widget.sessionTitle ?? '',
             correctAnswers: correctAnswers,
-            totalQuestions: totalQuestions,
+            totalQuestions: answered,
             quizData: widget.quizData,
             streakEvent: streakEvent,
           ),
@@ -100,6 +106,14 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
       onContinue: (wasCorrect, _) {
         _nextQuestion(wasCorrect);
       },
+      onExternalScored: (correct, total) async {
+        await ExternalScoreService().record(
+            questionId: questions[currentIndex].id,
+            correct: correct,
+            total: total);
+        _nextQuestion(ExternalConfig.passed(correct, total));
+      },
+      onSkip: () => _nextQuestion(false, wasSkipped: true),
     );
   }
 }

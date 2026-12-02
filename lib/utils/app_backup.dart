@@ -5,6 +5,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/services/external_score_service.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -66,6 +67,7 @@ class AppBackup {
   static const _hiveBoxes = [
     SrsService.boxName,
     ReviewLogService.boxName,
+    ExternalScoreService.boxName,
     StatisticsService.boxName,
     'streak',
     'settings',

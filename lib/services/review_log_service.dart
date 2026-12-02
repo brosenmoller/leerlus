@@ -1,16 +1,14 @@
-import 'dart:math' as math;
-
-import 'package:hive/hive.dart';
 import 'package:leerlus/models/user_question_data.dart';
-import 'package:uuid/uuid.dart';
-import 'package:leerlus/utils/hive_safe_open.dart';
+import 'package:leerlus/services/origin_log.dart';
 
 /// One SRS answer. Kept forever: it is what the FSRS optimizer trains on and
 /// what the retention statistics are computed from.
-class ReviewLogEntry {
+class ReviewLogEntry extends OriginLogEntry {
   /// The device that recorded it, and its sequence number there. Together
   /// they are the entry's identity.
+  @override
   final String origin;
+  @override
   final int seq;
   final String questionId;
   final DateTime reviewedAt;
@@ -47,8 +45,7 @@ class ReviewLogEntry {
     return d.intervalSeconds >= 24 * 3600 ? stateRelearning : stateLearning;
   }
 
-  String get key => '$origin:$seq';
-
+  @override
   Map<String, dynamic> toJson() => {
         'o': origin,
         'n': seq,
@@ -82,61 +79,17 @@ class ReviewLogEntry {
   }
 }
 
-/// Append-only log of every SRS answer, in the Hive box [boxName].
-///
-/// Entries are keyed `origin:seq`: each device numbers its own entries 1, 2,
-/// 3, ... under a random origin id. Sync therefore only has to exchange
-/// "heads" (the highest seq seen per origin) and send what the other side is
-/// missing, and merging is a plain union: idempotent, never double counted.
-/// Hard sync unions too, since the log is history, not state.
-class ReviewLogService {
+/// Append-only log of every SRS answer, in the Hive box [boxName]. See
+/// [OriginLog] for the keying and sync scheme.
+class ReviewLogService extends OriginLog<ReviewLogEntry> {
   static final ReviewLogService _instance = ReviewLogService._internal();
   factory ReviewLogService() => _instance;
-  ReviewLogService._internal();
+  ReviewLogService._internal() : super(boxName);
 
   static const String boxName = 'reviewLogs';
 
-  // Meta keys share the box; entry keys always contain a ':' after a uuid, so
-  // they never start with '_'.
-  static const _kOrigin = '_origin';
-  static const _kHeads = '_heads';
-
-  Box? _box;
-
-  Future<void> init() async {
-    if (_box != null && _box!.isOpen) return;
-    _box = await openBoxSafely<dynamic>(boxName);
-  }
-
-  Box get _b {
-    final box = _box;
-    if (box == null) throw StateError('ReviewLogService not initialized');
-    return box;
-  }
-
-  String get _origin {
-    var origin = _b.get(_kOrigin) as String?;
-    if (origin == null) {
-      origin = const Uuid().v4();
-      _b.put(_kOrigin, origin);
-    }
-    return origin;
-  }
-
-  /// Highest sequence number held per origin.
-  Map<String, int> get heads =>
-      ((_b.get(_kHeads) as Map?) ?? const {}).map(
-          (k, v) => MapEntry(k as String, (v as num).toInt()));
-
-  int get length => _b.keys.where((k) => !(k as String).startsWith('_')).length;
-
-  Iterable<ReviewLogEntry> get entries sync* {
-    for (final key in _b.keys) {
-      if ((key as String).startsWith('_')) continue;
-      final e = ReviewLogEntry.tryParse(_b.get(key) as Map);
-      if (e != null) yield e;
-    }
-  }
+  @override
+  ReviewLogEntry? parse(Map raw) => ReviewLogEntry.tryParse(raw);
 
   /// Records an answer to [questionId]. [priorState] is the card's state
   /// before the answer ([ReviewLogEntry.priorStateOf]).
@@ -146,45 +99,16 @@ class ReviewLogService {
     required int priorState,
     required String algorithm,
     DateTime? reviewedAt,
-  }) async {
-    final origin = _origin;
-    final h = heads;
-    final seq = (h[origin] ?? 0) + 1;
-    final entry = ReviewLogEntry(
-      origin: origin,
-      seq: seq,
-      questionId: questionId,
-      reviewedAt: (reviewedAt ?? DateTime.now()).toUtc(),
-      quality: quality,
-      priorState: priorState,
-      algorithm: algorithm,
-    );
-    await _b.put(entry.key, entry.toJson());
-    await _b.put(_kHeads, {...h, origin: seq});
-  }
-
-  /// Entries the holder of [theirHeads] lacks: those past its head for their
-  /// origin. An empty map (older peer) gets everything.
-  List<Map<String, dynamic>> exportSince(Map<String, int> theirHeads) => [
-        for (final e in entries)
-          if (e.seq > (theirHeads[e.origin] ?? 0)) e.toJson(),
-      ];
-
-  /// Adds [incoming] entries not held yet. Returns how many were new.
-  Future<int> merge(Iterable<Map> incoming) async {
-    final h = heads;
-    final toPut = <String, Map<String, dynamic>>{};
-    for (final raw in incoming) {
-      final e = ReviewLogEntry.tryParse(raw);
-      if (e == null || _b.containsKey(e.key)) continue;
-      toPut[e.key] = e.toJson();
-      h[e.origin] = math.max(h[e.origin] ?? 0, e.seq);
-    }
-    if (toPut.isEmpty) return 0;
-    await _b.putAll(toPut);
-    await _b.put(_kHeads, h);
-    return toPut.length;
-  }
+  }) =>
+      append((origin, seq) => ReviewLogEntry(
+            origin: origin,
+            seq: seq,
+            questionId: questionId,
+            reviewedAt: (reviewedAt ?? DateTime.now()).toUtc(),
+            quality: quality,
+            priorState: priorState,
+            algorithm: algorithm,
+          ));
 
   /// The log as CSV for `tool/fsrs_optimize.py`, oldest first.
   String toCsv() {
@@ -198,7 +122,4 @@ class ReviewLogService {
     }
     return buf.toString();
   }
-
-  /// Wipes the log (tests only).
-  Future<void> debugClear() => _b.clear();
 }

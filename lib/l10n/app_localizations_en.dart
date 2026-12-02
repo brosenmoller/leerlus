@@ -1062,6 +1062,108 @@ class AppLocalizationsEn extends AppLocalizations {
   String get answerTypeSetChip => 'Set';
 
   @override
+  String get answerTypeExternalLabel => 'External quiz';
+
+  @override
+  String get answerTypeExternalChip => 'External';
+
+  @override
+  String get externalOpenWebsite => 'Open website';
+
+  @override
+  String get externalOpenFailed => 'Could not open the website.';
+
+  @override
+  String get externalInAppTitle => 'In the app';
+
+  @override
+  String get externalNotAvailableTitle => 'Not available on this platform';
+
+  @override
+  String externalNotAvailableBody(String platforms) {
+    return 'This quiz is practised in an app on $platforms.';
+  }
+
+  @override
+  String get externalPractiseAnyway => 'Practise anyway';
+
+  @override
+  String get externalSkipForNow => 'Skip for now';
+
+  @override
+  String get externalScorePrompt => 'How many did you get right?';
+
+  @override
+  String get externalCorrectLabel => 'Correct';
+
+  @override
+  String get externalTotalLabel => 'Total';
+
+  @override
+  String get externalSubmit => 'Submit';
+
+  @override
+  String get externalScoreInvalid => 'Enter a score from 0 up to the total.';
+
+  @override
+  String get externalHistoryTitle => 'Recent rounds';
+
+  @override
+  String get externalHistoryEmpty => 'No rounds recorded yet.';
+
+  @override
+  String externalHistoryEntry(
+    String date,
+    int correct,
+    int total,
+    int percent,
+  ) {
+    return '$date: $correct/$total ($percent%)';
+  }
+
+  @override
+  String externalHistoryChart(int count) {
+    return 'Score trend over the last $count rounds';
+  }
+
+  @override
+  String get externalUrlLabel => 'Website (optional)';
+
+  @override
+  String get externalAppLabel => 'App instructions (optional)';
+
+  @override
+  String get externalAppHint => 'What to practise in which app';
+
+  @override
+  String get externalAppPlatformsLabel => 'App available on';
+
+  @override
+  String get externalItemCountLabel => 'Items per round';
+
+  @override
+  String get externalSectionHelp =>
+      'Practise this quiz on the website or in the app, then enter your score. The score sets when it comes back.';
+
+  @override
+  String externalGradingInfo(int easy, int good, int hard) {
+    return '$easy% or more is Easy, $good% Good, $hard% Hard, lower is Again.';
+  }
+
+  @override
+  String get externalNeedsSource => 'Add a website or app instructions.';
+
+  @override
+  String get externalInvalidUrl => 'Enter a valid http or https address.';
+
+  @override
+  String get externalNeedsPlatform =>
+      'Choose at least one platform for the app.';
+
+  @override
+  String get externalItemCountInvalid => 'Items per round must be at least 1.';
+
+  @override
   String get setAnswersLabel => 'Correct answers';
 
   @override

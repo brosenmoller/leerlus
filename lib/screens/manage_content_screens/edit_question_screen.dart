@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:leerlus/models/answer_configs.dart' show FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/utils/image_storage.dart';
@@ -22,6 +22,7 @@ import 'edit_question/image_click_section.dart';
 import 'edit_question/flashcard_section.dart';
 import 'edit_question/sorting_section.dart';
 import 'edit_question/set_section.dart';
+import 'edit_question/external_section.dart';
 import 'edit_question/occlusion_section.dart';
 
 class EditQuestionScreen extends StatefulWidget {
@@ -82,6 +83,12 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
   // Set
   late final List<TextEditingController> _setControllers;
+
+  // External
+  late final TextEditingController _externalUrlController;
+  late final TextEditingController _externalAppController;
+  late final TextEditingController _externalItemCountController;
+  late Set<String> _externalAppPlatforms;
 
   // Pending image flags — tracks whether the current image path for each slot
   // is a temp source file that hasn't been copied to app storage yet.
@@ -171,6 +178,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     _explanationController =
         TextEditingController(text: q?.explanation ?? '');
 
+    ExternalConfig? externalConfig;
     if (q != null) {
       Map<String, dynamic> config;
       try {
@@ -255,6 +263,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         _setControllers =
             List.generate(2, (_) => TextEditingController());
       }
+
+      if (_answerType == 'external') {
+        externalConfig = ExternalConfig.fromJson(config);
+      }
     } else {
       // Add mode defaults
       _optionControllers =
@@ -268,6 +280,15 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       _setControllers =
           List.generate(2, (_) => TextEditingController());
     }
+    _externalUrlController =
+        TextEditingController(text: externalConfig?.url ?? '');
+    _externalAppController =
+        TextEditingController(text: externalConfig?.appInstructions ?? '');
+    _externalItemCountController = TextEditingController(
+        text: '${externalConfig?.itemCount ?? ExternalConfig().itemCount}');
+    _externalAppPlatforms = {
+      ...externalConfig?.appPlatforms ?? ExternalConfig.defaultAppPlatforms
+    };
 
     // Occlusion config — v2: {"v":2,"perImage":{...}}; legacy v1: raw OcclusionData JSON
     if (q?.occlusionConfig != null) {
@@ -369,6 +390,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     _addTextDirtyListener(_flashcardBackTextController);
     for (final c in _sortingControllers) { _addTextDirtyListener(c); }
     for (final c in _setControllers) { _addTextDirtyListener(c); }
+    _addTextDirtyListener(_externalUrlController);
+    _addTextDirtyListener(_externalAppController);
+    _addTextDirtyListener(_externalItemCountController);
   }
 
   @override
@@ -381,6 +405,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     _flashcardBackTextController.dispose();
     for (final c in _sortingControllers) { c.dispose(); }
     for (final c in _setControllers) { c.dispose(); }
+    _externalUrlController.dispose();
+    _externalAppController.dispose();
+    _externalItemCountController.dispose();
     _questionFocusNode.dispose();
     _explanationFocusNode.dispose();
     for (final fn in _optionFocusNodes) { fn.dispose(); }
@@ -435,7 +462,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                         ),
                         // imageClick owns its own single image (the one the
                         // click areas are drawn on), so it gets no clip button.
-                        if (_answerType != 'imageClick') ...[
+                        // An external quiz shows no media at all.
+                        if (_answerType != 'imageClick' &&
+                            _answerType != 'external') ...[
                           const SizedBox(width: 4),
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -570,6 +599,19 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                           _attachFlashcardMedia(front: false, path: path),
                       onRemoveFront: (_) => _removeFlashcardMedia(front: true),
                       onRemoveBack: (_) => _removeFlashcardMedia(front: false),
+                    ),
+
+                  if (_answerType == 'external')
+                    ExternalSection(
+                      urlController: _externalUrlController,
+                      appController: _externalAppController,
+                      itemCountController: _externalItemCountController,
+                      appPlatforms: _externalAppPlatforms,
+                      onAppPlatformsChanged: (v) => setState(() {
+                        _externalAppPlatforms = v;
+                        _isDirty = true;
+                      }),
+                      questionId: widget.question?.id,
                     ),
 
                   if (_answerType == 'set')
@@ -1214,6 +1256,38 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       }
       answerConfig = jsonEncode(
           SetConfig(answers: answers, alternatives: alternatives).toJson());
+    } else if (_answerType == 'external') {
+      void fail(String message) => ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      final url = _externalUrlController.text.trim();
+      final app = _externalAppController.text.trim();
+      final itemCount = int.tryParse(_externalItemCountController.text.trim());
+      if (url.isEmpty && app.isEmpty) {
+        fail(l10n.externalNeedsSource);
+        return;
+      }
+      final uri = Uri.tryParse(url);
+      if (url.isNotEmpty &&
+          (uri == null ||
+              !(uri.scheme == 'http' || uri.scheme == 'https') ||
+              uri.host.isEmpty)) {
+        fail(l10n.externalInvalidUrl);
+        return;
+      }
+      if (app.isNotEmpty && _externalAppPlatforms.isEmpty) {
+        fail(l10n.externalNeedsPlatform);
+        return;
+      }
+      if (itemCount == null || itemCount < 1) {
+        fail(l10n.externalItemCountInvalid);
+        return;
+      }
+      answerConfig = jsonEncode(ExternalConfig(
+        url: url.isEmpty ? null : url,
+        appInstructions: app.isEmpty ? null : app,
+        appPlatforms: _externalAppPlatforms,
+        itemCount: itemCount,
+      ).toJson());
     } else {
       // typed
       answerConfig = jsonEncode({

@@ -97,7 +97,7 @@ List<SyncTombstone> _tombstonesFromJson(dynamic raw) =>
         .toList() ??
     const [];
 
-/// Parses a review-log heads map ({origin: seq}) defensively.
+/// Parses a review-log or external-score heads map ({origin: seq}) defensively.
 Map<String, int> _headsFromJson(dynamic raw) =>
     (raw as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toInt())) ??
     const {};
@@ -124,6 +124,10 @@ class SyncManifest {
   /// holds. Empty for older clients, which then get the whole log.
   final Map<String, int> reviewLogHeads;
 
+  /// External-quiz score heads ([ExternalScoreService.heads]), same scheme as
+  /// [reviewLogHeads].
+  final Map<String, int> externalScoreHeads;
+
   const SyncManifest({
     required this.folders,
     required this.quizzes,
@@ -133,6 +137,7 @@ class SyncManifest {
     this.tombstones = const [],
     this.favoriteAddedAt = const {},
     this.reviewLogHeads = const {},
+    this.externalScoreHeads = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -144,6 +149,7 @@ class SyncManifest {
         'tombstones': tombstones.map((e) => e.toJson()).toList(),
         'favoriteAddedAt': favoriteAddedAt,
         'reviewLogHeads': reviewLogHeads,
+        'externalScoreHeads': externalScoreHeads,
       };
 
   factory SyncManifest.fromJson(Map<String, dynamic> json) => SyncManifest(
@@ -162,6 +168,7 @@ class SyncManifest {
         tombstones: _tombstonesFromJson(json['tombstones']),
         favoriteAddedAt: _strMapFromJson(json['favoriteAddedAt']),
         reviewLogHeads: _headsFromJson(json['reviewLogHeads']),
+        externalScoreHeads: _headsFromJson(json['externalScoreHeads']),
       );
 }
 
@@ -194,6 +201,13 @@ class SyncPayload {
   /// the sender lacks. Empty for older clients.
   final Map<String, int> reviewLogHeads;
 
+  /// External-quiz scores the receiver lacks
+  /// ([ExternalScoreService.exportSince]). Empty for older clients.
+  final List<Map<String, dynamic>> externalScores;
+
+  /// The sender's external-score heads. Empty for older clients.
+  final Map<String, int> externalScoreHeads;
+
   const SyncPayload({
     required this.folders,
     required this.quizzes,
@@ -208,6 +222,8 @@ class SyncPayload {
     this.favoriteAddedAt = const {},
     this.reviewLogs = const [],
     this.reviewLogHeads = const {},
+    this.externalScores = const [],
+    this.externalScoreHeads = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -224,6 +240,8 @@ class SyncPayload {
         'favoriteAddedAt': favoriteAddedAt,
         'reviewLogs': reviewLogs,
         'reviewLogHeads': reviewLogHeads,
+        'externalScores': externalScores,
+        'externalScoreHeads': externalScoreHeads,
       };
 
   factory SyncPayload.fromJson(Map<String, dynamic> json) => SyncPayload(
@@ -259,6 +277,11 @@ class SyncPayload {
                 .toList() ??
             const [],
         reviewLogHeads: _headsFromJson(json['reviewLogHeads']),
+        externalScores: (json['externalScores'] as List?)
+                ?.map((e) => Map<String, dynamic>.from(e as Map))
+                .toList() ??
+            const [],
+        externalScoreHeads: _headsFromJson(json['externalScoreHeads']),
       );
 }
 
