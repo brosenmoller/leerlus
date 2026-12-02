@@ -63,6 +63,7 @@ dependencies:
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.7
   flutter_markdown_plus: ^1.0.12
+  fsrs: 2.0.1
 
 
 dev_dependencies:

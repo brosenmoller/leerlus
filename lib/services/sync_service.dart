@@ -14,6 +14,7 @@ import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
@@ -272,6 +273,8 @@ class SyncService {
           'statisticsData': StatisticsService().exportForSync(),
           'settingsData': _buildSettingsData(),
           'srsData': _buildSrsData(),
+          // Only what the initiator lacks; what it sent is merged already.
+          'reviewLogs': ReviewLogService().exportSince(payload.reviewLogHeads),
           'revivedFolderIds': revivedFolders,
         }),
         headers: {'content-type': 'application/json'},
@@ -691,6 +694,7 @@ class SyncService {
       questionIds: toSendQuestionIds,
       includeSrs: true,
       includeFavorites: true,
+      reviewLogsFor: remoteManifest.reviewLogHeads,
     );
     final pushBody = pushPayload.toJson();
     pushBody['senderPort'] = _httpPort; // Tell remote where to fetch images
@@ -756,6 +760,8 @@ class SyncService {
             .recomputeFromHistory(StatisticsService().getActiveDays());
         settingsMergedBack =
             await _applySettings(settingsBack, overwrite: false);
+        await ReviewLogService().merge(
+            (respData['reviewLogs'] as List?)?.cast<Map>() ?? const []);
       } catch (_) {} // Non-fatal — content sync already succeeded.
     }
 
@@ -930,6 +936,7 @@ class SyncService {
       favoriteSyncIds: favIds,
       tombstones: await _collectLocalTombstones(),
       favoriteAddedAt: _localFavoriteAddedAt(),
+      reviewLogHeads: ReviewLogService().heads,
     );
   }
 
@@ -1088,6 +1095,7 @@ class SyncService {
     required List<String> questionIds,
     bool includeSrs = false,
     bool includeFavorites = false,
+    Map<String, int>? reviewLogsFor,
   }) async {
     final foldersJson = <Map<String, dynamic>>[];
     for (final id in folderIds) {
@@ -1204,6 +1212,12 @@ class SyncService {
       // accompany the favorite ids for last-write-wins merging.
       tombstones: await _collectLocalTombstones(),
       favoriteAddedAt: includeFavorites ? _localFavoriteAddedAt() : const {},
+      // Review history the receiver lacks, judged by its manifest heads.
+      reviewLogs: reviewLogsFor == null
+          ? const []
+          : ReviewLogService().exportSince(reviewLogsFor),
+      reviewLogHeads:
+          reviewLogsFor == null ? const {} : ReviewLogService().heads,
     );
   }
 
@@ -1240,6 +1254,12 @@ class SyncService {
         'spacedRepetitionEnabled': data.spacedRepetitionEnabled,
         'enrollmentChangedAt': data.enrollmentChangedAt?.toIso8601String(),
         'queued': data.queued,
+        // FSRS memory state; null until the card is reviewed under FSRS. An
+        // older peer ignores these keys and sends none back.
+        'stability': data.stability,
+        'difficulty': data.difficulty,
+        'fsrsState': data.fsrsState,
+        'fsrsStep': data.fsrsStep,
       });
     }
     return out;
@@ -1553,6 +1573,9 @@ class SyncService {
     bool settingsWereMerged = false;
     if (applyNonContentState) {
       srsUpdated = await _applySrs(payload.srsData, overwrite: overwriteState);
+      // Review history is unioned in both modes: it is a record of answers
+      // given, not state a hard sync should roll back.
+      await ReviewLogService().merge(payload.reviewLogs);
       // Statistics carry the practice-day history, so merge them first; the
       // streak count is then derived from the combined studied-day set. Only
       // the all-time highest is carried across from the peer scalar.
@@ -1671,6 +1694,10 @@ class SyncService {
             ? DateTime.parse(srsJson['enrollmentChangedAt'] as String)
             : null,
         queued: queued,
+        stability: (srsJson['stability'] as num?)?.toDouble(),
+        difficulty: (srsJson['difficulty'] as num?)?.toDouble(),
+        fsrsState: (srsJson['fsrsState'] as num?)?.toInt(),
+        fsrsStep: (srsJson['fsrsStep'] as num?)?.toInt(),
         lastReviewed: DateTime.parse(srsJson['lastReviewed'] as String),
         nextReview: DateTime.parse(srsJson['nextReview'] as String),
       ));

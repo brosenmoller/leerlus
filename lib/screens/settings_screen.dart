@@ -2,9 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/screens/content_management_screen.dart';
+import 'package:leerlus/screens/srs_settings_sections.dart';
 import 'package:leerlus/screens/sync_screen.dart';
 import 'package:leerlus/services/favorites_service.dart';
 import 'package:leerlus/services/notification_service.dart';
@@ -13,6 +15,7 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/utils/language_data.dart';
+import 'package:leerlus/widgets/settings_slider_row.dart';
 
 class SettingsScreen extends StatefulWidget {
   final AppDatabase db;
@@ -30,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final NotificationService _notifs = NotificationService();
 
   late SrsSettings _srs;
+  late SrsAlgorithm _algorithm;
   late bool _streakEnabled;
   late bool _notifsEnabled;
   bool _notifsBlocked = false;
@@ -51,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _srs = _settings.srsSettings;
+    _algorithm = _settings.srsAlgorithm;
     _streakEnabled = _streak.streakEnabled;
     _notifsEnabled = _streak.notifsEnabled;
     _notifTime = TimeOfDay(hour: _streak.notifsHour, minute: _streak.notifsMinute);
@@ -133,6 +138,194 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _settings.resetSrsSettings();
     setState(() => _srs = const SrsSettings());
   }
+
+  Future<void> _setAlgorithm(SrsAlgorithm algorithm) async {
+    if (algorithm == _algorithm) return;
+    if (algorithm == SrsAlgorithm.fsrs && !await confirmSwitchToFsrs(context)) {
+      return;
+    }
+    await _settings.setSrsAlgorithm(algorithm);
+    if (mounted) setState(() => _algorithm = algorithm);
+  }
+
+  Widget _algorithmPicker(AppLocalizations l10n) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.srsAlgoChoice,
+              style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 8),
+          SegmentedButton<SrsAlgorithm>(
+            segments: [
+              for (final a in SrsAlgorithm.values)
+                ButtonSegment(value: a, label: Text(algorithmLabel(a, l10n))),
+            ],
+            selected: {_algorithm},
+            onSelectionChanged: (s) => _setAlgorithm(s.single),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _algorithm == SrsAlgorithm.sm2
+                ? l10n.srsAlgoSm2Desc
+                : l10n.srsAlgoFsrsDesc,
+            style: Theme.of(context)
+                .textTheme
+                .bodySmall
+                ?.copyWith(color: Colors.grey[600]),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The SM-2 knobs; the maximum interval is shared and stays in the tile.
+  List<Widget> _sm2Sliders(AppLocalizations l10n) => [
+      SettingsSliderRow(
+        key: ValueKey('hardStart_${_srs.hardStartMinutes}'),
+        label: l10n.srsAlgoHardStart,
+        initialValue: _srs.hardStartMinutes.toDouble(),
+        min: 5,
+        max: 120,
+        divisions: 23,
+        formatValue: (v) => _formatMinutes(v.round(), l10n),
+        description: l10n.srsAlgoHardStartDesc,
+        onChangeEnd: (v) =>
+            _saveSrs(_srs.copyWith(hardStartMinutes: v.round())),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('goodStart_${_srs.goodStartDays}'),
+        label: l10n.srsAlgoGoodStart,
+        initialValue: _srs.goodStartDays.toDouble(),
+        min: 1,
+        max: 5,
+        divisions: 4,
+        formatValue: (v) => l10n.durationDays(v.round()),
+        description: l10n.srsAlgoGoodStartDesc,
+        onChangeEnd: (v) =>
+            _saveSrs(_srs.copyWith(goodStartDays: v.round())),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('easyStart_${_srs.easyStartDays}'),
+        label: l10n.srsAlgoEasyStart,
+        initialValue: _srs.easyStartDays.toDouble(),
+        min: 2,
+        max: 10,
+        divisions: 8,
+        formatValue: (v) => l10n.durationDays(v.round()),
+        description: l10n.srsAlgoEasyStartDesc,
+        onChangeEnd: (v) =>
+            _saveSrs(_srs.copyWith(easyStartDays: v.round())),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('lapse_${_srs.lapseMultiplier}'),
+        label: l10n.srsAlgoLapseMultiplier,
+        initialValue: _srs.lapseMultiplier,
+        min: 0.05,
+        max: 0.75,
+        divisions: 14,
+        formatValue: (v) => v.toStringAsFixed(2),
+        description: l10n.srsAlgoLapseDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(lapseMultiplier: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('again_${_srs.easeAgain}'),
+        label: l10n.srsAlgoAgainPenalty,
+        initialValue: _srs.easeAgain,
+        min: -0.50,
+        max: -0.05,
+        divisions: 9,
+        formatValue: (v) => v.toStringAsFixed(2),
+        description: l10n.srsAlgoAgainDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(easeAgain: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('hard_${_srs.easeHard}'),
+        label: l10n.srsAlgoHardPenalty,
+        initialValue: _srs.easeHard,
+        min: -0.50,
+        max: -0.05,
+        divisions: 9,
+        formatValue: (v) => v.toStringAsFixed(2),
+        description: l10n.srsAlgoHardDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(easeHard: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('good_${_srs.easeGood}'),
+        label: l10n.srsAlgoGoodAdjust,
+        initialValue: _srs.easeGood,
+        min: -0.05,
+        max: 0.10,
+        divisions: 15,
+        formatValue: (v) {
+          final s = v.toStringAsFixed(2);
+          return v > 0 ? '+$s' : s;
+        },
+        description: l10n.srsAlgoGoodDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(easeGood: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('easy_${_srs.easeEasy}'),
+        label: l10n.srsAlgoEasyBonus,
+        initialValue: _srs.easeEasy,
+        min: 0.05,
+        max: 0.50,
+        divisions: 9,
+        formatValue: (v) => '+${v.toStringAsFixed(2)}',
+        description: l10n.srsAlgoEasyDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(easeEasy: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('hardMult_${_srs.hardMultiplier}'),
+        label: l10n.srsAlgoHardMultiplier,
+        initialValue: _srs.hardMultiplier,
+        min: 0.2,
+        max: 0.9,
+        divisions: 14,
+        formatValue: (v) => '×${v.toStringAsFixed(2)}',
+        description: l10n.srsAlgoHardMultiplierDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(hardMultiplier: double.parse(v.toStringAsFixed(2))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('easyMult_${_srs.easyBonus}'),
+        label: l10n.srsAlgoEasyMultiplier,
+        initialValue: _srs.easyBonus,
+        min: 1.0,
+        max: 2.0,
+        divisions: 10,
+        formatValue: (v) => '×${v.toStringAsFixed(1)}',
+        description: l10n.srsAlgoEasyMultiplierDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(easyBonus: double.parse(v.toStringAsFixed(1))),
+        ),
+      ),
+      SettingsSliderRow(
+        key: ValueKey('initial_${_srs.initialEase}'),
+        label: l10n.srsAlgoInitialEase,
+        initialValue: _srs.initialEase,
+        min: 1.3,
+        max: 3.0,
+        divisions: 17,
+        formatValue: (v) => v.toStringAsFixed(1),
+        description: l10n.srsAlgoInitialEaseDesc,
+        onChangeEnd: (v) => _saveSrs(
+          _srs.copyWith(initialEase: double.parse(v.toStringAsFixed(1))),
+        ),
+      ),
+      ];
 
 
   Future<void> _confirmWipe(BuildContext context) async {
@@ -528,7 +721,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   clipBehavior: Clip.hardEdge,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: _SrsSliderRow(
+                    child: SettingsSliderRow(
                       key: ValueKey('batch_$_batchSize'),
                       label: l10n.settingsQuickReviewSize,
                       // The rightmost stop (55) is "Unlimited", stored as 0.
@@ -569,7 +762,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           },
                         ),
                         if (_newCardLimitEnabled)
-                          _SrsSliderRow(
+                          SettingsSliderRow(
                             key: ValueKey('newcards_$_newCardLimit'),
                             label: l10n.settingsNewCardLimit,
                             initialValue: _newCardLimit.toDouble(),
@@ -599,150 +792,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     subtitle: Text(l10n.srsAlgoSectionSubtitle),
                     childrenPadding: const EdgeInsets.only(bottom: 12),
                     children: [
-                      _SrsSliderRow(
-                        key: ValueKey('hardStart_${_srs.hardStartMinutes}'),
-                        label: l10n.srsAlgoHardStart,
-                        initialValue: _srs.hardStartMinutes.toDouble(),
-                        min: 5,
-                        max: 120,
-                        divisions: 23,
-                        formatValue: (v) => _formatMinutes(v.round(), l10n),
-                        description: l10n.srsAlgoHardStartDesc,
-                        onChangeEnd: (v) =>
-                            _saveSrs(_srs.copyWith(hardStartMinutes: v.round())),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('goodStart_${_srs.goodStartDays}'),
-                        label: l10n.srsAlgoGoodStart,
-                        initialValue: _srs.goodStartDays.toDouble(),
-                        min: 1,
-                        max: 5,
-                        divisions: 4,
-                        formatValue: (v) => l10n.durationDays(v.round()),
-                        description: l10n.srsAlgoGoodStartDesc,
-                        onChangeEnd: (v) =>
-                            _saveSrs(_srs.copyWith(goodStartDays: v.round())),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('easyStart_${_srs.easyStartDays}'),
-                        label: l10n.srsAlgoEasyStart,
-                        initialValue: _srs.easyStartDays.toDouble(),
-                        min: 2,
-                        max: 10,
-                        divisions: 8,
-                        formatValue: (v) => l10n.durationDays(v.round()),
-                        description: l10n.srsAlgoEasyStartDesc,
-                        onChangeEnd: (v) =>
-                            _saveSrs(_srs.copyWith(easyStartDays: v.round())),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('lapse_${_srs.lapseMultiplier}'),
-                        label: l10n.srsAlgoLapseMultiplier,
-                        initialValue: _srs.lapseMultiplier,
-                        min: 0.05,
-                        max: 0.75,
-                        divisions: 14,
-                        formatValue: (v) => v.toStringAsFixed(2),
-                        description: l10n.srsAlgoLapseDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(lapseMultiplier: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('again_${_srs.easeAgain}'),
-                        label: l10n.srsAlgoAgainPenalty,
-                        initialValue: _srs.easeAgain,
-                        min: -0.50,
-                        max: -0.05,
-                        divisions: 9,
-                        formatValue: (v) => v.toStringAsFixed(2),
-                        description: l10n.srsAlgoAgainDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(easeAgain: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('hard_${_srs.easeHard}'),
-                        label: l10n.srsAlgoHardPenalty,
-                        initialValue: _srs.easeHard,
-                        min: -0.50,
-                        max: -0.05,
-                        divisions: 9,
-                        formatValue: (v) => v.toStringAsFixed(2),
-                        description: l10n.srsAlgoHardDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(easeHard: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('good_${_srs.easeGood}'),
-                        label: l10n.srsAlgoGoodAdjust,
-                        initialValue: _srs.easeGood,
-                        min: -0.05,
-                        max: 0.10,
-                        divisions: 15,
-                        formatValue: (v) {
-                          final s = v.toStringAsFixed(2);
-                          return v > 0 ? '+$s' : s;
-                        },
-                        description: l10n.srsAlgoGoodDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(easeGood: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('easy_${_srs.easeEasy}'),
-                        label: l10n.srsAlgoEasyBonus,
-                        initialValue: _srs.easeEasy,
-                        min: 0.05,
-                        max: 0.50,
-                        divisions: 9,
-                        formatValue: (v) => '+${v.toStringAsFixed(2)}',
-                        description: l10n.srsAlgoEasyDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(easeEasy: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('hardMult_${_srs.hardMultiplier}'),
-                        label: l10n.srsAlgoHardMultiplier,
-                        initialValue: _srs.hardMultiplier,
-                        min: 0.2,
-                        max: 0.9,
-                        divisions: 14,
-                        formatValue: (v) => '×${v.toStringAsFixed(2)}',
-                        description: l10n.srsAlgoHardMultiplierDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(hardMultiplier: double.parse(v.toStringAsFixed(2))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('easyMult_${_srs.easyBonus}'),
-                        label: l10n.srsAlgoEasyMultiplier,
-                        initialValue: _srs.easyBonus,
-                        min: 1.0,
-                        max: 2.0,
-                        divisions: 10,
-                        formatValue: (v) => '×${v.toStringAsFixed(1)}',
-                        description: l10n.srsAlgoEasyMultiplierDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(easyBonus: double.parse(v.toStringAsFixed(1))),
-                        ),
-                      ),
-                      _SrsSliderRow(
-                        key: ValueKey('initial_${_srs.initialEase}'),
-                        label: l10n.srsAlgoInitialEase,
-                        initialValue: _srs.initialEase,
-                        min: 1.3,
-                        max: 3.0,
-                        divisions: 17,
-                        formatValue: (v) => v.toStringAsFixed(1),
-                        description: l10n.srsAlgoInitialEaseDesc,
-                        onChangeEnd: (v) => _saveSrs(
-                          _srs.copyWith(initialEase: double.parse(v.toStringAsFixed(1))),
-                        ),
-                      ),
-                      _SrsSliderRow(
+                      _algorithmPicker(l10n),
+                      if (_algorithm == SrsAlgorithm.sm2)
+                        ..._sm2Sliders(l10n)
+                      else
+                        const FsrsSettingsPanel(),
+                      SettingsSliderRow(
                         key: ValueKey('maxInterval_${_srs.maxIntervalDays}'),
                         label: l10n.srsAlgoMaxInterval,
                         initialValue: (_srs.maxIntervalDays / 365.0 * 4).round() / 4.0,
@@ -760,15 +815,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         onChangeEnd: (v) =>
                             _saveSrs(_srs.copyWith(maxIntervalDays: (v * 365).round())),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.restore),
-                          label: Text(l10n.srsAlgoResetDefaults),
-                          onPressed: _resetSrs,
+                      if (_algorithm == SrsAlgorithm.sm2)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: OutlinedButton.icon(
+                            icon: const Icon(Icons.restore),
+                            label: Text(l10n.srsAlgoResetDefaults),
+                            onPressed: _resetSrs,
+                          ),
                         ),
-                      ),
                     ],
+                  ),
+                ),
+
+                // ── Backups and review history ───────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: SrsDataCard(
+                    onRestored: () => setState(() {
+                      _algorithm = _settings.srsAlgorithm;
+                    }),
                   ),
                 ),
 
@@ -813,86 +880,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SrsSliderRow extends StatefulWidget {
-  final String label;
-  final double initialValue;
-  final double min;
-  final double max;
-  final int divisions;
-  final String Function(double) formatValue;
-  final ValueChanged<double> onChangeEnd;
-  final String? description;
-
-  const _SrsSliderRow({
-    super.key,
-    required this.label,
-    required this.initialValue,
-    required this.min,
-    required this.max,
-    required this.divisions,
-    required this.formatValue,
-    required this.onChangeEnd,
-    this.description,
-  });
-
-  @override
-  State<_SrsSliderRow> createState() => _SrsSliderRowState();
-}
-
-class _SrsSliderRowState extends State<_SrsSliderRow> {
-  late double _value;
-
-  @override
-  void initState() {
-    super.initState();
-    _value = widget.initialValue;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(widget.label, style: Theme.of(context).textTheme.bodyMedium),
-              Text(
-                widget.formatValue(_value),
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.bold),
-              ),
-            ],
-          ),
-          if (widget.description != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2, bottom: 2),
-              child: Text(
-                widget.description!,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: Colors.grey[600]),
-              ),
-            ),
-          Slider(
-            value: _value,
-            min: widget.min,
-            max: widget.max,
-            divisions: widget.divisions,
-            onChanged: (v) => setState(() => _value = v),
-            onChangeEnd: widget.onChangeEnd,
-          ),
-        ],
       ),
     );
   }

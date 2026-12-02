@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
-import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
 class SrsButtons extends StatefulWidget {
@@ -128,9 +127,9 @@ class _SrsButtonsState extends State<SrsButtons> {
   }
 
   DateTime _computeNextReviewForQuality(SrsQuality quality) {
-    final userData = SrsService().getUserData(widget.question);
-    final simulated = userData.copy();
-    simulated.updateAfterAnswer(quality, SettingsService().srsSettings);
+    final srs = SrsService();
+    final simulated = srs.getUserData(widget.question).copy();
+    srs.applyAnswer(simulated, quality);
     return simulated.nextReview;
   }
 

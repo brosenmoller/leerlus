@@ -3193,6 +3193,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Connection timed out. Make sure both devices are on the same network and try again.'**
   String get syncErrorTimeout;
+
+  /// No description provided for @srsAlgoChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduling algorithm'**
+  String get srsAlgoChoice;
+
+  /// No description provided for @srsAlgoSm2.
+  ///
+  /// In en, this message translates to:
+  /// **'SM-2'**
+  String get srsAlgoSm2;
+
+  /// No description provided for @srsAlgoFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'FSRS'**
+  String get srsAlgoFsrs;
+
+  /// No description provided for @srsAlgoSm2Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'The classic algorithm, tuned with the sliders below.'**
+  String get srsAlgoSm2Desc;
+
+  /// No description provided for @srsAlgoFsrsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Predicts for each question when you are about to forget it. Usually fewer reviews for the same recall.'**
+  String get srsAlgoFsrsDesc;
+
+  /// No description provided for @fsrsSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to FSRS?'**
+  String get fsrsSwitchTitle;
+
+  /// No description provided for @fsrsSwitchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your progress carries over: every question keeps its due date, and FSRS takes over at its next review. A backup of your SRS data is made first, and you can switch back to SM-2 at any time.'**
+  String get fsrsSwitchBody;
+
+  /// No description provided for @fsrsSwitchConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get fsrsSwitchConfirm;
+
+  /// No description provided for @fsrsRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Desired retention'**
+  String get fsrsRetention;
+
+  /// No description provided for @fsrsRetentionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'How likely you should be to still know a question when it comes due. Higher means more reviews.'**
+  String get fsrsRetentionDesc;
+
+  /// No description provided for @fsrsLearningSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Learning steps (minutes)'**
+  String get fsrsLearningSteps;
+
+  /// No description provided for @fsrsLearningStepsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Short repeats for a new question before it moves on to days, for example \"1, 10\".'**
+  String get fsrsLearningStepsDesc;
+
+  /// No description provided for @fsrsRelearningSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'Relearning steps (minutes)'**
+  String get fsrsRelearningSteps;
+
+  /// No description provided for @fsrsRelearningStepsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Short repeats after you forgot a question.'**
+  String get fsrsRelearningStepsDesc;
+
+  /// No description provided for @fsrsStepsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter whole minutes separated by commas'**
+  String get fsrsStepsInvalid;
+
+  /// No description provided for @fsrsParameters.
+  ///
+  /// In en, this message translates to:
+  /// **'Model parameters'**
+  String get fsrsParameters;
+
+  /// No description provided for @fsrsParametersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the 21 numbers from the optimizer to tune FSRS to your own review history. Leave empty for the defaults.'**
+  String get fsrsParametersDesc;
+
+  /// No description provided for @fsrsParametersDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get fsrsParametersDefault;
+
+  /// No description provided for @fsrsParametersCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get fsrsParametersCustom;
+
+  /// No description provided for @fsrsParametersInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected 21 numbers within the allowed range'**
+  String get fsrsParametersInvalid;
+
+  /// No description provided for @srsDataSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups and review history'**
+  String get srsDataSectionTitle;
+
+  /// No description provided for @srsDataSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up your SRS progress or export your answers'**
+  String get srsDataSectionSubtitle;
+
+  /// No description provided for @srsBackupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up SRS data now'**
+  String get srsBackupNow;
+
+  /// No description provided for @srsBackupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup created'**
+  String get srsBackupCreated;
+
+  /// No description provided for @srsBackupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup failed: {error}'**
+  String srsBackupFailed(Object error);
+
+  /// No description provided for @srsBackupsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No backups yet'**
+  String get srsBackupsEmpty;
+
+  /// No description provided for @srsBackupReasonManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual backup'**
+  String get srsBackupReasonManual;
+
+  /// No description provided for @srsBackupReasonPreFsrs.
+  ///
+  /// In en, this message translates to:
+  /// **'Before switching to FSRS'**
+  String get srsBackupReasonPreFsrs;
+
+  /// No description provided for @srsBackupReasonPreRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a restore'**
+  String get srsBackupReasonPreRestore;
+
+  /// No description provided for @srsBackupDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {count} questions · {algorithm}'**
+  String srsBackupDetails(String date, int count, String algorithm);
+
+  /// No description provided for @srsBackupRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get srsBackupRestore;
+
+  /// No description provided for @srsBackupRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this backup?'**
+  String get srsBackupRestoreTitle;
+
+  /// No description provided for @srsBackupRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This replaces all SRS progress on this device with the backup and switches to the algorithm it was made with. Your current state is backed up first. Reviews you did since then on another device win again at the next sync.'**
+  String get srsBackupRestoreBody;
+
+  /// No description provided for @srsBackupRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored'**
+  String get srsBackupRestored;
+
+  /// No description provided for @srsBackupDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this backup?'**
+  String get srsBackupDeleteTitle;
+
+  /// No description provided for @reviewHistoryExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export review history (CSV)'**
+  String get reviewHistoryExport;
+
+  /// No description provided for @reviewHistoryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No answers recorded yet} =1{1 answer recorded} other{{count} answers recorded}}'**
+  String reviewHistoryCount(int count);
+
+  /// No description provided for @reviewHistoryShareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus review history'**
+  String get reviewHistoryShareSubject;
+
+  /// No description provided for @statsMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get statsMemory;
+
+  /// No description provided for @statsTrueRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall on reviews (30 days)'**
+  String get statsTrueRetention;
+
+  /// No description provided for @statsAvgRetrievability.
+  ///
+  /// In en, this message translates to:
+  /// **'Average recall chance now'**
+  String get statsAvgRetrievability;
+
+  /// No description provided for @statsDueNextWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Due in the next 7 days'**
+  String get statsDueNextWeek;
+
+  /// No description provided for @statsDesiredRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Desired retention: {percent}'**
+  String statsDesiredRetention(String percent);
 }
 
 class _AppLocalizationsDelegate

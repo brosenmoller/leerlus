@@ -1,9 +1,14 @@
-﻿import 'package:flutter/foundation.dart';
+﻿import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
+import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/services/fsrs_scheduler.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 
 class SrsService {
@@ -31,6 +36,8 @@ class SrsService {
       await Hive.deleteBoxFromDisk(boxName);
       _userQuestionBox = await Hive.openBox<UserQuestionData>(boxName);
     }
+    // Every answer is logged, so the log opens with the SRS data.
+    await ReviewLogService().init();
     _initialized = true;
   }
 
@@ -217,11 +224,38 @@ class SrsService {
     enrollmentRevision.value++;
   }
 
-  /// Update user data after answering a question
+  /// The FSRS scheduler for the current settings.
+  FsrsScheduler get fsrsScheduler {
+    final settings = SettingsService();
+    return FsrsScheduler(settings.fsrsSettings,
+        maxIntervalDays: settings.srsSettings.maxIntervalDays);
+  }
+
+  /// Schedules [data] in place after an answer of [quality], with whichever
+  /// algorithm is selected. Pure apart from mutating [data], so the SRS
+  /// buttons run it on a copy to preview each grade.
+  void applyAnswer(UserQuestionData data, SrsQuality quality) {
+    final settings = SettingsService();
+    switch (settings.srsAlgorithm) {
+      case SrsAlgorithm.sm2:
+        data.updateAfterAnswer(quality, settings.srsSettings);
+      case SrsAlgorithm.fsrs:
+        fsrsScheduler.answer(data, quality);
+    }
+  }
+
+  /// Update user data after answering a question, and log the answer.
   Future<void> updateAfterAnswer(QuestionData question, SrsQuality quality) async {
     final userData = getUserData(question);
-    userData.updateAfterAnswer(quality, SettingsService().srsSettings);
+    final priorState = ReviewLogEntry.priorStateOf(userData);
+    applyAnswer(userData, quality);
     await _box.put(question.id, userData);
+    await ReviewLogService().record(
+      questionId: question.id,
+      quality: quality,
+      priorState: priorState,
+      algorithm: SettingsService().srsAlgorithm.name,
+    );
   }
 
   /// Return all questions due for review from a given list
@@ -277,11 +311,29 @@ class SrsService {
     await _box.clear();
   }
 
+  /// The box file on disk, for [SrsBackup].
+  String get boxPath => _box.path!;
+
+  /// Writes pending changes to disk, so a copy of [boxPath] is complete.
+  Future<void> flush() => _box.flush();
+
+  /// Replaces the whole box with the Hive file at [sourcePath] (a backup made
+  /// from [boxPath]) and reopens it.
+  Future<void> restoreBoxFile(String sourcePath) async {
+    final path = boxPath;
+    await _userQuestionBox.close();
+    _initialized = false;
+    await File(sourcePath).copy(path);
+    await init();
+    enrollmentRevision.value++;
+  }
+
   /// Upsert SRS data from sync, merging it against any local entry.
   ///
   /// Resolves the two orthogonal concerns separately:
-  ///  - **Review progress** (streak / ease / interval / schedule): an entry that
-  ///    has actually been reviewed always wins over a never-reviewed one; if both
+  ///  - **Review progress** (streak / ease / interval / schedule / FSRS
+  ///    state): an entry that has actually been reviewed always wins over a
+  ///    never-reviewed one; if both
   ///    (or neither) carry progress, the more recently reviewed wins. This stops a
   ///    freshly-enrolled placeholder (lastReviewed = enrollment time, streak 0,
   ///    interval 0) from clobbering a peer's real review history just because its
@@ -360,6 +412,13 @@ class SrsService {
       intervalSeconds: schedule.intervalSeconds,
       lastReviewed: schedule.lastReviewed,
       nextReview: schedule.nextReview,
+      // The FSRS state belongs to the schedule it was computed with. An entry
+      // from an older build carries none, which converts again from its SM-2
+      // fields on the next FSRS review.
+      stability: schedule.stability,
+      difficulty: schedule.difficulty,
+      fsrsState: schedule.fsrsState,
+      fsrsStep: schedule.fsrsStep,
       spacedRepetitionEnabled: enabled,
       enrollmentChangedAt: enrollmentChangedAt,
       queued: queued,

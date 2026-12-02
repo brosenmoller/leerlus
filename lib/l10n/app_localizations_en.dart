@@ -2036,4 +2036,158 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get syncErrorTimeout =>
       'Connection timed out. Make sure both devices are on the same network and try again.';
+
+  @override
+  String get srsAlgoChoice => 'Scheduling algorithm';
+
+  @override
+  String get srsAlgoSm2 => 'SM-2';
+
+  @override
+  String get srsAlgoFsrs => 'FSRS';
+
+  @override
+  String get srsAlgoSm2Desc =>
+      'The classic algorithm, tuned with the sliders below.';
+
+  @override
+  String get srsAlgoFsrsDesc =>
+      'Predicts for each question when you are about to forget it. Usually fewer reviews for the same recall.';
+
+  @override
+  String get fsrsSwitchTitle => 'Switch to FSRS?';
+
+  @override
+  String get fsrsSwitchBody =>
+      'Your progress carries over: every question keeps its due date, and FSRS takes over at its next review. A backup of your SRS data is made first, and you can switch back to SM-2 at any time.';
+
+  @override
+  String get fsrsSwitchConfirm => 'Switch';
+
+  @override
+  String get fsrsRetention => 'Desired retention';
+
+  @override
+  String get fsrsRetentionDesc =>
+      'How likely you should be to still know a question when it comes due. Higher means more reviews.';
+
+  @override
+  String get fsrsLearningSteps => 'Learning steps (minutes)';
+
+  @override
+  String get fsrsLearningStepsDesc =>
+      'Short repeats for a new question before it moves on to days, for example \"1, 10\".';
+
+  @override
+  String get fsrsRelearningSteps => 'Relearning steps (minutes)';
+
+  @override
+  String get fsrsRelearningStepsDesc =>
+      'Short repeats after you forgot a question.';
+
+  @override
+  String get fsrsStepsInvalid => 'Enter whole minutes separated by commas';
+
+  @override
+  String get fsrsParameters => 'Model parameters';
+
+  @override
+  String get fsrsParametersDesc =>
+      'Paste the 21 numbers from the optimizer to tune FSRS to your own review history. Leave empty for the defaults.';
+
+  @override
+  String get fsrsParametersDefault => 'Default';
+
+  @override
+  String get fsrsParametersCustom => 'Custom';
+
+  @override
+  String get fsrsParametersInvalid =>
+      'Expected 21 numbers within the allowed range';
+
+  @override
+  String get srsDataSectionTitle => 'Backups and review history';
+
+  @override
+  String get srsDataSectionSubtitle =>
+      'Back up your SRS progress or export your answers';
+
+  @override
+  String get srsBackupNow => 'Back up SRS data now';
+
+  @override
+  String get srsBackupCreated => 'Backup created';
+
+  @override
+  String srsBackupFailed(Object error) {
+    return 'Backup failed: $error';
+  }
+
+  @override
+  String get srsBackupsEmpty => 'No backups yet';
+
+  @override
+  String get srsBackupReasonManual => 'Manual backup';
+
+  @override
+  String get srsBackupReasonPreFsrs => 'Before switching to FSRS';
+
+  @override
+  String get srsBackupReasonPreRestore => 'Before a restore';
+
+  @override
+  String srsBackupDetails(String date, int count, String algorithm) {
+    return '$date · $count questions · $algorithm';
+  }
+
+  @override
+  String get srsBackupRestore => 'Restore';
+
+  @override
+  String get srsBackupRestoreTitle => 'Restore this backup?';
+
+  @override
+  String get srsBackupRestoreBody =>
+      'This replaces all SRS progress on this device with the backup and switches to the algorithm it was made with. Your current state is backed up first. Reviews you did since then on another device win again at the next sync.';
+
+  @override
+  String get srsBackupRestored => 'Backup restored';
+
+  @override
+  String get srsBackupDeleteTitle => 'Delete this backup?';
+
+  @override
+  String get reviewHistoryExport => 'Export review history (CSV)';
+
+  @override
+  String reviewHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count answers recorded',
+      one: '1 answer recorded',
+      zero: 'No answers recorded yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewHistoryShareSubject => 'Leerlus review history';
+
+  @override
+  String get statsMemory => 'Memory';
+
+  @override
+  String get statsTrueRetention => 'Recall on reviews (30 days)';
+
+  @override
+  String get statsAvgRetrievability => 'Average recall chance now';
+
+  @override
+  String get statsDueNextWeek => 'Due in the next 7 days';
+
+  @override
+  String statsDesiredRetention(String percent) {
+    return 'Desired retention: $percent';
+  }
 }

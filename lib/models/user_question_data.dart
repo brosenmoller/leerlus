@@ -40,6 +40,27 @@ class UserQuestionData extends HiveObject {
   @HiveField(8, defaultValue: false)
   bool queued;
 
+  // FSRS memory state (see [FsrsScheduler]). All four are null until the card
+  // is first reviewed under FSRS, and an SM-2 review clears them again, so a
+  // set value always matches [lastReviewed]. They must stay primitive: an
+  // older build skips unknown fields but would throw on an unknown type id.
+
+  /// Days until recall probability drops to 90%.
+  @HiveField(9)
+  double? stability;
+
+  /// 1 (easy) to 10 (hard).
+  @HiveField(10)
+  double? difficulty;
+
+  /// `fsrs.State.value`: 1 learning, 2 review, 3 relearning.
+  @HiveField(11)
+  int? fsrsState;
+
+  /// The (re)learning step, null in review.
+  @HiveField(12)
+  int? fsrsStep;
+
   UserQuestionData({
     required this.questionId,
     this.streak = 0,
@@ -48,6 +69,10 @@ class UserQuestionData extends HiveObject {
     this.spacedRepetitionEnabled = false,
     this.enrollmentChangedAt,
     this.queued = false,
+    this.stability,
+    this.difficulty,
+    this.fsrsState,
+    this.fsrsStep,
     DateTime? lastReviewed,
     DateTime? nextReview,
   })  : lastReviewed = lastReviewed ?? DateTime.now(),
@@ -62,9 +87,24 @@ class UserQuestionData extends HiveObject {
       spacedRepetitionEnabled: spacedRepetitionEnabled,
       enrollmentChangedAt: enrollmentChangedAt,
       queued: queued,
+      stability: stability,
+      difficulty: difficulty,
+      fsrsState: fsrsState,
+      fsrsStep: fsrsStep,
       lastReviewed: lastReviewed,
       nextReview: nextReview,
     );
+  }
+
+  /// Whether the FSRS memory state is set (see [stability]).
+  bool get hasFsrsState =>
+      stability != null && difficulty != null && fsrsState != null;
+
+  void clearFsrsState() {
+    stability = null;
+    difficulty = null;
+    fsrsState = null;
+    fsrsStep = null;
   }
 
   Duration get intervalDuration => Duration(seconds: intervalSeconds.round());
@@ -92,8 +132,10 @@ class UserQuestionData extends HiveObject {
   void updateAfterAnswer(SrsQuality quality, [SrsSettings settings = const SrsSettings()]) {
     final now = DateTime.now();
     final elapsed = now.difference(lastReviewed).inSeconds.toDouble();
-    final random = _fuzzRandom();
+    final random = math.Random(fuzzSeed);
     lastReviewed = now;
+    // The FSRS state described the card as of the previous review.
+    clearFsrsState();
     final maxSecs = settings.maxIntervalDays * _day;
 
     if (quality == SrsQuality.again) {
@@ -171,17 +213,18 @@ class UserQuestionData extends HiveObject {
     };
   }
 
-  /// Seeded from the card and its previous review, so the button preview (run
-  /// on a [copy]) and the real answer pick the same values. Not seeded by the
+  /// Fuzz seed for the next answer, used by SM-2 and FSRS alike. Seeded from
+  /// the card and its previous review, so the button preview (run on a
+  /// [copy]) and the real answer pick the same values. Not seeded by the
   /// grade: the ordering rule compares all three intervals, so each must come
   /// out the same whichever button is pressed.
-  math.Random _fuzzRandom() {
+  int get fuzzSeed {
     var hash = 0x811c9dc5;
     for (final unit
         in '$questionId|${lastReviewed.microsecondsSinceEpoch}'.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
     }
-    return math.Random(hash);
+    return hash;
   }
 
   /// Spreads intervals of 3 days or more by +-5% (at least +-1 day), so cards
@@ -198,7 +241,7 @@ class UserQuestionData extends HiveObject {
   static Duration _seconds(double secs) => Duration(seconds: secs.round());
 
   /// True once the card has been answered at least once.
-  bool get hasProgress => streak > 0 || intervalSeconds > 0;
+  bool get hasProgress => streak > 0 || intervalSeconds > 0 || hasFsrsState;
 
   bool get isDue =>
       spacedRepetitionEnabled && !queued && nextReview.isBefore(DateTime.now());
@@ -207,6 +250,7 @@ class UserQuestionData extends HiveObject {
   String toString() {
     return 'UserQuestionData(questionId: $questionId, spacedRepetitionEnabled: $spacedRepetitionEnabled, '
         'enrollmentChangedAt: $enrollmentChangedAt, queued: $queued, '
-        'streak: $streak, intervalSeconds: $intervalSeconds, nextReview: $nextReview)';
+        'streak: $streak, intervalSeconds: $intervalSeconds, '
+        'stability: $stability, difficulty: $difficulty, nextReview: $nextReview)';
   }
 }

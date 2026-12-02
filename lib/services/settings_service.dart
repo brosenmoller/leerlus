@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -45,6 +46,11 @@ class SettingsService {
     _kNewCardLimit,
     _kNewCardLimitEnabled,
     _kSessionProgressStyle,
+    _kSrsAlgorithm,
+    _kFsrsRetention,
+    _kFsrsLearningSteps,
+    _kFsrsRelearningSteps,
+    _kFsrsParameters,
   };
 
   static const localKeys = {
@@ -63,6 +69,7 @@ class SettingsService {
     _kInitialEase,
     _kHardMult,
     _kEasyBonus,
+    _kFsrsRetention,
   };
 
   /// Source of the change times; tests swap it for a fixed clock.
@@ -136,6 +143,11 @@ class SettingsService {
     }
     return changed;
   }
+
+  /// The settings box file on disk, for [SrsBackup].
+  String get boxPath => _box.path!;
+
+  Future<void> flush() => _box.flush();
 
   /// Notifier for the currently active locale. null = follow system locale.
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier(null);
@@ -229,6 +241,71 @@ class SettingsService {
     await _set(_kHardStartMin, s.hardStartMinutes);
     await _set(_kGoodStartDays, s.goodStartDays);
     await _set(_kEasyStartDays, s.easyStartDays);
+  }
+
+  // ── Scheduling algorithm and FSRS settings ───────────────────────────────
+
+  static const _kSrsAlgorithm = 'srs_algorithm';
+  static const _kFsrsRetention = 'fsrs_desired_retention';
+  // Steps and weights are stored as text so the sync merge compares them by
+  // value (a Hive list read back is a new object every time).
+  static const _kFsrsLearningSteps = 'fsrs_learning_steps';
+  static const _kFsrsRelearningSteps = 'fsrs_relearning_steps';
+  static const _kFsrsParameters = 'fsrs_parameters';
+
+  /// SM-2 until the user opts in. Stored by enum name; an unknown value falls
+  /// back to SM-2.
+  SrsAlgorithm get srsAlgorithm {
+    final name = _box.get(_kSrsAlgorithm) as String?;
+    return SrsAlgorithm.values.firstWhere(
+      (a) => a.name == name,
+      orElse: () => SrsAlgorithm.sm2,
+    );
+  }
+
+  Future<void> setSrsAlgorithm(SrsAlgorithm value) =>
+      _set(_kSrsAlgorithm, value.name);
+
+  FsrsSettings get fsrsSettings {
+    List<int> steps(String key, List<int> fallback) {
+      final text = _box.get(key) as String?;
+      return (text == null ? null : FsrsSettings.parseSteps(text)) ?? fallback;
+    }
+
+    final params = _box.get(_kFsrsParameters) as String?;
+    return FsrsSettings(
+      desiredRetention: (_box.get(_kFsrsRetention) as double?) ??
+          FsrsSettings.defaultDesiredRetention,
+      learningStepsMinutes: steps(
+          _kFsrsLearningSteps, FsrsSettings.defaultLearningStepsMinutes),
+      relearningStepsMinutes: steps(
+          _kFsrsRelearningSteps, FsrsSettings.defaultRelearningStepsMinutes),
+      parameters: params == null ? null : FsrsSettings.parseParameters(params),
+    );
+  }
+
+  Future<void> setFsrsSettings(FsrsSettings s) async {
+    await _set(_kFsrsRetention, s.desiredRetention);
+    await _set(_kFsrsLearningSteps,
+        FsrsSettings.formatSteps(s.learningStepsMinutes));
+    await _set(_kFsrsRelearningSteps,
+        FsrsSettings.formatSteps(s.relearningStepsMinutes));
+  }
+
+  /// Custom model weights from the optimizer, or null for the defaults.
+  Future<void> setFsrsParameters(List<double>? w) => _set(
+      _kFsrsParameters, w == null ? null : FsrsSettings.formatParameters(w));
+
+  /// Resets the FSRS knobs. Custom weights are kept: they come from the
+  /// user's own review history, not from a preference.
+  Future<void> resetFsrsSettings() async {
+    for (final key in [
+      _kFsrsRetention,
+      _kFsrsLearningSteps,
+      _kFsrsRelearningSteps,
+    ]) {
+      await _set(key, null);
+    }
   }
 
   // ── Default quiz language ─────────────────────────────────────────────────

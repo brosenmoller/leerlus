@@ -2047,4 +2047,159 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get syncErrorTimeout =>
       'Verbinding verlopen. Zorg dat beide apparaten op hetzelfde netwerk zitten en probeer het opnieuw.';
+
+  @override
+  String get srsAlgoChoice => 'Planningsalgoritme';
+
+  @override
+  String get srsAlgoSm2 => 'SM-2';
+
+  @override
+  String get srsAlgoFsrs => 'FSRS';
+
+  @override
+  String get srsAlgoSm2Desc =>
+      'Het klassieke algoritme, af te stellen met de schuifregelaars hieronder.';
+
+  @override
+  String get srsAlgoFsrsDesc =>
+      'Voorspelt per vraag wanneer je die bijna vergeet. Meestal minder herhalingen voor dezelfde kennis.';
+
+  @override
+  String get fsrsSwitchTitle => 'Overstappen op FSRS?';
+
+  @override
+  String get fsrsSwitchBody =>
+      'Je voortgang blijft behouden: elke vraag houdt zijn datum, en FSRS neemt het over bij de volgende herhaling. Eerst wordt een back-up van je SRS-gegevens gemaakt, en je kunt altijd terug naar SM-2.';
+
+  @override
+  String get fsrsSwitchConfirm => 'Overstappen';
+
+  @override
+  String get fsrsRetention => 'Gewenste retentie';
+
+  @override
+  String get fsrsRetentionDesc =>
+      'Hoe groot de kans moet zijn dat je een vraag nog weet als hij aan de beurt is. Hoger betekent meer herhalingen.';
+
+  @override
+  String get fsrsLearningSteps => 'Leerstappen (minuten)';
+
+  @override
+  String get fsrsLearningStepsDesc =>
+      'Korte herhalingen voor een nieuwe vraag voordat die naar dagen gaat, bijvoorbeeld \"1, 10\".';
+
+  @override
+  String get fsrsRelearningSteps => 'Herleerstappen (minuten)';
+
+  @override
+  String get fsrsRelearningStepsDesc =>
+      'Korte herhalingen nadat je een vraag vergeten bent.';
+
+  @override
+  String get fsrsStepsInvalid =>
+      'Vul hele minuten in, gescheiden door komma\'s';
+
+  @override
+  String get fsrsParameters => 'Modelparameters';
+
+  @override
+  String get fsrsParametersDesc =>
+      'Plak de 21 getallen uit de optimizer om FSRS af te stemmen op je eigen herhalingen. Laat leeg voor de standaardwaarden.';
+
+  @override
+  String get fsrsParametersDefault => 'Standaard';
+
+  @override
+  String get fsrsParametersCustom => 'Aangepast';
+
+  @override
+  String get fsrsParametersInvalid =>
+      'Verwacht 21 getallen binnen het toegestane bereik';
+
+  @override
+  String get srsDataSectionTitle => 'Back-ups en herhaalgeschiedenis';
+
+  @override
+  String get srsDataSectionSubtitle =>
+      'Maak een back-up van je SRS-voortgang of exporteer je antwoorden';
+
+  @override
+  String get srsBackupNow => 'Nu back-up maken van SRS-gegevens';
+
+  @override
+  String get srsBackupCreated => 'Back-up gemaakt';
+
+  @override
+  String srsBackupFailed(Object error) {
+    return 'Back-up mislukt: $error';
+  }
+
+  @override
+  String get srsBackupsEmpty => 'Nog geen back-ups';
+
+  @override
+  String get srsBackupReasonManual => 'Handmatige back-up';
+
+  @override
+  String get srsBackupReasonPreFsrs => 'Voor de overstap naar FSRS';
+
+  @override
+  String get srsBackupReasonPreRestore => 'Voor een herstel';
+
+  @override
+  String srsBackupDetails(String date, int count, String algorithm) {
+    return '$date · $count vragen · $algorithm';
+  }
+
+  @override
+  String get srsBackupRestore => 'Herstellen';
+
+  @override
+  String get srsBackupRestoreTitle => 'Deze back-up herstellen?';
+
+  @override
+  String get srsBackupRestoreBody =>
+      'Dit vervangt alle SRS-voortgang op dit apparaat door de back-up en schakelt naar het algoritme waarmee die gemaakt is. Eerst wordt een back-up van de huidige stand gemaakt. Herhalingen die je sindsdien op een ander apparaat deed, winnen weer bij de volgende synchronisatie.';
+
+  @override
+  String get srsBackupRestored => 'Back-up hersteld';
+
+  @override
+  String get srsBackupDeleteTitle => 'Deze back-up verwijderen?';
+
+  @override
+  String get reviewHistoryExport => 'Herhaalgeschiedenis exporteren (CSV)';
+
+  @override
+  String reviewHistoryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count antwoorden vastgelegd',
+      one: '1 antwoord vastgelegd',
+      zero: 'Nog geen antwoorden vastgelegd',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewHistoryShareSubject => 'Leerlus herhaalgeschiedenis';
+
+  @override
+  String get statsMemory => 'Geheugen';
+
+  @override
+  String get statsTrueRetention => 'Onthouden bij herhalingen (30 dagen)';
+
+  @override
+  String get statsAvgRetrievability => 'Gemiddelde kans op onthouden nu';
+
+  @override
+  String get statsDueNextWeek => 'Aan de beurt in de komende 7 dagen';
+
+  @override
+  String statsDesiredRetention(String percent) {
+    return 'Gewenste kennis: $percent';
+  }
 }

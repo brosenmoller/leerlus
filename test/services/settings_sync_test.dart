@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:hive/hive.dart';
+import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -138,6 +140,52 @@ void main() {
     expect(svc.languageCode, 'nl');
     expect(svc.localeNotifier.value?.languageCode, 'nl');
     expect(svc.sessionProgressStyle, SessionProgressStyle.values.last);
+  });
+
+  test('the algorithm and FSRS settings sync, and a reset keeps the weights',
+      () async {
+    final weights = List<double>.of(fsrs.defaultParameters)..[0] = 0.5;
+    await svc.setSrsAlgorithm(SrsAlgorithm.fsrs);
+    await svc.setFsrsSettings(const FsrsSettings(
+      desiredRetention: 0.85,
+      learningStepsMinutes: [2, 15],
+      relearningStepsMinutes: [],
+    ));
+    await svc.setFsrsParameters(weights);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    expect(svc.srsAlgorithm, SrsAlgorithm.sm2, reason: 'SM-2 by default');
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isTrue);
+    expect(svc.srsAlgorithm, SrsAlgorithm.fsrs);
+    final f = svc.fsrsSettings;
+    expect(f.desiredRetention, 0.85);
+    expect(f.learningStepsMinutes, [2, 15]);
+    expect(f.relearningStepsMinutes, isEmpty);
+    expect(f.parameters![0], 0.5);
+    expect(f.parameters!.sublist(1), fsrs.defaultParameters.sublist(1));
+
+    // A second identical merge changes nothing: the text encoding compares
+    // equal, unlike a list read back from Hive.
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isFalse);
+
+    tick();
+    await svc.resetFsrsSettings();
+    expect(svc.fsrsSettings.desiredRetention,
+        FsrsSettings.defaultDesiredRetention);
+    expect(svc.fsrsSettings.learningStepsMinutes,
+        FsrsSettings.defaultLearningStepsMinutes);
+    expect(svc.fsrsSettings.parameters, isNotNull);
+  });
+
+  test('a whole-number retention survives the JSON round trip', () async {
+    await svc.setFsrsSettings(const FsrsSettings(desiredRetention: 0.9));
+    final fromA = wire(svc.exportForSync());
+    (fromA['values'] as Map)['fsrs_desired_retention'] = 1;
+
+    await resetDevice();
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(svc.fsrsSettings.desiredRetention, isA<double>());
   });
 
   test('local settings are never exported', () async {

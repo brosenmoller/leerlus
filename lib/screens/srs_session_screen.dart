@@ -1,7 +1,9 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/models/fsrs_settings.dart' show SrsAlgorithm;
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
@@ -39,7 +41,8 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   /// Questions answered "Again" this session. They are force-carried into the
   /// continue pool: a lapsed card is only due again after a short relearn step
   /// (1 to 10 minutes), so when the session ends quickly `getDueQuestions`
-  /// would otherwise leave it out.
+  /// would otherwise leave it out. SM-2 only: FSRS's relearning steps are part
+  /// of its model, so under FSRS a lapse comes back when its step is due.
   final Set<String> _againIds = {};
 
   @override
@@ -110,7 +113,10 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
         final effective =
             quality ?? (wasCorrect ? null : SrsQuality.again);
         if (effective != null) {
-          if (effective == SrsQuality.again) _againIds.add(question.id);
+          if (effective == SrsQuality.again &&
+              SettingsService().srsAlgorithm == SrsAlgorithm.sm2) {
+            _againIds.add(question.id);
+          }
           await StatisticsService().recordSrsQuality(effective);
           await _srsService.updateAfterAnswer(question, effective);
         }

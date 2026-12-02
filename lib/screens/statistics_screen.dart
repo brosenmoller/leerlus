@@ -3,6 +3,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/models/fsrs_settings.dart';
+import 'package:leerlus/services/memory_stats.dart';
+import 'package:leerlus/services/review_log_service.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 
@@ -33,6 +37,8 @@ class StatisticsScreen extends StatelessWidget {
               _AnswerTypesCard(svc: svc, l10n: l10n, cs: cs),
               const SizedBox(height: 12),
               _SrsQualityCard(svc: svc, l10n: l10n, cs: cs),
+              const SizedBox(height: 12),
+              _MemoryCard(l10n: l10n, cs: cs),
               const SizedBox(height: 12),
               _FunFactsCard(svc: svc, l10n: l10n, cs: cs),
             ],
@@ -502,6 +508,77 @@ class _SrsQualityCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// ── Memory ─────────────────────────────────────────────────────
+
+class _MemoryCard extends StatelessWidget {
+  final AppLocalizations l10n;
+  final ColorScheme cs;
+  const _MemoryCard({required this.l10n, required this.cs});
+
+  @override
+  Widget build(BuildContext context) {
+    final srs = SrsService();
+    final stats = MemoryStats.compute(
+      cards: srs.getAllUserData(),
+      logs: ReviewLogService().entries,
+      scheduler: srs.fsrsScheduler,
+    );
+    final settings = SettingsService();
+    String pct(double? v) => v == null ? '-' : '${(v * 100).round()}%';
+
+    return Card(
+      elevation: 0,
+      color: cs.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.statsMemory,
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: cs.onSurface)),
+            const SizedBox(height: 12),
+            Row(children: [
+              _memoryChip(l10n.statsTrueRetention, pct(stats.trueRetention)),
+              _memoryChip(
+                  l10n.statsAvgRetrievability, pct(stats.averageRetrievability)),
+              _memoryChip(l10n.statsDueNextWeek, '${stats.dueNextWeek}'),
+            ]),
+            if (settings.srsAlgorithm == SrsAlgorithm.fsrs) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.statsDesiredRetention(
+                    pct(settings.fsrsSettings.desiredRetention)),
+                style: TextStyle(
+                    fontSize: 12, color: cs.onSurface.withValues(alpha: 0.6)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _memoryChip(String label, String value) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value,
+                style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: cs.onSurface)),
+            const SizedBox(height: 2),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11, color: cs.onSurface.withValues(alpha: 0.6))),
+          ],
+        ),
+      );
 }
 
 // ── Fun Facts ─────────────────────────────────────────────────

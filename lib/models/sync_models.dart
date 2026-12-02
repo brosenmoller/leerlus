@@ -86,6 +86,11 @@ List<SyncTombstone> _tombstonesFromJson(dynamic raw) =>
         .toList() ??
     const [];
 
+/// Parses a review-log heads map ({origin: seq}) defensively.
+Map<String, int> _headsFromJson(dynamic raw) =>
+    (raw as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toInt())) ??
+    const {};
+
 /// Parses a {id: isoString} map defensively.
 Map<String, String> _strMapFromJson(dynamic raw) =>
     (raw as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ??
@@ -104,6 +109,10 @@ class SyncManifest {
   /// favorited quizId -> addedAt ISO string. Empty for older clients.
   final Map<String, String> favoriteAddedAt;
 
+  /// Review-log heads ([ReviewLogService.heads]): what the sender already
+  /// holds. Empty for older clients, which then get the whole log.
+  final Map<String, int> reviewLogHeads;
+
   const SyncManifest({
     required this.folders,
     required this.quizzes,
@@ -112,6 +121,7 @@ class SyncManifest {
     required this.favoriteSyncIds,
     this.tombstones = const [],
     this.favoriteAddedAt = const {},
+    this.reviewLogHeads = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -122,6 +132,7 @@ class SyncManifest {
         'favoriteSyncIds': favoriteSyncIds,
         'tombstones': tombstones.map((e) => e.toJson()).toList(),
         'favoriteAddedAt': favoriteAddedAt,
+        'reviewLogHeads': reviewLogHeads,
       };
 
   factory SyncManifest.fromJson(Map<String, dynamic> json) => SyncManifest(
@@ -139,6 +150,7 @@ class SyncManifest {
             (json['favoriteSyncIds'] as List).map((e) => e as String).toList(),
         tombstones: _tombstonesFromJson(json['tombstones']),
         favoriteAddedAt: _strMapFromJson(json['favoriteAddedAt']),
+        reviewLogHeads: _headsFromJson(json['reviewLogHeads']),
       );
 }
 
@@ -163,6 +175,14 @@ class SyncPayload {
   /// favorited quizId -> addedAt ISO string. Empty for older clients.
   final Map<String, String> favoriteAddedAt;
 
+  /// Review-log entries the receiver lacks ([ReviewLogService.exportSince]).
+  /// Empty for older clients.
+  final List<Map<String, dynamic>> reviewLogs;
+
+  /// The sender's review-log heads, so the receiver can answer with only what
+  /// the sender lacks. Empty for older clients.
+  final Map<String, int> reviewLogHeads;
+
   const SyncPayload({
     required this.folders,
     required this.quizzes,
@@ -175,6 +195,8 @@ class SyncPayload {
     this.settingsData,
     this.tombstones = const [],
     this.favoriteAddedAt = const {},
+    this.reviewLogs = const [],
+    this.reviewLogHeads = const {},
   });
 
   Map<String, dynamic> toJson() => {
@@ -189,6 +211,8 @@ class SyncPayload {
         if (settingsData != null) 'settingsData': settingsData,
         'tombstones': tombstones.map((e) => e.toJson()).toList(),
         'favoriteAddedAt': favoriteAddedAt,
+        'reviewLogs': reviewLogs,
+        'reviewLogHeads': reviewLogHeads,
       };
 
   factory SyncPayload.fromJson(Map<String, dynamic> json) => SyncPayload(
@@ -219,6 +243,11 @@ class SyncPayload {
             : null,
         tombstones: _tombstonesFromJson(json['tombstones']),
         favoriteAddedAt: _strMapFromJson(json['favoriteAddedAt']),
+        reviewLogs: (json['reviewLogs'] as List?)
+                ?.map((e) => Map<String, dynamic>.from(e as Map))
+                .toList() ??
+            const [],
+        reviewLogHeads: _headsFromJson(json['reviewLogHeads']),
       );
 }
 
