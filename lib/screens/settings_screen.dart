@@ -5,6 +5,7 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:leerlus/screens/content_management_screen.dart';
 import 'package:leerlus/screens/srs_settings_sections.dart';
 import 'package:leerlus/screens/sync_screen.dart';
@@ -51,10 +52,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _defaultLangController;
   final FocusNode _defaultLangFocusNode = FocusNode();
   String? _defaultLangCode;
+  String? _version;
 
   @override
   void initState() {
     super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _version = info.version);
+    });
     _srs = _settings.srsSettings;
     _algorithm = _settings.srsAlgorithm;
     _streakEnabled = _streak.streakEnabled;
@@ -896,6 +901,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                   },
                 ),
+
+                // ── Version ──────────────────────────────────────────
+                if (_version != null) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    l10n.settingsVersion(_version!),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
               ],
             ),
           ),

@@ -19,6 +19,12 @@
   "settingsResetSrsDialogTitle": "Reset SRS Data",
   "settingsResetSrsDialogContent": "Are you sure you want to reset all SRS data? This cannot be undone.",
   "settingsResetSrsSuccess": "All SRS data reset",
+  "settingsVersion": "Version {version}",
+  "@settingsVersion": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
   "settingsLanguage": "Language",
   "settingsLanguageSystem": "System default",
   "settingsLanguageEnglish": "English",

@@ -188,6 +188,12 @@ abstract class AppLocalizations {
   /// **'All SRS data reset'**
   String get settingsResetSrsSuccess;
 
+  /// No description provided for @settingsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String settingsVersion(String version);
+
   /// No description provided for @settingsLanguage.
   ///
   /// In en, this message translates to:

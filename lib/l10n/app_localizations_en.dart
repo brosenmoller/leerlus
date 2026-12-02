@@ -55,6 +55,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsResetSrsSuccess => 'All SRS data reset';
 
   @override
+  String settingsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
   String get settingsLanguage => 'Language';
 
   @override

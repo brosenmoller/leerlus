@@ -19,6 +19,7 @@
   "settingsResetSrsDialogTitle": "SRS-gegevens resetten",
   "settingsResetSrsDialogContent": "Weet je zeker dat je alle SRS-gegevens wilt resetten? Dit kan niet ongedaan worden gemaakt.",
   "settingsResetSrsSuccess": "Alle SRS-gegevens gereset",
+  "settingsVersion": "Versie {version}",
   "settingsLanguage": "Taal",
   "settingsLanguageSystem": "Systeemstandaard",
   "settingsLanguageEnglish": "Engels",
