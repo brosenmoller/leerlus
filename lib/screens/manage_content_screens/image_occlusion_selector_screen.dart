@@ -27,12 +27,11 @@ class _PerImageState {
   Offset? firstHighlightCorner;
   int? selectedHideIndex;
   int? selectedHighlightIndex;
-  bool isDirty;
+  bool isDirty = false;
 
   _PerImageState({
     required this.hiddenPolygons,
     required this.highlights,
-    this.isDirty = false,
   });
 }
 

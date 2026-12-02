@@ -375,18 +375,18 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   void dispose() {
     _questionController.dispose();
     _explanationController.dispose();
-    for (final c in _optionControllers) c.dispose();
-    for (final c in _acceptedAnswerControllers) c.dispose();
+    for (final c in _optionControllers) { c.dispose(); }
+    for (final c in _acceptedAnswerControllers) { c.dispose(); }
     _flashcardFrontTextController.dispose();
     _flashcardBackTextController.dispose();
-    for (final c in _sortingControllers) c.dispose();
-    for (final c in _setControllers) c.dispose();
+    for (final c in _sortingControllers) { c.dispose(); }
+    for (final c in _setControllers) { c.dispose(); }
     _questionFocusNode.dispose();
     _explanationFocusNode.dispose();
-    for (final fn in _optionFocusNodes) fn.dispose();
-    for (final fn in _acceptedAnswerFocusNodes) fn.dispose();
-    for (final fn in _sortingFocusNodes) fn.dispose();
-    for (final fn in _setFocusNodes) fn.dispose();
+    for (final fn in _optionFocusNodes) { fn.dispose(); }
+    for (final fn in _acceptedAnswerFocusNodes) { fn.dispose(); }
+    for (final fn in _sortingFocusNodes) { fn.dispose(); }
+    for (final fn in _setFocusNodes) { fn.dispose(); }
     _flashcardFrontFocusNode.dispose();
     _flashcardBackFocusNode.dispose();
     super.dispose();
@@ -762,9 +762,14 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   /// Every image path the form still points at, so an image dropped from one
   /// slot isn't deleted while another slot (or the other flashcard side, or a
   /// duplicate variant) still shows it.
+  // `if` elements instead of `?x`: build_runner's bundled analyzer can't parse
+  // null-aware elements, and it scans every file.
   Set<String> get _pathsStillInForm => {
+        // ignore: use_null_aware_elements
         if (_imagePath != null) _imagePath!,
+        // ignore: use_null_aware_elements
         if (_flashcardFrontImagePath != null) _flashcardFrontImagePath!,
+        // ignore: use_null_aware_elements
         if (_flashcardBackImagePath != null) _flashcardBackImagePath!,
         ..._imagePathVariants,
       };
@@ -989,6 +994,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     // The switch keeps at most carryImage; everything else the old type held is
     // being dropped and gets the same treatment as the X button.
     final droppedPaths = _pathsStillInForm
+        // ignore: use_null_aware_elements
         .difference({if (carryImage != null) carryImage});
 
     final newOcclusion = _remapOcclusionForTypeSwitch(newType, carryImage);
@@ -1107,6 +1113,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         singleImagePath = await _pickerKey.currentState
             ?.applyAutoName('question_$questionText') ?? _imagePath;
       }
+      if (!mounted) return;
       if (_selectedImageAreas.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n.pleaseDefineClickArea)));
@@ -1135,6 +1142,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       } else {
         resolvedBackImagePath = _flashcardBackImagePath;
       }
+      if (!mounted) return;
 
       if (frontText.isEmpty && (resolvedFrontImagePath == null || resolvedFrontImagePath.isEmpty)) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1338,6 +1346,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     } else {
       backImagePath = _flashcardBackImagePath;
     }
+    if (!mounted) return;
 
     if (frontText.isEmpty && (frontImagePath == null || frontImagePath.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(

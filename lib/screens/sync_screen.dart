@@ -58,10 +58,12 @@ class _SyncScreenState extends State<SyncScreen> {
       }
     });
     _acceptorDoneSub = _syncService.acceptorSyncComplete.listen((result) {
-      if (mounted) setState(() {
-        _state = _SyncState.done;
-        _result = result;
-      });
+      if (mounted) {
+        setState(() {
+          _state = _SyncState.done;
+          _result = result;
+        });
+      }
     });
     _checkPermissionAndInit();
   }
@@ -124,10 +126,12 @@ class _SyncScreenState extends State<SyncScreen> {
       await _syncService.startDiscovery(deviceName);
       if (mounted) setState(() => _peers = _syncService.discovery.currentPeers);
     } catch (e) {
-      if (mounted) setState(() {
-        _setupError = true;
-        _setupErrorMessage = e.toString();
-      });
+      if (mounted) {
+        setState(() {
+          _setupError = true;
+          _setupErrorMessage = e.toString();
+        });
+      }
     }
   }
 

@@ -330,7 +330,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ];
 
 
-  Future<void> _confirmWipe(BuildContext context) async {
+  Future<void> _confirmWipe() async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -385,7 +385,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 // ── Language ──────────────────────────────────────────
                 DropdownButtonFormField<String?>(
-                  value: _settings.languageCode,
+                  initialValue: _settings.languageCode,
                   decoration: InputDecoration(
                     labelText: l10n.settingsLanguage,
                     border: const OutlineInputBorder(),
@@ -461,7 +461,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                 // ── Session progress indicator ────────────────────────
                 DropdownButtonFormField<SessionProgressStyle>(
-                  value: _progressStyle,
+                  initialValue: _progressStyle,
                   decoration: InputDecoration(
                     labelText: l10n.settingsSessionProgress,
                     helperText: l10n.settingsSessionProgressSubtitle,
@@ -531,7 +531,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       textStyle: const TextStyle(fontSize: 18),
                     ),
-                    onPressed: () => _confirmWipe(context),
+                    onPressed: _confirmWipe,
                   ),
                   const Divider(),
                 ],
@@ -570,7 +570,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             onChanged: (v) async {
                               if (v) {
                                 final result = await _notifs.ensurePermission();
-                                if (!mounted) return;
+                                if (!context.mounted) return;
                                 if (result == NotifPermission.permanentlyDenied) {
                                   await _showNotifBlockedDialog();
                                   return;
@@ -861,7 +861,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                     if (confirm == true) {
                       await _srsService.resetAll();
-                      if (mounted) {
+                      if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(content: Text(l10n.settingsResetSrsSuccess)),
                         );

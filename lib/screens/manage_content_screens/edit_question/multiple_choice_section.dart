@@ -49,68 +49,72 @@ class MultipleChoiceSection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
 
-        ...optionControllers.asMap().entries.map((e) {
-          final i = e.key;
-          final isCorrect = correctIndices.contains(i);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                if (multipleCorrectEnabled)
-                  Checkbox(
-                    value: isCorrect,
-                    onChanged: (checked) {
-                      final updated = Set<int>.from(correctIndices);
-                      if (checked!) {
-                        updated.add(i);
-                      } else if (updated.length > 1) {
-                        updated.remove(i);
-                      }
-                      onCorrectIndicesChanged(updated);
-                    },
-                  )
-                else
-                  Radio<int>(
-                    value: i,
-                    groupValue: correctIndices.isEmpty ? -1 : correctIndices.first,
-                    onChanged: (v) => onCorrectIndicesChanged({v!}),
+        RadioGroup<int>(
+          groupValue: correctIndices.isEmpty ? null : correctIndices.first,
+          onChanged: (v) { if (v != null) onCorrectIndicesChanged({v}); },
+          child: Column(
+            children: [
+              ...optionControllers.asMap().entries.map((e) {
+                final i = e.key;
+                final isCorrect = correctIndices.contains(i);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      if (multipleCorrectEnabled)
+                        Checkbox(
+                          value: isCorrect,
+                          onChanged: (checked) {
+                            final updated = Set<int>.from(correctIndices);
+                            if (checked!) {
+                              updated.add(i);
+                            } else if (updated.length > 1) {
+                              updated.remove(i);
+                            }
+                            onCorrectIndicesChanged(updated);
+                          },
+                        )
+                      else
+                        Radio<int>(value: i),
+                      Expanded(
+                        child: TextFormField(
+                          controller: e.value,
+                          focusNode: focusNodes[i],
+                          onTap: collapseSelectionOnTap(e.value),
+                          decoration: InputDecoration(
+                            labelText: l10n.optionN(i + 1),
+                            border: const OutlineInputBorder(),
+                            fillColor: isCorrect ? Colors.green.withValues(alpha: 0.1) : null,
+                            filled: isCorrect,
+                          ),
+                          validator: (v) {
+                            if (v!.trim().isEmpty) return l10n.required;
+                            final trimmed = v.trim().toLowerCase();
+                            for (int j = 0; j < optionControllers.length; j++) {
+                              if (j != i &&
+                                  optionControllers[j].text.trim().toLowerCase() ==
+                                      trimmed) {
+                                return l10n.duplicateOption;
+                              }
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          Icons.remove_circle_outline,
+                          color: canRemove ? Colors.red : Colors.grey,
+                        ),
+                        onPressed: canRemove ? () => onRemoveOption(i) : null,
+                      ),
+                    ],
                   ),
-                Expanded(
-                  child: TextFormField(
-                    controller: e.value,
-                    focusNode: focusNodes[i],
-                    onTap: collapseSelectionOnTap(e.value),
-                    decoration: InputDecoration(
-                      labelText: l10n.optionN(i + 1),
-                      border: const OutlineInputBorder(),
-                      fillColor: isCorrect ? Colors.green.withValues(alpha: 0.1) : null,
-                      filled: isCorrect,
-                    ),
-                    validator: (v) {
-                      if (v!.trim().isEmpty) return l10n.required;
-                      final trimmed = v.trim().toLowerCase();
-                      for (int j = 0; j < optionControllers.length; j++) {
-                        if (j != i &&
-                            optionControllers[j].text.trim().toLowerCase() ==
-                                trimmed) {
-                          return l10n.duplicateOption;
-                        }
-                      }
-                      return null;
-                    },
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.remove_circle_outline,
-                    color: canRemove ? Colors.red : Colors.grey,
-                  ),
-                  onPressed: canRemove ? () => onRemoveOption(i) : null,
-                ),
-              ],
-            ),
-          );
-        }),
+                );
+              }),
+            ],
+          ),
+        ),
 
         TextButton.icon(
           onPressed: onAddOption,

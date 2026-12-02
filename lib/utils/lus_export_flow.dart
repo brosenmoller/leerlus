@@ -53,6 +53,10 @@ Future<void> runLusExport(
     // 2. Start the cancellable background encode and await it behind a
     //    debounced progress dialog.
     final encode = await startEncode();
+    if (!context.mounted) {
+      encode.cancel();
+      return;
+    }
     var cancelled = false;
 
     Uint8List bytes;
@@ -82,10 +86,10 @@ Future<void> runLusExport(
         SnackBar(content: Text(l10n.exportedTo(file.path))),
       );
     } else {
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/zip')],
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/zip')],
         subject: shareSubject,
-      );
+      ));
     }
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.exportFailed(e))));
@@ -170,6 +174,10 @@ Future<void> runLusImport(
     if (!context.mounted) return;
 
     final import = await startImport(bytes, updateExisting: updateExisting);
+    if (!context.mounted) {
+      import.cancel();
+      return;
+    }
     var cancelled = false;
 
     ImportResult result;

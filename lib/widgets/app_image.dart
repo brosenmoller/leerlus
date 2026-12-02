@@ -10,7 +10,7 @@ Future<double> resolveImageAspectRatio(String path) {
   listener = ImageStreamListener((info, _) {
     completer.complete(info.image.width / info.image.height);
     stream.removeListener(listener);
-  }, onError: (_, __) {
+  }, onError: (_, _) {
     if (!completer.isCompleted) completer.complete(16 / 9);
     stream.removeListener(listener);
   });
@@ -39,7 +39,7 @@ class AppImage extends StatelessWidget {
     if (path == null) return const SizedBox.shrink();
 
     final fallback = errorBuilder ??
-            (_, __, ___) => const Icon(Icons.broken_image);
+            (_, _, _) => const Icon(Icons.broken_image);
 
     // Built through imageProviderFor so the widget and evictImageCache derive
     // the exact same cache key — otherwise an eviction can miss the entry the

@@ -36,29 +36,29 @@ class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
       canPop: _allowPop || !widget.hasChanges,
       onPopInvokedWithResult: (bool didPop, Object? result) {
         if (didPop) return;
-        _promptDiscard(context);
+        _promptDiscard();
       },
       child: widget.child,
     );
   }
 
-  Future<void> _promptDiscard(BuildContext context) async {
+  Future<void> _promptDiscard() async {
     final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text(l10n.discardChangesTitle),
         content: Text(widget.message ?? l10n.discardChangesDefault),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(l10n.keepEditing),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: Colors.red.shade700,
             ),
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(l10n.discard),
           ),
         ],
@@ -66,7 +66,7 @@ class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
     );
     if ((confirmed ?? false) && mounted) {
       setState(() => _allowPop = true);
-      if (mounted) Navigator.of(context).pop();
+      Navigator.of(context).pop();
     }
   }
 }

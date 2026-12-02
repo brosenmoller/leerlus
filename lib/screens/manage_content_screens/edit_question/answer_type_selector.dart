@@ -40,7 +40,7 @@ class AnswerTypeSelector extends StatelessWidget {
         }
 
         return DropdownButtonFormField<String>(
-          value: selected,
+          initialValue: selected,
           decoration: InputDecoration(
             labelText: l10n.answerTypeLabel,
             border: const OutlineInputBorder(),
