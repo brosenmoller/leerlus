@@ -144,9 +144,9 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                         ? null
                         : () => widget.onAnswered(false),
                     icon: const Icon(Icons.close, color: Colors.red),
-                    label: const Text(
-                      'Incorrect',
-                      style: TextStyle(color: Colors.red),
+                    label: Text(
+                      l10n.flashcardIncorrect,
+                      style: const TextStyle(color: Colors.red),
                     ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Colors.red),

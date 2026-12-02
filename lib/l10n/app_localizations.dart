@@ -2816,6 +2816,12 @@ abstract class AppLocalizations {
   /// **'Correct'**
   String get flashcardCorrect;
 
+  /// No description provided for @flashcardIncorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect'**
+  String get flashcardIncorrect;
+
   /// No description provided for @flashcardFlip.
   ///
   /// In en, this message translates to:

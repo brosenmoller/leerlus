@@ -753,6 +753,7 @@
   "flashcardFront": "Voorkant",
   "flashcardBack": "Achterkant",
   "flashcardCorrect": "Goed",
+  "flashcardIncorrect": "Fout",
   "flashcardFlip": "Kaart omdraaien",
   "imageClickNoImage": "Deze vraag heeft geen afbeelding",
   "imagePickerNew": "Nieuwe afbeelding",

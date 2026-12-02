@@ -1768,6 +1768,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get flashcardCorrect => 'Correct';
 
   @override
+  String get flashcardIncorrect => 'Incorrect';
+
+  @override
   String get flashcardFlip => 'Flip card';
 
   @override

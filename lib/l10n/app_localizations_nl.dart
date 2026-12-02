@@ -1775,6 +1775,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get flashcardCorrect => 'Goed';
 
   @override
+  String get flashcardIncorrect => 'Fout';
+
+  @override
   String get flashcardFlip => 'Kaart omdraaien';
 
   @override

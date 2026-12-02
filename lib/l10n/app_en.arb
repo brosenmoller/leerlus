@@ -883,6 +883,7 @@
   "flashcardFront": "Front",
   "flashcardBack": "Back",
   "flashcardCorrect": "Correct",
+  "flashcardIncorrect": "Incorrect",
   "flashcardFlip": "Flip card",
   "imageClickNoImage": "No image set for this question.",
   "imagePickerNew": "New image",
