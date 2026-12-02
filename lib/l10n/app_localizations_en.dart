@@ -2188,4 +2188,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String statsDesiredRetention(String percent) {
     return 'Desired retention: $percent';
   }
+
+  @override
+  String get settingsTypoTolerance => 'Typo tolerance';
+
+  @override
+  String get settingsTypoToleranceOff => 'Off';
+
+  @override
+  String settingsTypoToleranceValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsTypoToleranceDesc =>
+      'How many characters a typed answer may be off. You are shown the typo and decide whether it counts as correct.';
+
+  @override
+  String get typoDialogTitle => 'Typo?';
+
+  @override
+  String get typoDialogBody => 'Your answer is right apart from a typo.';
+
+  @override
+  String get typoYouTyped => 'You typed';
+
+  @override
+  String get typoCorrection => 'Correct';
+
+  @override
+  String get typoMarkCorrect => 'Mark correct';
+
+  @override
+  String get typoMarkIncorrect => 'Mark incorrect';
 }

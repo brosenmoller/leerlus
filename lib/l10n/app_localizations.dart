@@ -3439,6 +3439,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Desired retention: {percent}'**
   String statsDesiredRetention(String percent);
+
+  /// No description provided for @settingsTypoTolerance.
+  ///
+  /// In en, this message translates to:
+  /// **'Typo tolerance'**
+  String get settingsTypoTolerance;
+
+  /// No description provided for @settingsTypoToleranceOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsTypoToleranceOff;
+
+  /// No description provided for @settingsTypoToleranceValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character} other{{count} characters}}'**
+  String settingsTypoToleranceValue(int count);
+
+  /// No description provided for @settingsTypoToleranceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'How many characters a typed answer may be off. You are shown the typo and decide whether it counts as correct.'**
+  String get settingsTypoToleranceDesc;
+
+  /// No description provided for @typoDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Typo?'**
+  String get typoDialogTitle;
+
+  /// No description provided for @typoDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your answer is right apart from a typo.'**
+  String get typoDialogBody;
+
+  /// No description provided for @typoYouTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'You typed'**
+  String get typoYouTyped;
+
+  /// No description provided for @typoCorrection.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct'**
+  String get typoCorrection;
+
+  /// No description provided for @typoMarkCorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark correct'**
+  String get typoMarkCorrect;
+
+  /// No description provided for @typoMarkIncorrect.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark incorrect'**
+  String get typoMarkIncorrect;
 }
 
 class _AppLocalizationsDelegate

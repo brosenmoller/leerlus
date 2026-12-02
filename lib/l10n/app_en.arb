@@ -1072,5 +1072,16 @@
   "statsAvgRetrievability": "Average recall chance now",
   "statsDueNextWeek": "Due in the next 7 days",
   "statsDesiredRetention": "Desired retention: {percent}",
-  "@statsDesiredRetention": {"placeholders": {"percent": {"type": "String"}}}
+  "@statsDesiredRetention": {"placeholders": {"percent": {"type": "String"}}},
+  "settingsTypoTolerance": "Typo tolerance",
+  "settingsTypoToleranceOff": "Off",
+  "settingsTypoToleranceValue": "{count, plural, =1{1 character} other{{count} characters}}",
+  "@settingsTypoToleranceValue": {"placeholders": {"count": {"type": "int"}}},
+  "settingsTypoToleranceDesc": "How many characters a typed answer may be off. You are shown the typo and decide whether it counts as correct.",
+  "typoDialogTitle": "Typo?",
+  "typoDialogBody": "Your answer is right apart from a typo.",
+  "typoYouTyped": "You typed",
+  "typoCorrection": "Correct",
+  "typoMarkCorrect": "Mark correct",
+  "typoMarkIncorrect": "Mark incorrect"
 }

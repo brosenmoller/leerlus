@@ -2200,4 +2200,43 @@ class AppLocalizationsNl extends AppLocalizations {
   String statsDesiredRetention(String percent) {
     return 'Gewenste kennis: $percent';
   }
+
+  @override
+  String get settingsTypoTolerance => 'Typfouttolerantie';
+
+  @override
+  String get settingsTypoToleranceOff => 'Uit';
+
+  @override
+  String settingsTypoToleranceValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tekens',
+      one: '1 teken',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsTypoToleranceDesc =>
+      'Hoeveel tekens een getypt antwoord ernaast mag zitten. Je ziet de typfout en beslist zelf of hij goed telt.';
+
+  @override
+  String get typoDialogTitle => 'Typfout?';
+
+  @override
+  String get typoDialogBody => 'Je antwoord is goed, op een typfout na.';
+
+  @override
+  String get typoYouTyped => 'Jij typte';
+
+  @override
+  String get typoCorrection => 'Goed';
+
+  @override
+  String get typoMarkCorrect => 'Goed rekenen';
+
+  @override
+  String get typoMarkIncorrect => 'Fout rekenen';
 }

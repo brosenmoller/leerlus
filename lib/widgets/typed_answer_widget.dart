@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/widgets/typo_dialog.dart';
 
 class TypedAnswerWidget extends StatefulWidget {
   final QuestionData question;
@@ -27,6 +29,9 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
   late final FocusNode _focusNode;
   bool _submitted = false;
 
+  // Accepted with a typo: the correct answer is still shown underneath.
+  bool _hadTypo = false;
+
   @override
   void initState() {
     super.initState();
@@ -43,12 +48,21 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (widget.locked || _submitted) return;
-    final isCorrect = widget.question.typedAnswerConfig!.isCorrect(
-      _controller.text,
-    );
+    final config = widget.question.typedAnswerConfig!;
     setState(() => _submitted = true);
+    var isCorrect = config.isCorrect(_controller.text);
+    if (!isCorrect) {
+      final typo =
+          config.typoMatch(_controller.text, SettingsService().typoTolerance);
+      if (typo != null) {
+        _focusNode.unfocus();
+        isCorrect = await confirmTypos(context, [typo]);
+        if (!mounted) return;
+        _hadTypo = isCorrect;
+      }
+    }
     widget.onAnswered(isCorrect);
   }
 
@@ -116,7 +130,7 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
                           : null,
                     ),
                   ),
-                  if (answered && !isCorrect) ...[
+                  if (answered && (!isCorrect || _hadTypo)) ...[
                     const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

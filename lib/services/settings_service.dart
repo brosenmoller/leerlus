@@ -43,6 +43,7 @@ class SettingsService {
     _kEasyStartDays,
     _kDefaultQuizLang,
     _kAnimationsEnabled,
+    _kTypoTolerance,
     _kSrsBatchSize,
     _kNewCardLimit,
     _kNewCardLimitEnabled,
@@ -342,6 +343,18 @@ class SettingsService {
 
   Future<void> setAnimationsEnabled(bool value) =>
       _set(_kAnimationsEnabled, value);
+
+  // ── Typo tolerance ───────────────────────────────────────────────────────
+
+  static const _kTypoTolerance = 'typo_tolerance';
+  static const defaultTypoTolerance = 2;
+
+  /// How many characters a typed, set or sorting answer may be off and still
+  /// be offered as correct (the user confirms each such typo). 0 = exact only.
+  int get typoTolerance =>
+      (_box.get(_kTypoTolerance) as int?) ?? defaultTypoTolerance;
+
+  Future<void> setTypoTolerance(int value) => _set(_kTypoTolerance, value);
 
   // ── Quick review (bite-size SRS sessions) ────────────────────────────────
 

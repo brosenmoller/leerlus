@@ -42,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notifsVibration;
   late bool _animationsEnabled;
   late SessionProgressStyle _progressStyle;
+  late int _typoTolerance;
 
   /// Quick-review batch size; 0 means unlimited (feature off).
   late int _batchSize;
@@ -63,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notifsVibration = _streak.notifsVibration;
     _animationsEnabled = _settings.animationsEnabled;
     _progressStyle = _settings.sessionProgressStyle;
+    _typoTolerance = _settings.typoTolerance;
     _batchSize = _settings.srsBatchSize;
     _newCardLimitEnabled = _settings.newCardLimitEnabled;
     _newCardLimit = _settings.srsNewCardLimit;
@@ -711,6 +713,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ],
+                  ),
+                ),
+
+                // ── Typo tolerance ───────────────────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: SettingsSliderRow(
+                      key: ValueKey('typo_$_typoTolerance'),
+                      label: l10n.settingsTypoTolerance,
+                      initialValue: _typoTolerance.toDouble(),
+                      min: 0,
+                      max: 5,
+                      divisions: 5,
+                      formatValue: (v) => v.round() == 0
+                          ? l10n.settingsTypoToleranceOff
+                          : l10n.settingsTypoToleranceValue(v.round()),
+                      description: l10n.settingsTypoToleranceDesc,
+                      onChangeEnd: (v) async {
+                        setState(() => _typoTolerance = v.round());
+                        await _settings.setTypoTolerance(_typoTolerance);
+                      },
+                    ),
                   ),
                 ),
 

@@ -1,4 +1,7 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:leerlus/utils/typo_match.dart';
 
 class ImageClickConfig {
   /// List of polygons. Each polygon is a list of normalized (0.0–1.0) points.
@@ -179,18 +182,30 @@ class SortingConfig {
     ];
   }
 
-  static String _normalize(String text) {
-    return text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-  }
-
   /// All accepted spellings for slot [i] (canonical item first).
   List<String> formsAt(int i) => [items[i], ...alternatives[i]];
 
   /// Whether [input] matches the item at position [i] (normalized, so
   /// case- and punctuation-insensitive), taking alternatives into account.
   bool matchesAt(int i, String input) {
-    final norm = _normalize(input);
-    return formsAt(i).any((f) => _normalize(f) == norm);
+    final norm = normalizeAnswer(input);
+    return formsAt(i).any((f) => normalizeAnswer(f) == norm);
+  }
+
+  /// The typo that makes [input] match position [i], or null when it matches
+  /// exactly or not at all. An input at least as close to another position's
+  /// item is an ordering mistake rather than a slip, so it never counts.
+  TypoMatch? typoAt(int i, String input, int tolerance) {
+    if (tolerance <= 0 || matchesAt(i, input)) return null;
+    final typo = closestTypo(input, formsAt(i), tolerance);
+    if (typo == null) return null;
+    for (var k = 0; k < items.length; k++) {
+      if (k == i) continue;
+      if (formsAt(k).any((f) => answerDistance(input, f) < typo.distance)) {
+        return null;
+      }
+    }
+    return typo;
   }
 
   factory SortingConfig.fromJson(Map<String, dynamic> json) {
@@ -227,6 +242,37 @@ class SetAnswerGroup {
   List<String> get forms => [canonical, ...alternatives];
 }
 
+/// The result of [SetConfig.grade]: per entry the slot it claimed (if any)
+/// and, when it only matched thanks to the typo tolerance, that typo.
+class SetGrade {
+  final List<SetAnswerGroup> _groups;
+  final List<int?> slots;
+  final List<TypoMatch?> typos;
+
+  SetGrade._(this._groups, this.slots, this.typos);
+
+  /// The canonical answer entry [i] claimed, or null when it is wrong.
+  String? matchAt(int i) =>
+      slots[i] == null ? null : _groups[slots[i]!].canonical;
+
+  /// Canonical answers no entry claimed, in slot order.
+  List<String> get missed => [
+        for (var g = 0; g < _groups.length; g++)
+          if (!slots.contains(g)) _groups[g].canonical,
+      ];
+
+  List<TypoMatch> get typoMatches => typos.whereType<TypoMatch>().toList();
+
+  bool get allCorrect => missed.isEmpty && slots.every((s) => s != null);
+
+  /// This grade with every typo match turned down.
+  SetGrade withoutTypos() => SetGrade._(
+        _groups,
+        [for (var i = 0; i < slots.length; i++) typos[i] == null ? slots[i] : null],
+        List.filled(typos.length, null),
+      );
+}
+
 class SetConfig {
   /// Canonical answers (one per required slot), shown as the "correct" answer.
   final List<String> answers;
@@ -254,19 +300,51 @@ class SetConfig {
           SetAnswerGroup(canonical: answers[i], alternatives: alternatives[i]),
       ];
 
-  static String _normalize(String text) {
-    return text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-  }
+  /// Grades [entries] against the slots, each slot claimable once. Exact
+  /// matches claim first; an entry left over may then claim a free slot it is
+  /// a forgivable typo of, but only when no slot at all (claimed ones
+  /// included) is closer, so a typo of an answer already given never steals
+  /// a different slot.
+  SetGrade grade(List<String> entries, int tolerance) {
+    final groups = this.groups;
+    final slots = List<int?>.filled(entries.length, null);
+    final typos = List<TypoMatch?>.filled(entries.length, null);
+    final claimed = List.filled(groups.length, false);
 
-  /// Returns the canonical answer whose accepted forms match [input], or null
-  /// if none. Removes the matched group from [remaining] so each slot can only
-  /// be claimed once per submission.
-  static String? claimMatch(String input, List<SetAnswerGroup> remaining) {
-    final norm = _normalize(input);
-    final idx = remaining
-        .indexWhere((g) => g.forms.any((f) => _normalize(f) == norm));
-    if (idx == -1) return null;
-    return remaining.removeAt(idx).canonical;
+    for (var e = 0; e < entries.length; e++) {
+      final norm = normalizeAnswer(entries[e]);
+      for (var g = 0; g < groups.length; g++) {
+        if (!claimed[g] &&
+            groups[g].forms.any((f) => normalizeAnswer(f) == norm)) {
+          claimed[g] = true;
+          slots[e] = g;
+          break;
+        }
+      }
+    }
+
+    if (tolerance > 0) {
+      for (var e = 0; e < entries.length; e++) {
+        if (slots[e] != null) continue;
+        final distances = [
+          for (final g in groups)
+            g.forms.map((f) => answerDistance(entries[e], f)).reduce(min),
+        ];
+        if (distances.isEmpty) continue;
+        final nearest = distances.reduce(min);
+        for (var g = 0; g < groups.length; g++) {
+          if (claimed[g] || distances[g] != nearest) continue;
+          final typo = closestTypo(entries[e], groups[g].forms, tolerance);
+          if (typo == null) continue;
+          claimed[g] = true;
+          slots[e] = g;
+          typos[e] = typo;
+          break;
+        }
+      }
+    }
+
+    return SetGrade._(groups, slots, typos);
   }
 
   factory SetConfig.fromJson(Map<String, dynamic> json) {
@@ -294,18 +372,14 @@ class TypedAnswerConfig {
   });
 
   bool isCorrect(String input) {
-    String normalize(String text) {
-      return text
-          .toLowerCase()
-          .replaceAll(RegExp(r'[^a-z0-9]'), '');
-    }
-
-    final normalizedInput = normalize(input);
-
-    return acceptedAnswers
-        .map((a) => normalize(a))
-        .contains(normalizedInput);
+    final normalizedInput = normalizeAnswer(input);
+    return acceptedAnswers.any((a) => normalizeAnswer(a) == normalizedInput);
   }
+
+  /// The typo that makes [input] an accepted answer, or null when it is
+  /// exactly right or too far off.
+  TypoMatch? typoMatch(String input, int tolerance) =>
+      tolerance <= 0 ? null : closestTypo(input, acceptedAnswers, tolerance);
 
   factory TypedAnswerConfig.fromJson(Map<String, dynamic> json) {
     return TypedAnswerConfig(

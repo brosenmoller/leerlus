@@ -854,5 +854,15 @@
   "statsTrueRetention": "Onthouden bij herhalingen (30 dagen)",
   "statsAvgRetrievability": "Gemiddelde kans op onthouden nu",
   "statsDueNextWeek": "Aan de beurt in de komende 7 dagen",
-  "statsDesiredRetention": "Gewenste kennis: {percent}"
+  "statsDesiredRetention": "Gewenste kennis: {percent}",
+  "settingsTypoTolerance": "Typfouttolerantie",
+  "settingsTypoToleranceOff": "Uit",
+  "settingsTypoToleranceValue": "{count, plural, =1{1 teken} other{{count} tekens}}",
+  "settingsTypoToleranceDesc": "Hoeveel tekens een getypt antwoord ernaast mag zitten. Je ziet de typfout en beslist zelf of hij goed telt.",
+  "typoDialogTitle": "Typfout?",
+  "typoDialogBody": "Je antwoord is goed, op een typfout na.",
+  "typoYouTyped": "Jij typte",
+  "typoCorrection": "Goed",
+  "typoMarkCorrect": "Goed rekenen",
+  "typoMarkIncorrect": "Fout rekenen"
 }

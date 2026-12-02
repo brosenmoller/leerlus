@@ -5,8 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
+import 'package:leerlus/utils/typo_match.dart';
 import 'package:leerlus/widgets/question_media.dart';
+import 'package:leerlus/widgets/typo_dialog.dart';
 
 class SortingWidget extends StatefulWidget {
   final QuestionData question;
@@ -44,6 +47,11 @@ class _SortingWidgetState extends State<SortingWidget> {
   // one bool per entered row.
   List<bool>? _correctness;
   bool _allCorrect = false;
+
+  // Type mode: true while the typo popup is open, and the rows accepted with a
+  // typo (which still show the right spelling).
+  bool _checking = false;
+  final Set<int> _typoRows = {};
 
   late final FocusNode _focusNode;
 
@@ -91,7 +99,7 @@ class _SortingWidgetState extends State<SortingWidget> {
     super.dispose();
   }
 
-  void _checkAnswer() {
+  Future<void> _checkAnswer() async {
     if (widget.locked || _correctness != null) return;
     final config = widget.question.sortingConfig!;
 
@@ -107,16 +115,43 @@ class _SortingWidgetState extends State<SortingWidget> {
       });
       widget.onAnswered(allCorrect);
     } else {
+      if (_checking) return;
+      _checking = true;
+      final tolerance = SettingsService().typoTolerance;
+      final entries = [for (final c in _typeControllers) c.text.trim()];
       final correctness = List.generate(
-        _typeControllers.length,
-        (i) =>
-            i < config.items.length &&
-            config.matchesAt(i, _typeControllers[i].text.trim()),
+        entries.length,
+        (i) => i < config.items.length && config.matchesAt(i, entries[i]),
+      );
+      final typos = List.generate(
+        entries.length,
+        (i) => correctness[i] || i >= config.items.length
+            ? null
+            : config.typoAt(i, entries[i], tolerance),
       );
       // Extra or missing entries also make the answer wrong, so the entry count
       // must match the number of items exactly.
-      final allCorrect = _typeControllers.length == config.items.length &&
-          correctness.every((c) => c);
+      final countMatches = entries.length == config.items.length;
+      final typoMatches = typos.whereType<TypoMatch>().toList();
+      // Only ask when the typos are all that stands between the answer and
+      // correct; otherwise it is wrong either way.
+      if (countMatches &&
+          typoMatches.isNotEmpty &&
+          List.generate(entries.length, (i) => correctness[i] || typos[i] != null)
+              .every((c) => c)) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        final accepted = await confirmTypos(context, typoMatches);
+        if (!mounted) return;
+        if (accepted) {
+          for (var i = 0; i < entries.length; i++) {
+            if (typos[i] != null) {
+              correctness[i] = true;
+              _typoRows.add(i);
+            }
+          }
+        }
+      }
+      final allCorrect = countMatches && correctness.every((c) => c);
       setState(() {
         _correctness = correctness;
         _allCorrect = allCorrect;
@@ -517,7 +552,8 @@ class _SortingWidgetState extends State<SortingWidget> {
                       ),
                     ],
                   ),
-                  if (!isCorrect && correctItem != null) ...[
+                  if ((!isCorrect || _typoRows.contains(i)) &&
+                      correctItem != null) ...[
                     const SizedBox(height: 4),
                     Text(
                       l10n.sortingCorrectAnswer(correctItem),

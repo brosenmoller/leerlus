@@ -5,8 +5,10 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/question_media.dart';
+import 'package:leerlus/widgets/typo_dialog.dart';
 
 class SetWidget extends StatefulWidget {
   final QuestionData question;
@@ -33,9 +35,9 @@ class _SetWidgetState extends State<SetWidget> {
 
   final List<String> _entered = [];
 
-  // null before submit; per-entry matched canonical answer (or null = wrong)
-  List<String?>? _matches;
-  List<String>? _missed;
+  // null before submit
+  SetGrade? _grade;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -74,13 +76,14 @@ class _SetWidgetState extends State<SetWidget> {
     setState(() => _entered.removeAt(index));
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     final config = widget.question.setConfig!;
+    final tolerance = SettingsService().typoTolerance;
 
     final inputText = _inputController.text.trim();
     if (inputText.isNotEmpty) {
-      final testRemaining = config.groups;
-      final isMatch = SetConfig.claimMatch(inputText, testRemaining) != null;
+      final isMatch = config.grade([inputText], tolerance).slots.first != null;
       final alreadyEntered = _entered.any(
         (e) => e.toLowerCase() == inputText.toLowerCase(),
       );
@@ -91,18 +94,25 @@ class _SetWidgetState extends State<SetWidget> {
     }
 
     if (_entered.isEmpty) return;
-    final remaining = config.groups;
+    _submitting = true;
 
-    final matches = <String?>[
-      for (final entry in _entered) SetConfig.claimMatch(entry, remaining),
-    ];
+    var grade = config.grade(_entered, tolerance);
+    final typos = grade.typoMatches;
+    if (typos.isNotEmpty) {
+      // Only ask when the typos are all that stands between the answer and
+      // correct; otherwise it is wrong either way.
+      if (grade.allCorrect) {
+        _inputFocus.unfocus();
+        final accepted = await confirmTypos(context, typos);
+        if (!mounted) return;
+        if (!accepted) grade = grade.withoutTypos();
+      } else {
+        grade = grade.withoutTypos();
+      }
+    }
 
-    setState(() {
-      _matches = matches;
-      _missed = [for (final g in remaining) g.canonical];
-    });
-
-    widget.onAnswered(_missed!.isEmpty && matches.every((m) => m != null));
+    setState(() => _grade = grade);
+    widget.onAnswered(grade.allCorrect);
   }
 
   bool get _isMobile =>
@@ -113,7 +123,7 @@ class _SetWidgetState extends State<SetWidget> {
   KeyEventResult _handleInputKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter) return KeyEventResult.ignored;
-    if (widget.locked || _matches != null) return KeyEventResult.ignored;
+    if (widget.locked || _grade != null) return KeyEventResult.ignored;
 
     if (HardwareKeyboard.instance.isShiftPressed) {
       _addItem();
@@ -126,7 +136,8 @@ class _SetWidgetState extends State<SetWidget> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isSubmitted = _matches != null;
+    final grade = _grade;
+    final isSubmitted = grade != null;
     final showSubmitButton = widget.answerState == AnswerState.unanswered;
 
     return Column(
@@ -206,7 +217,8 @@ class _SetWidgetState extends State<SetWidget> {
                       spacing: 8,
                       runSpacing: 8,
                       children: _entered.asMap().entries.map((e) {
-                        final correct = _matches![e.key] != null;
+                        final correct = grade.matchAt(e.key) != null;
+                        final typo = grade.typos[e.key];
                         return Chip(
                           avatar: Icon(
                             correct ? Icons.check : Icons.close,
@@ -215,7 +227,11 @@ class _SetWidgetState extends State<SetWidget> {
                                 ? Colors.green.shade700
                                 : Colors.red.shade700,
                           ),
-                          label: Text(e.value),
+                          // A typo accepted as correct still shows the
+                          // right spelling.
+                          label: Text(typo == null
+                              ? e.value
+                              : '${e.value} → ${grade.matchAt(e.key)}'),
                           backgroundColor: correct
                               ? Colors.green.shade50
                               : Colors.red.shade50,
@@ -228,7 +244,7 @@ class _SetWidgetState extends State<SetWidget> {
                       }).toList(),
                     ),
 
-                    if (_missed!.isNotEmpty) ...[
+                    if (grade.missed.isNotEmpty) ...[
                       const SizedBox(height: 16),
                       Text(
                         l10n.setMissed,
@@ -240,7 +256,7 @@ class _SetWidgetState extends State<SetWidget> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: _missed!
+                        children: grade.missed
                             .map(
                               (answer) => Chip(
                                 label: Text(answer),
