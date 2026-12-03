@@ -57,13 +57,24 @@ class QuestionService {
 
     // ── Quizzes + Questions ───────────────────────────────────────
     final allQuizRows = await _db.getAllQuizzes();
+    // One query for every quiz's questions (already in quiz order) instead of
+    // one per quiz: with ~1000 quizzes those round trips took seconds.
+    final rowsByQuiz = <String, List<Question>>{};
+    for (final (quizId, qRow) in await _db.getAllQuizQuestionRows()) {
+      (rowsByQuiz[quizId] ??= []).add(qRow);
+    }
     for (final quizRow in allQuizRows) {
       final quizId = quizRow.id;
-      final questionRows = await _db.getQuestionsForQuiz(quizRow.id);
+      final questionRows = rowsByQuiz[quizId] ?? const <Question>[];
       final questionIds = <String>[];
 
       for (final qRow in questionRows) {
         final questionId = qRow.id;
+        // Shared by an earlier quiz: same row, already parsed.
+        if (_questions.containsKey(questionId)) {
+          questionIds.add(questionId);
+          continue;
+        }
 
         AnswerType answerType;
         try {

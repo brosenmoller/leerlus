@@ -671,6 +671,27 @@ class AppDatabase extends _$AppDatabase {
     return query.map((row) => row.readTable(questions)).get();
   }
 
+  /// Every question with the id of each quiz it belongs to, ordered by quiz
+  /// and then position. One query for the whole library, so
+  /// `QuestionService` does not need one isolate round trip per quiz.
+  Future<List<(String, Question)>> getAllQuizQuestionRows() {
+    final query = select(questions).join([
+      innerJoin(
+        quizQuestions,
+        quizQuestions.questionId.equalsExp(questions.id),
+      ),
+    ])
+      ..orderBy([
+        OrderingTerm(expression: quizQuestions.quizId),
+        OrderingTerm(expression: quizQuestions.sortOrder),
+      ]);
+
+    return query
+        .map((row) =>
+            (row.readTable(quizQuestions).quizId, row.readTable(questions)))
+        .get();
+  }
+
   Stream<List<Question>> watchQuestionsForQuiz(String quizId) {
     final query = select(questions).join([
       innerJoin(
