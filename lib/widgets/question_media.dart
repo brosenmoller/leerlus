@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/widgets/image_viewer.dart';
@@ -51,22 +50,19 @@ class QuestionMedia extends StatelessWidget {
       return LayoutBuilder(
         builder: (context, constraints) {
           final atFloor = constraints.maxHeight <= kMinQuestionImageHeight + 1;
-          return Tooltip(
-            message: AppLocalizations.of(context).enlargeImage,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.zoomIn,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showImageViewer(
-                  context,
-                  path: path,
-                  occlusionData: occlusionData,
-                  occlusionRevealed: occlusionRevealed,
-                ),
-                child: Stack(
-                  alignment: AlignmentDirectional.bottomCenter,
-                  children: [image, if (atFloor) const _ZoomBadge()],
-                ),
+          return MouseRegion(
+            cursor: SystemMouseCursors.zoomIn,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => showImageViewer(
+                context,
+                path: path,
+                occlusionData: occlusionData,
+                occlusionRevealed: occlusionRevealed,
+              ),
+              child: Stack(
+                alignment: AlignmentDirectional.bottomCenter,
+                children: [image, if (atFloor) const _ZoomBadge()],
               ),
             ),
           );
