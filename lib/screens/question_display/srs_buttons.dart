@@ -144,6 +144,15 @@ class _SrsButtonsState extends State<SrsButtons> {
   }
 }
 
+/// The colour of each SRS grade button. The statistics screen derives its
+/// muted grade chips from these, so the hues match.
+Color srsQualityColor(SrsQuality quality) => switch (quality) {
+      SrsQuality.again => Colors.red.shade400,
+      SrsQuality.hard => Colors.orange.shade400,
+      SrsQuality.good => Colors.blue.shade500,
+      SrsQuality.easy => Colors.green.shade500,
+    };
+
 class _SrsChip extends StatelessWidget {
   final SrsQuality quality;
   final String label;
@@ -159,25 +168,12 @@ class _SrsChip extends StatelessWidget {
     this.keyHint,
   });
 
-  Color _color() {
-    switch (quality) {
-      case SrsQuality.again:
-        return Colors.red.shade400;
-      case SrsQuality.hard:
-        return Colors.orange.shade400;
-      case SrsQuality.good:
-        return Colors.blue.shade500;
-      case SrsQuality.easy:
-        return Colors.green.shade500;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return ElevatedButton(
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
-        backgroundColor: _color(),
+        backgroundColor: srsQualityColor(quality),
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(

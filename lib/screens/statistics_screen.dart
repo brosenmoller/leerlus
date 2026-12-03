@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
+import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/memory_stats.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -459,11 +461,18 @@ class _SrsQualityCard extends StatelessWidget {
     final quality = svc.getSrsQuality();
     final total = quality.values.fold(0, (a, b) => a + b);
 
+    // Muted tonal containers in the same hue as the real SRS buttons.
+    (String, String, Color, Color) entry(SrsQuality q, String label) {
+      final scheme = ColorScheme.fromSeed(
+          seedColor: srsQualityColor(q), brightness: cs.brightness);
+      return (q.name, label, scheme.primaryContainer, scheme.onPrimaryContainer);
+    }
+
     final entries = [
-      ('again', l10n.srsAgain, cs.errorContainer, cs.onErrorContainer),
-      ('hard', l10n.srsHard, cs.tertiaryContainer, cs.onTertiaryContainer),
-      ('good', l10n.srsGood, cs.primaryContainer, cs.onPrimaryContainer),
-      ('easy', l10n.srsEasy, cs.secondaryContainer, cs.onSecondaryContainer),
+      entry(SrsQuality.again, l10n.srsAgain),
+      entry(SrsQuality.hard, l10n.srsHard),
+      entry(SrsQuality.good, l10n.srsGood),
+      entry(SrsQuality.easy, l10n.srsEasy),
     ];
 
     return Card(
