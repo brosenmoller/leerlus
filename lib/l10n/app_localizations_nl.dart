@@ -1559,14 +1559,14 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get settingsNewCardLimitToggleDesc =>
-      'Nieuw toegevoegde herhalingsvragen wachten in een wachtrij en komen er een paar tegelijk bij.';
+      'Nieuwe vragen wachten in een wachtrij';
 
   @override
   String get settingsNewCardLimit => 'Nieuwe vragen per dag';
 
   @override
   String get settingsNewCardLimitDesc =>
-      'Er komen per dag hooguit zoveel nieuwe vragen bij, en nooit meer dan zoveel ongeoefende tegelijk.';
+      'Maximaal aantal nieuwe vragen per dag en ongeoefend tegelijk.';
 
   @override
   String srsNewQueued(int count) {

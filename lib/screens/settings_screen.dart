@@ -453,60 +453,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _defaultLangController.text = codeToDisplay(effectiveCode);
                   },
                 ),
-                const SizedBox(height: 8),
-
-                // ── Animations ───────────────────────────────────────
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.settingsAnimations),
-                  subtitle: Text(l10n.settingsAnimationsSubtitle),
-                  value: _animationsEnabled,
-                  onChanged: (v) async {
-                    await _settings.setAnimationsEnabled(v);
-                    setState(() => _animationsEnabled = v);
-                  },
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                      '${l10n.settingsMapBackground}: ${_mapOnline ? l10n.mapBackgroundOnline : l10n.mapBackgroundOffline}'),
-                  subtitle: Text(l10n.settingsMapBackgroundDesc),
-                  value: _mapOnline,
-                  onChanged: (v) async {
-                    await _settings.setMapOnline(v);
-                    setState(() => _mapOnline = v);
-                  },
-                ),
-                const SizedBox(height: 8),
-
-                // ── Session progress indicator ────────────────────────
-                DropdownButtonFormField<SessionProgressStyle>(
-                  initialValue: _progressStyle,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsSessionProgress,
-                    helperText: l10n.settingsSessionProgressSubtitle,
-                    border: const OutlineInputBorder(),
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: SessionProgressStyle.bar,
-                      child: Text(l10n.settingsSessionProgressBar),
-                    ),
-                    DropdownMenuItem(
-                      value: SessionProgressStyle.number,
-                      child: Text(l10n.settingsSessionProgressNumber),
-                    ),
-                    DropdownMenuItem(
-                      value: SessionProgressStyle.none,
-                      child: Text(l10n.settingsSessionProgressNone),
-                    ),
-                  ],
-                  onChanged: (style) async {
-                    if (style == null) return;
-                    await _settings.setSessionProgressStyle(style);
-                    if (mounted) setState(() => _progressStyle = style);
-                  },
-                ),
                 const SizedBox(height: 12),
 
                 // ── Sync ─────────────────────────────────────────────
@@ -555,6 +501,158 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const Divider(),
                 ],
+
+                // ── Typo tolerance ───────────────────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: SettingsSliderRow(
+                      key: ValueKey('typo_$_typoTolerance'),
+                      label: l10n.settingsTypoTolerance,
+                      initialValue: _typoTolerance.toDouble(),
+                      min: 0,
+                      max: 5,
+                      divisions: 5,
+                      formatValue: (v) => v.round() == 0
+                          ? l10n.settingsTypoToleranceOff
+                          : l10n.settingsTypoToleranceValue(v.round()),
+                      description: l10n.settingsTypoToleranceDesc,
+                      onChangeEnd: (v) async {
+                        setState(() => _typoTolerance = v.round());
+                        await _settings.setTypoTolerance(_typoTolerance);
+                      },
+                    ),
+                  ),
+                ),
+
+                // ── Quick review ─────────────────────────────────────
+                // Deliberately outside the SRS Algorithm ExpansionTile below:
+                // that tile is collapsed by default and full of ease-factor knobs,
+                // while this is a setting users are meant to find and change.
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: SettingsSliderRow(
+                      key: ValueKey('batch_$_batchSize'),
+                      label: l10n.settingsQuickReviewSize,
+                      // The rightmost stop (55) is "Unlimited", stored as 0.
+                      initialValue: (_batchSize == 0 ? 55 : _batchSize).toDouble(),
+                      min: 5,
+                      max: 55,
+                      divisions: 10,
+                      formatValue: (v) => v.round() > 50
+                          ? l10n.settingsQuickReviewSizeUnlimited
+                          : l10n.srsQuestionCount(v.round()),
+                      description: l10n.settingsQuickReviewSizeDesc,
+                      onChangeEnd: (v) async {
+                        setState(() => _batchSize = v.round() > 50 ? 0 : v.round());
+                        await _settings.setSrsBatchSize(_batchSize);
+                      },
+                    ),
+                  ),
+                ),
+
+                // ── New-question limit ───────────────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: Text(l10n.settingsNewCardLimitToggle),
+                          subtitle: Text(l10n.settingsNewCardLimitToggleDesc),
+                          value: _newCardLimitEnabled,
+                          onChanged: (v) async {
+                            setState(() => _newCardLimitEnabled = v);
+                            await _settings.setNewCardLimitEnabled(v);
+                            // Off releases the whole queue; on starts queueing
+                            // only for cards enrolled from now on.
+                            await SrsService().releaseNewCards();
+                          },
+                        ),
+                        if (_newCardLimitEnabled)
+                          SettingsSliderRow(
+                            key: ValueKey('newcards_$_newCardLimit'),
+                            label: l10n.settingsNewCardLimit,
+                            initialValue: _newCardLimit.toDouble(),
+                            min: 1,
+                            max: 50,
+                            divisions: 49,
+                            formatValue: (v) => l10n.srsQuestionCount(v.round()),
+                            description: l10n.settingsNewCardLimitDesc,
+                            onChangeEnd: (v) async {
+                              setState(() => _newCardLimit = v.round());
+                              await _settings.setSrsNewCardLimit(_newCardLimit);
+                              await SrsService().releaseNewCards();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // ── Map background ───────────────────────────────────
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                      '${l10n.settingsMapBackground}: ${_mapOnline ? l10n.mapBackgroundOnline : l10n.mapBackgroundOffline}'),
+                  subtitle: Text(l10n.settingsMapBackgroundDesc),
+                  value: _mapOnline,
+                  onChanged: (v) async {
+                    await _settings.setMapOnline(v);
+                    setState(() => _mapOnline = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+
+                // ── Animations ───────────────────────────────────────
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.settingsAnimations),
+                  subtitle: Text(l10n.settingsAnimationsSubtitle),
+                  value: _animationsEnabled,
+                  onChanged: (v) async {
+                    await _settings.setAnimationsEnabled(v);
+                    setState(() => _animationsEnabled = v);
+                  },
+                ),
+                const SizedBox(height: 8),
+
+                // ── Session progress indicator ────────────────────────
+                DropdownButtonFormField<SessionProgressStyle>(
+                  initialValue: _progressStyle,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsSessionProgress,
+                    helperText: l10n.settingsSessionProgressSubtitle,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: SessionProgressStyle.bar,
+                      child: Text(l10n.settingsSessionProgressBar),
+                    ),
+                    DropdownMenuItem(
+                      value: SessionProgressStyle.number,
+                      child: Text(l10n.settingsSessionProgressNumber),
+                    ),
+                    DropdownMenuItem(
+                      value: SessionProgressStyle.none,
+                      child: Text(l10n.settingsSessionProgressNone),
+                    ),
+                  ],
+                  onChanged: (style) async {
+                    if (style == null) return;
+                    await _settings.setSessionProgressStyle(style);
+                    if (mounted) setState(() => _progressStyle = style);
+                  },
+                ),
+                const SizedBox(height: 16),
 
                 // ── Streak ───────────────────────────────────────────
                 Card(
@@ -731,101 +829,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ],
                     ],
-                  ),
-                ),
-
-                // ── Typo tolerance ───────────────────────────────────
-                Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  clipBehavior: Clip.hardEdge,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: SettingsSliderRow(
-                      key: ValueKey('typo_$_typoTolerance'),
-                      label: l10n.settingsTypoTolerance,
-                      initialValue: _typoTolerance.toDouble(),
-                      min: 0,
-                      max: 5,
-                      divisions: 5,
-                      formatValue: (v) => v.round() == 0
-                          ? l10n.settingsTypoToleranceOff
-                          : l10n.settingsTypoToleranceValue(v.round()),
-                      description: l10n.settingsTypoToleranceDesc,
-                      onChangeEnd: (v) async {
-                        setState(() => _typoTolerance = v.round());
-                        await _settings.setTypoTolerance(_typoTolerance);
-                      },
-                    ),
-                  ),
-                ),
-
-                // ── Quick review ─────────────────────────────────────
-                // Deliberately outside the SRS Algorithm ExpansionTile below:
-                // that tile is collapsed by default and full of ease-factor knobs,
-                // while this is a setting users are meant to find and change.
-                Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  clipBehavior: Clip.hardEdge,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: SettingsSliderRow(
-                      key: ValueKey('batch_$_batchSize'),
-                      label: l10n.settingsQuickReviewSize,
-                      // The rightmost stop (55) is "Unlimited", stored as 0.
-                      initialValue: (_batchSize == 0 ? 55 : _batchSize).toDouble(),
-                      min: 5,
-                      max: 55,
-                      divisions: 10,
-                      formatValue: (v) => v.round() > 50
-                          ? l10n.settingsQuickReviewSizeUnlimited
-                          : l10n.srsQuestionCount(v.round()),
-                      description: l10n.settingsQuickReviewSizeDesc,
-                      onChangeEnd: (v) async {
-                        setState(() => _batchSize = v.round() > 50 ? 0 : v.round());
-                        await _settings.setSrsBatchSize(_batchSize);
-                      },
-                    ),
-                  ),
-                ),
-
-                // ── New-question limit ───────────────────────────────
-                Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  clipBehavior: Clip.hardEdge,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          title: Text(l10n.settingsNewCardLimitToggle),
-                          subtitle: Text(l10n.settingsNewCardLimitToggleDesc),
-                          value: _newCardLimitEnabled,
-                          onChanged: (v) async {
-                            setState(() => _newCardLimitEnabled = v);
-                            await _settings.setNewCardLimitEnabled(v);
-                            // Off releases the whole queue; on starts queueing
-                            // only for cards enrolled from now on.
-                            await SrsService().releaseNewCards();
-                          },
-                        ),
-                        if (_newCardLimitEnabled)
-                          SettingsSliderRow(
-                            key: ValueKey('newcards_$_newCardLimit'),
-                            label: l10n.settingsNewCardLimit,
-                            initialValue: _newCardLimit.toDouble(),
-                            min: 1,
-                            max: 50,
-                            divisions: 49,
-                            formatValue: (v) => l10n.srsQuestionCount(v.round()),
-                            description: l10n.settingsNewCardLimitDesc,
-                            onChangeEnd: (v) async {
-                              setState(() => _newCardLimit = v.round());
-                              await _settings.setSrsNewCardLimit(_newCardLimit);
-                              await SrsService().releaseNewCards();
-                            },
-                          ),
-                      ],
-                    ),
                   ),
                 ),
 

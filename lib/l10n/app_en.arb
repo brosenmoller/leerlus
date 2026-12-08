@@ -776,9 +776,9 @@
   "settingsQuickReviewSizeDesc": "How many questions a quick session contains.",
   "settingsQuickReviewSizeUnlimited": "Unlimited",
   "settingsNewCardLimitToggle": "Limit new questions",
-  "settingsNewCardLimitToggleDesc": "Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.",
+  "settingsNewCardLimitToggleDesc": "New questions wait in a queue",
   "settingsNewCardLimit": "New questions per day",
-  "settingsNewCardLimitDesc": "At most this many new questions are added each day, and never more than this many unstudied ones at once.",
+  "settingsNewCardLimitDesc": "Maximum new questions per day and unstudied at once.",
   "srsNewQueued": "{count, plural, =1{1 new question queued} other{{count} new questions queued}}",
   "@srsNewQueued": {
     "placeholders": {

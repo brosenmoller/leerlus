@@ -1549,15 +1549,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsNewCardLimitToggle => 'Limit new questions';
 
   @override
-  String get settingsNewCardLimitToggleDesc =>
-      'Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.';
+  String get settingsNewCardLimitToggleDesc => 'New questions wait in a queue';
 
   @override
   String get settingsNewCardLimit => 'New questions per day';
 
   @override
   String get settingsNewCardLimitDesc =>
-      'At most this many new questions are added each day, and never more than this many unstudied ones at once.';
+      'Maximum new questions per day and unstudied at once.';
 
   @override
   String srsNewQueued(int count) {

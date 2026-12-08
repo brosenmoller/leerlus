@@ -2423,7 +2423,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNewCardLimitToggleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Newly added spaced repetition questions wait in a queue and enter your reviews a few at a time.'**
+  /// **'New questions wait in a queue'**
   String get settingsNewCardLimitToggleDesc;
 
   /// No description provided for @settingsNewCardLimit.
@@ -2435,7 +2435,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNewCardLimitDesc.
   ///
   /// In en, this message translates to:
-  /// **'At most this many new questions are added each day, and never more than this many unstudied ones at once.'**
+  /// **'Maximum new questions per day and unstudied at once.'**
   String get settingsNewCardLimitDesc;
 
   /// No description provided for @srsNewQueued.
