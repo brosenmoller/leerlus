@@ -1280,6 +1280,18 @@ abstract class AppLocalizations {
   /// **'Import cancelled'**
   String get importCancelled;
 
+  /// No description provided for @importProgressFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Importing {current} of {total}: {name}…'**
+  String importProgressFile(int current, int total, String name);
+
+  /// No description provided for @importSomeFilesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file could not be imported} other{{count} files could not be imported}}: {names}'**
+  String importSomeFilesFailed(int count, String names);
+
   /// No description provided for @importFailed.
   ///
   /// In en, this message translates to:

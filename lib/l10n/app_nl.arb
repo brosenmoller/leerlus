@@ -334,6 +334,8 @@
   "importInProgress": "Bezig met importeren…",
   "deleteInProgress": "Bezig met verwijderen…",
   "importCancelled": "Import geannuleerd",
+  "importProgressFile": "Bezig met importeren {current} van {total}: {name}…",
+  "importSomeFilesFailed": "{count, plural, =1{1 bestand kon niet worden geïmporteerd} other{{count} bestanden konden niet worden geïmporteerd}}: {names}",
   "importFailed": "Importeren mislukt: {error}",
   "exportFailed": "Exporteren mislukt: {error}",
   "exportInProgress": "Bezig met exporteren…",

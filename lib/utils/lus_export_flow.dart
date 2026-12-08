@@ -149,13 +149,17 @@ String importSummary(AppLocalizations l10n, ImportResult result) {
 /// debounced cancellable progress dialog (mirroring [runLusExport]). The heavy
 /// ZIP decode runs in a background isolate so the progress bar stays animated.
 ///
-/// [loadBytes] provides the archive bytes (e.g. from a file picker or a bundled
-/// asset); returning `null` aborts silently (nothing selected). [startImport]
-/// begins the cancellable background decode + DB import and completes with the
-/// insert/update counts, which are reported in the success snackbar.
+/// [pickFiles] returns the absolute paths of the archives to import; `null` or
+/// an empty list aborts silently (nothing selected). The options dialog is
+/// asked once and applies to every file. Files are imported one after the
+/// other, each read only when its turn comes, so several large packs are never
+/// in memory at once. A file that fails is reported and the queue goes on;
+/// cancelling stops the queue, keeping the files already imported.
+/// [startImport] begins the cancellable background decode + DB import of one
+/// file and completes with its insert/update counts, summed in the snackbar.
 Future<void> runLusImport(
   BuildContext context, {
-  required Future<Uint8List?> Function() loadBytes,
+  required Future<List<String>?> Function() pickFiles,
   required Future<CancellableLusImport> Function(
     Uint8List bytes, {
     required bool updateExisting,
@@ -164,43 +168,95 @@ Future<void> runLusImport(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
 
+  final List<String> paths;
   try {
-    final bytes = await loadBytes();
-    if (bytes == null) return; // nothing selected
-
-    if (!context.mounted) return;
-    final updateExisting = await askImportOptions(context);
-    if (updateExisting == null) return; // backed out
-    if (!context.mounted) return;
-
-    final import = await startImport(bytes, updateExisting: updateExisting);
-    if (!context.mounted) {
-      import.cancel();
-      return;
-    }
-    var cancelled = false;
-
-    ImportResult result;
-    try {
-      result = await awaitWithProgress<ImportResult>(
-        context,
-        result: import.result,
-        onCancel: () {
-          cancelled = true;
-          import.cancel();
-        },
-        progressLabel: l10n.importInProgress,
-        cancelLabel: l10n.cancel,
-      );
-    } on LusEncodeCancelled {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.importCancelled)));
-      return;
-    }
-    if (cancelled) return; // raced: cancel pressed just as decode finished
-
-    await QuestionService().refresh();
-    messenger.showSnackBar(SnackBar(content: Text(importSummary(l10n, result))));
+    paths = await pickFiles() ?? const [];
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.importFailed(e))));
+    return;
   }
+  if (paths.isEmpty) return; // nothing selected
+
+  if (!context.mounted) return;
+  final updateExisting = await askImportOptions(context);
+  if (updateExisting == null || !context.mounted) return; // backed out
+
+  var inserted = 0;
+  var updated = 0;
+  var importedAny = false;
+  var cancelled = false;
+  final failed = <String>[];
+  Object? lastError;
+
+  // One dialog for the whole queue: it stays open from file to file and only
+  // its label changes. Cancel stops whichever file is running.
+  CancellableLusImport? current;
+  final progress = ProgressDialogSession(
+    context,
+    onCancel: () {
+      cancelled = true;
+      current?.cancel();
+    },
+    cancelLabel: l10n.cancel,
+  );
+
+  Future<ImportResult> importOne(String path) async {
+    final bytes = await File(path).readAsBytes();
+    final import = await startImport(bytes, updateExisting: updateExisting);
+    current = import;
+    // Cancel pressed while the file was still being read, or the screen left.
+    if (cancelled || !context.mounted) import.cancel();
+    return import.result;
+  }
+
+  try {
+    for (var i = 0; i < paths.length && !cancelled; i++) {
+      if (!context.mounted) break;
+      final path = paths[i];
+      try {
+        final result = await progress.track(
+          importOne(path),
+          paths.length == 1
+              ? l10n.importInProgress
+              : l10n.importProgressFile(i + 1, paths.length, p.basename(path)),
+        );
+        if (cancelled) break; // raced: cancel pressed just as decode finished
+
+        inserted += result.inserted;
+        updated += result.updated;
+        importedAny = true;
+      } on LusEncodeCancelled {
+        cancelled = true;
+        break;
+      } catch (e) {
+        failed.add(p.basename(path));
+        lastError = e;
+      } finally {
+        current = null;
+      }
+    }
+  } finally {
+    progress.close();
+  }
+
+  if (importedAny) await QuestionService().refresh();
+
+  final String message;
+  if (cancelled) {
+    message = l10n.importCancelled;
+  } else if (paths.length == 1 && lastError != null) {
+    message = l10n.importFailed(lastError);
+  } else {
+    final summary = importSummary(
+        l10n, ImportResult(inserted: inserted, updated: updated));
+    final failure = failed.isEmpty
+        ? null
+        : l10n.importSomeFilesFailed(failed.length, failed.join(', '));
+    message = failure == null
+        ? summary
+        : importedAny
+            ? '$summary. $failure'
+            : failure;
+  }
+  messenger.showSnackBar(SnackBar(content: Text(message)));
 }

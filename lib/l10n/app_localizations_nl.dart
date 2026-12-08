@@ -791,6 +791,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get importCancelled => 'Import geannuleerd';
 
   @override
+  String importProgressFile(int current, int total, String name) {
+    return 'Bezig met importeren $current van $total: $name…';
+  }
+
+  @override
+  String importSomeFilesFailed(int count, String names) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bestanden konden niet worden geïmporteerd',
+      one: '1 bestand kon niet worden geïmporteerd',
+    );
+    return '$_temp0: $names';
+  }
+
+  @override
   String importFailed(Object error) {
     return 'Importeren mislukt: $error';
   }

@@ -1,6 +1,4 @@
-﻿import 'dart:io';
-
-import 'package:file_picker/file_picker.dart';
+﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
@@ -231,14 +229,13 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
   Future<void> _importJson(BuildContext context) {
     return runLusImport(
       context,
-      loadBytes: () async {
+      pickFiles: () async {
         final result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: ['lus'],
+          allowMultiple: true,
         );
-        final path = result?.files.single.path;
-        if (path == null) return null;
-        return File(path).readAsBytes();
+        return result?.files.map((f) => f.path).whereType<String>().toList();
       },
       startImport: db.startImportFromLus,
     );

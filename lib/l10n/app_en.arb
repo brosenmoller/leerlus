@@ -399,6 +399,21 @@
   "importInProgress": "Importing…",
   "deleteInProgress": "Deleting…",
   "importCancelled": "Import cancelled",
+  "importProgressFile": "Importing {current} of {total}: {name}…",
+  "@importProgressFile": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" },
+      "name": { "type": "String" }
+    }
+  },
+  "importSomeFilesFailed": "{count, plural, =1{1 file could not be imported} other{{count} files could not be imported}}: {names}",
+  "@importSomeFilesFailed": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "names": { "type": "String" }
+    }
+  },
   "importFailed": "Import failed: {error}",
   "@importFailed": {
     "placeholders": {
