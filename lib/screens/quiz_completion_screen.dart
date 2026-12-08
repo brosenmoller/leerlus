@@ -82,35 +82,49 @@ class QuizCompletionScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 40),
-                  if (quizData != null)
-                    FilledButton.icon(
-                      onPressed: () => Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              QuizSessionScreen(quizData: quizData!),
-                        ),
+                  // The buttons share one narrow width rather than the
+                  // full column, which looks stretched on wide screens.
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (quizData != null) ...[
+                            FilledButton.icon(
+                              onPressed: () => Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      QuizSessionScreen(quizData: quizData!),
+                                ),
+                              ),
+                              icon: const Icon(Icons.replay),
+                              label: Text(l10n.retry),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          OutlinedButton.icon(
+                            onPressed: () => Navigator.pop(context),
+                            icon: const Icon(Icons.arrow_back),
+                            label: Text(l10n.back),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton.icon(
+                            onPressed: () =>
+                                Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    HomeScreen(db: AppDatabase.instance),
+                              ),
+                              (r) => false,
+                            ),
+                            icon: const Icon(Icons.home_outlined),
+                            label: Text(l10n.home),
+                          ),
+                        ],
                       ),
-                      icon: const Icon(Icons.replay),
-                      label: Text(l10n.retry),
                     ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back),
-                    label: Text(l10n.back),
-                  ),
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            HomeScreen(db: AppDatabase.instance),
-                      ),
-                      (r) => false,
-                    ),
-                    icon: const Icon(Icons.home_outlined),
-                    label: Text(l10n.home),
                   ),
                 ],
               ),
