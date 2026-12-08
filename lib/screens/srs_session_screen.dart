@@ -49,6 +49,20 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   /// open). Left ungraded and still due, but not offered again right away.
   final Set<String> _skippedIds = {};
 
+  /// The index of the question whose answer is being handled. Grading awaits
+  /// Hive writes before advancing, so a quick double tap (or a second key
+  /// press) on a grade or continue button would otherwise grade the same
+  /// question twice: two quality counts, two review log entries and a
+  /// schedule computed from an already updated card.
+  int _handledIndex = -1;
+
+  /// Claims the current question for one answer. False if it already has one.
+  bool _claimAnswer() {
+    if (_handledIndex == currentIndex) return false;
+    _handledIndex = currentIndex;
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -115,6 +129,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       questionNumber: currentIndex + 1,
       totalQuestions: _questions.length,
       onContinue: (wasCorrect, quality) async {
+        if (!_claimAnswer()) return;
         final effective =
             quality ?? (wasCorrect ? null : SrsQuality.again);
         if (effective != null) {
@@ -128,12 +143,14 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
         _nextQuestion(wasCorrect);
       },
       onExternalScored: (correct, total) async {
+        if (!_claimAnswer()) return;
         final quality = await _srsService.updateAfterExternalAnswer(
             question, correct, total);
         await StatisticsService().recordSrsQuality(quality);
         _nextQuestion(quality != SrsQuality.again);
       },
       onSkip: () {
+        if (!_claimAnswer()) return;
         _skippedIds.add(question.id);
         _nextQuestion(false, skipped: true);
       },
