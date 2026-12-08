@@ -54,9 +54,11 @@ class SettingsService {
     _kFsrsRelearningSteps,
     _kFsrsParameters,
     _kFsrsMaxDays,
+    _kPracticeMapBorders,
   };
 
   static const localKeys = {
+    _kMapBackground,
     _kLastExportDir,
     _kNewReleaseDay,
     _kNewReleasedToday,
@@ -355,6 +357,27 @@ class SettingsService {
       (_box.get(_kTypoTolerance) as int?) ?? defaultTypoTolerance;
 
   Future<void> setTypoTolerance(int value) => _set(_kTypoTolerance, value);
+
+  // ── Map questions ────────────────────────────────────────────────────────
+
+  static const _kMapBackground = 'map_background';
+  static const _kPracticeMapBorders = 'practice_map_borders';
+
+  /// Whether map questions draw online map tiles (true) or only the offline
+  /// outlines with landmarks. Per device: it depends on its connection.
+  bool get mapOnline =>
+      (_box.get(_kMapBackground) as String?) == 'online';
+
+  Future<void> setMapOnline(bool value) =>
+      _set(_kMapBackground, value ? 'online' : 'offline');
+
+  /// Whether map questions outside SRS show region borders. In SRS the card's
+  /// border stage decides instead (see [SrsService.applyMapStage]).
+  bool get practiceMapBorders =>
+      (_box.get(_kPracticeMapBorders) as bool?) ?? true;
+
+  Future<void> setPracticeMapBorders(bool value) =>
+      _set(_kPracticeMapBorders, value);
 
   // ── Quick review (bite-size SRS sessions) ────────────────────────────────
 

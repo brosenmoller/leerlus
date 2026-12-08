@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
-import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/utils/typo_match.dart';
 import 'package:leerlus/widgets/question_media.dart';
@@ -117,7 +117,8 @@ class _SortingWidgetState extends State<SortingWidget> {
     } else {
       if (_checking) return;
       _checking = true;
-      final tolerance = SettingsService().typoTolerance;
+      final tolerance =
+          QuestionService().typoToleranceFor(widget.question.id);
       final entries = [for (final c in _typeControllers) c.text.trim()];
       final correctness = List.generate(
         entries.length,

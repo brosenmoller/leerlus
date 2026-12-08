@@ -1,4 +1,4 @@
-﻿import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+﻿import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MapRegionConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/models/answer_type.dart' show AnswerType;
 import 'package:leerlus/models/occlusion_data.dart' show OcclusionData;
 
@@ -8,7 +8,8 @@ class QuestionData {
   final String? imagePath;
   /// All image paths for this question. When more than one is present, the
   /// display widget picks one at random each time the question is shown.
-  /// For imageClick questions this is always empty (imagePath is used instead).
+  /// For imageClick and mapRegion questions this is always empty (imagePath
+  /// is used instead: the background image, or the `.lmap` map file).
   final List<String> imagePathVariants;
   final AnswerType answerType;
   final String? explanation;
@@ -24,6 +25,7 @@ class QuestionData {
   final SortingConfig? sortingConfig;
   final SetConfig? setConfig;
   final ExternalConfig? externalConfig;
+  final MapRegionConfig? mapRegionConfig;
 
   QuestionData({
     required this.id,
@@ -40,6 +42,7 @@ class QuestionData {
     this.sortingConfig,
     this.setConfig,
     this.externalConfig,
+    this.mapRegionConfig,
   });
 
   factory QuestionData.fromJson(Map<String, dynamic> json) {
@@ -71,6 +74,8 @@ class QuestionData {
           ? SetConfig.fromJson(json['setConfig']) : null,
       externalConfig: json['externalConfig'] != null
           ? ExternalConfig.fromJson(json['externalConfig']) : null,
+      mapRegionConfig: json['mapRegionConfig'] != null
+          ? MapRegionConfig.fromJson(json['mapRegionConfig']) : null,
     );
   }
 }

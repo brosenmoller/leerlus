@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
-import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/widgets/typo_dialog.dart';
@@ -55,7 +55,8 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
     var isCorrect = config.isCorrect(_controller.text);
     if (!isCorrect) {
       final typo =
-          config.typoMatch(_controller.text, SettingsService().typoTolerance);
+          config.typoMatch(
+              _controller.text, QuestionService().typoToleranceFor(widget.question.id));
       if (typo != null) {
         _focusNode.unfocus();
         isCorrect = await confirmTypos(context, [typo]);

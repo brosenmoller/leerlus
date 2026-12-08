@@ -35,10 +35,12 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
   late final TextEditingController _languageController;
   final _titleFocusNode = FocusNode();
   String? _imagePath;
+  late bool _typoTolerance;
 
   @override
   void initState() {
     super.initState();
+    _typoTolerance = widget.existing?.typoTolerance ?? true;
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
     final defaultLang = widget.existing == null
@@ -127,6 +129,14 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
                       .toList(),
                   onSelected: (_) {},
                 ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.quizAllowTypos),
+                  subtitle: Text(l10n.quizAllowTyposDesc),
+                  value: _typoTolerance,
+                  onChanged: (v) => setState(() => _typoTolerance = v),
+                ),
 
                 const SizedBox(height: 32),
                 FilledButton.icon(
@@ -171,6 +181,7 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
         title: Value(title),
         imagePath: Value(imagePath),
         languageCode: Value(languageCode),
+        typoTolerance: Value(_typoTolerance),
       ));
     } else {
       await widget.db.updateQuiz(QuizzesCompanion(
@@ -179,6 +190,8 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
         title: Value(title),
         imagePath: Value(imagePath),
         languageCode: Value(languageCode),
+        typoTolerance: Value(_typoTolerance),
+        createdAt: Value(existing.createdAt),
         updatedAt: Value(DateTime.now()),
       ));
     }

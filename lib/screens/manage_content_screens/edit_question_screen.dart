@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MapRegionConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/utils/image_storage.dart';
@@ -23,6 +23,7 @@ import 'edit_question/flashcard_section.dart';
 import 'edit_question/sorting_section.dart';
 import 'edit_question/set_section.dart';
 import 'edit_question/external_section.dart';
+import 'edit_question/map_region_section.dart';
 import 'edit_question/occlusion_section.dart';
 
 class EditQuestionScreen extends StatefulWidget {
@@ -97,6 +98,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   bool _flashcardBackImagePending = false;
   bool _imageClickImagePending = false;
 
+  // mapRegion: the region to find. The map itself is the question's
+  // _imagePath, which comes from an imported pack and is never edited here.
+  String _mapRegionId = '';
+
   // Per-image occlusion: key = image path for variants, 'front'/'back' for flashcard.
   // Stored as v2 JSON {"v":2,"perImage":{...}} in the DB occlusionConfig column.
   Map<String, OcclusionData> _occlusionDataByImage = {};
@@ -124,7 +129,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   /// key ('front'/'back' or image path) and a display label.
   List<OcclusionImageEntry> get _occlusionImages {
     final l10n = AppLocalizations.of(context);
-    if (_answerType == 'imageClick') return [];
+    if (_answerType == 'imageClick' || _answerType == 'mapRegion') return [];
     if (_answerType == 'flashcard') {
       return [
         if (_flashcardFrontImagePath?.isNotEmpty == true &&
@@ -267,6 +272,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       if (_answerType == 'external') {
         externalConfig = ExternalConfig.fromJson(config);
       }
+
+      if (_answerType == 'mapRegion') {
+        _mapRegionId = MapRegionConfig.fromJson(config).regionId;
+      }
     } else {
       // Add mode defaults
       _optionControllers =
@@ -316,7 +325,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
     // Image variants: load from new column if set, fall back to legacy imagePath.
     // imageClick uses a single _imagePath managed by _pickerKey instead.
-    if (_answerType == 'imageClick' || _answerType == 'flashcard') {
+    if (_answerType == 'imageClick' ||
+        _answerType == 'flashcard' ||
+        _answerType == 'mapRegion') {
       _imagePathVariants = [];
     } else if (q?.imagePathVariants != null) {
       try {
@@ -464,7 +475,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                         // click areas are drawn on), so it gets no clip button.
                         // An external quiz shows no media at all.
                         if (_answerType != 'imageClick' &&
-                            _answerType != 'external') ...[
+                            _answerType != 'external' &&
+                            _answerType != 'mapRegion') ...[
                           const SizedBox(width: 4),
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
@@ -483,11 +495,25 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  AnswerTypeSelector(
-                    selected: _answerType,
-                    onChanged: _onAnswerTypeChanged,
-                  ),
-                  const SizedBox(height: 16),
+                  // A map question only makes sense with its pack's map,
+                  // so its type is fixed; only the region can change.
+                  if (_answerType != 'mapRegion') ...[
+                    AnswerTypeSelector(
+                      selected: _answerType,
+                      onChanged: _onAnswerTypeChanged,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+
+                  if (_answerType == 'mapRegion')
+                    MapRegionSection(
+                      mapPath: _imagePath,
+                      regionId: _mapRegionId,
+                      onRegionChanged: (id) => setState(() {
+                        _mapRegionId = id;
+                        _isDirty = true;
+                      }),
+                    ),
 
                   if (_answerType == 'multipleChoice')
                     MultipleChoiceSection(
@@ -1288,6 +1314,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         appPlatforms: _externalAppPlatforms,
         itemCount: itemCount,
       ).toJson());
+    } else if (_answerType == 'mapRegion') {
+      singleImagePath = _imagePath;
+      answerConfig =
+          jsonEncode(MapRegionConfig(regionId: _mapRegionId).toJson());
     } else {
       // typed
       answerConfig = jsonEncode({
@@ -1328,8 +1358,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     // Build image fields for the companion.
     // imageClick / flashcard: singleImagePath, no variants.
     // All other types: variants list drives both columns.
-    final bool usesVariants =
-        _answerType != 'imageClick' && _answerType != 'flashcard';
+    final bool usesVariants = _answerType != 'imageClick' &&
+        _answerType != 'flashcard' &&
+        _answerType != 'mapRegion';
     final String? finalImagePath = usesVariants
         ? (_imagePathVariants.isEmpty ? null : _imagePathVariants.first)
         : singleImagePath;

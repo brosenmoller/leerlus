@@ -1760,6 +1760,48 @@ abstract class AppLocalizations {
   /// **'External'**
   String get answerTypeExternalChip;
 
+  /// No description provided for @answerTypeMapRegionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get answerTypeMapRegionLabel;
+
+  /// No description provided for @answerTypeMapRegionChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get answerTypeMapRegionChip;
+
+  /// No description provided for @mapRegionNoMap.
+  ///
+  /// In en, this message translates to:
+  /// **'The map for this question is missing. Import its pack again, or sync with a device that has it.'**
+  String get mapRegionNoMap;
+
+  /// No description provided for @mapRegionMissingRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'Region {id} is not on this map.'**
+  String mapRegionMissingRegion(String id);
+
+  /// No description provided for @mapRegionYouTapped.
+  ///
+  /// In en, this message translates to:
+  /// **'You tapped {name}'**
+  String mapRegionYouTapped(String name);
+
+  /// No description provided for @mapRegionPickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the region this question asks for.'**
+  String get mapRegionPickHint;
+
+  /// No description provided for @mapRegionSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected: {name}'**
+  String mapRegionSelected(String name);
+
   /// No description provided for @externalOpenWebsite.
   ///
   /// In en, this message translates to:
@@ -3673,6 +3715,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mark incorrect'**
   String get typoMarkIncorrect;
+
+  /// No description provided for @quizAllowTypos.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow typos'**
+  String get quizAllowTypos;
+
+  /// No description provided for @quizAllowTyposDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answers may be off by the typo tolerance set in Settings. Turn off for answers that must be exact.'**
+  String get quizAllowTyposDesc;
+
+  /// No description provided for @mapBordersShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show borders'**
+  String get mapBordersShow;
+
+  /// No description provided for @mapBordersHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide borders'**
+  String get mapBordersHide;
+
+  /// No description provided for @mapBackgroundOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online map'**
+  String get mapBackgroundOnline;
+
+  /// No description provided for @mapBackgroundOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline map'**
+  String get mapBackgroundOffline;
+
+  /// No description provided for @settingsMapBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Map background'**
+  String get settingsMapBackground;
+
+  /// No description provided for @settingsMapBackgroundDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers.'**
+  String get settingsMapBackgroundDesc;
 }
 
 class _AppLocalizationsDelegate

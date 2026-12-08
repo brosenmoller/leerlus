@@ -394,6 +394,16 @@ class $QuizzesTable extends Quizzes with TableInfo<$QuizzesTable, Quiz> {
   late final GeneratedColumn<String> languageCode = GeneratedColumn<String>(
       'language_code', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _typoToleranceMeta =
+      const VerificationMeta('typoTolerance');
+  @override
+  late final GeneratedColumn<bool> typoTolerance = GeneratedColumn<bool>(
+      'typo_tolerance', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("typo_tolerance" IN (0, 1))'),
+      defaultValue: const Constant(true));
   static const VerificationMeta _updatedAtMeta =
       const VerificationMeta('updatedAt');
   @override
@@ -403,8 +413,16 @@ class $QuizzesTable extends Quizzes with TableInfo<$QuizzesTable, Quiz> {
       requiredDuringInsert: false,
       clientDefault: () => DateTime.now());
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, folderId, title, imagePath, createdAt, languageCode, updatedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        folderId,
+        title,
+        imagePath,
+        createdAt,
+        languageCode,
+        typoTolerance,
+        updatedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -444,6 +462,12 @@ class $QuizzesTable extends Quizzes with TableInfo<$QuizzesTable, Quiz> {
           languageCode.isAcceptableOrUnknown(
               data['language_code']!, _languageCodeMeta));
     }
+    if (data.containsKey('typo_tolerance')) {
+      context.handle(
+          _typoToleranceMeta,
+          typoTolerance.isAcceptableOrUnknown(
+              data['typo_tolerance']!, _typoToleranceMeta));
+    }
     if (data.containsKey('updated_at')) {
       context.handle(_updatedAtMeta,
           updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
@@ -469,6 +493,8 @@ class $QuizzesTable extends Quizzes with TableInfo<$QuizzesTable, Quiz> {
           .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
       languageCode: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}language_code']),
+      typoTolerance: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}typo_tolerance'])!,
       updatedAt: attachedDatabase.typeMapping
           .read(DriftSqlType.dateTime, data['${effectivePrefix}updated_at'])!,
     );
@@ -487,6 +513,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
   final String? imagePath;
   final DateTime createdAt;
   final String? languageCode;
+  final bool typoTolerance;
   final DateTime updatedAt;
   const Quiz(
       {required this.id,
@@ -495,6 +522,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
       this.imagePath,
       required this.createdAt,
       this.languageCode,
+      required this.typoTolerance,
       required this.updatedAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -511,6 +539,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
     if (!nullToAbsent || languageCode != null) {
       map['language_code'] = Variable<String>(languageCode);
     }
+    map['typo_tolerance'] = Variable<bool>(typoTolerance);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
   }
@@ -529,6 +558,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
       languageCode: languageCode == null && nullToAbsent
           ? const Value.absent()
           : Value(languageCode),
+      typoTolerance: Value(typoTolerance),
       updatedAt: Value(updatedAt),
     );
   }
@@ -543,6 +573,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
       imagePath: serializer.fromJson<String?>(json['imagePath']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       languageCode: serializer.fromJson<String?>(json['languageCode']),
+      typoTolerance: serializer.fromJson<bool>(json['typoTolerance']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
   }
@@ -556,6 +587,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
       'imagePath': serializer.toJson<String?>(imagePath),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'languageCode': serializer.toJson<String?>(languageCode),
+      'typoTolerance': serializer.toJson<bool>(typoTolerance),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
   }
@@ -567,6 +599,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
           Value<String?> imagePath = const Value.absent(),
           DateTime? createdAt,
           Value<String?> languageCode = const Value.absent(),
+          bool? typoTolerance,
           DateTime? updatedAt}) =>
       Quiz(
         id: id ?? this.id,
@@ -576,6 +609,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
         createdAt: createdAt ?? this.createdAt,
         languageCode:
             languageCode.present ? languageCode.value : this.languageCode,
+        typoTolerance: typoTolerance ?? this.typoTolerance,
         updatedAt: updatedAt ?? this.updatedAt,
       );
   Quiz copyWithCompanion(QuizzesCompanion data) {
@@ -588,6 +622,9 @@ class Quiz extends DataClass implements Insertable<Quiz> {
       languageCode: data.languageCode.present
           ? data.languageCode.value
           : this.languageCode,
+      typoTolerance: data.typoTolerance.present
+          ? data.typoTolerance.value
+          : this.typoTolerance,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -601,14 +638,15 @@ class Quiz extends DataClass implements Insertable<Quiz> {
           ..write('imagePath: $imagePath, ')
           ..write('createdAt: $createdAt, ')
           ..write('languageCode: $languageCode, ')
+          ..write('typoTolerance: $typoTolerance, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
-      id, folderId, title, imagePath, createdAt, languageCode, updatedAt);
+  int get hashCode => Object.hash(id, folderId, title, imagePath, createdAt,
+      languageCode, typoTolerance, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -619,6 +657,7 @@ class Quiz extends DataClass implements Insertable<Quiz> {
           other.imagePath == this.imagePath &&
           other.createdAt == this.createdAt &&
           other.languageCode == this.languageCode &&
+          other.typoTolerance == this.typoTolerance &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -629,6 +668,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
   final Value<String?> imagePath;
   final Value<DateTime> createdAt;
   final Value<String?> languageCode;
+  final Value<bool> typoTolerance;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
   const QuizzesCompanion({
@@ -638,6 +678,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
     this.imagePath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.languageCode = const Value.absent(),
+    this.typoTolerance = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -648,6 +689,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
     this.imagePath = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.languageCode = const Value.absent(),
+    this.typoTolerance = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   })  : id = Value(id),
@@ -659,6 +701,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
     Expression<String>? imagePath,
     Expression<DateTime>? createdAt,
     Expression<String>? languageCode,
+    Expression<bool>? typoTolerance,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -669,6 +712,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
       if (imagePath != null) 'image_path': imagePath,
       if (createdAt != null) 'created_at': createdAt,
       if (languageCode != null) 'language_code': languageCode,
+      if (typoTolerance != null) 'typo_tolerance': typoTolerance,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -681,6 +725,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
       Value<String?>? imagePath,
       Value<DateTime>? createdAt,
       Value<String?>? languageCode,
+      Value<bool>? typoTolerance,
       Value<DateTime>? updatedAt,
       Value<int>? rowid}) {
     return QuizzesCompanion(
@@ -690,6 +735,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
       imagePath: imagePath ?? this.imagePath,
       createdAt: createdAt ?? this.createdAt,
       languageCode: languageCode ?? this.languageCode,
+      typoTolerance: typoTolerance ?? this.typoTolerance,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -716,6 +762,9 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
     if (languageCode.present) {
       map['language_code'] = Variable<String>(languageCode.value);
     }
+    if (typoTolerance.present) {
+      map['typo_tolerance'] = Variable<bool>(typoTolerance.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
@@ -734,6 +783,7 @@ class QuizzesCompanion extends UpdateCompanion<Quiz> {
           ..write('imagePath: $imagePath, ')
           ..write('createdAt: $createdAt, ')
           ..write('languageCode: $languageCode, ')
+          ..write('typoTolerance: $typoTolerance, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -1974,6 +2024,7 @@ typedef $$QuizzesTableCreateCompanionBuilder = QuizzesCompanion Function({
   Value<String?> imagePath,
   Value<DateTime> createdAt,
   Value<String?> languageCode,
+  Value<bool> typoTolerance,
   Value<DateTime> updatedAt,
   Value<int> rowid,
 });
@@ -1984,6 +2035,7 @@ typedef $$QuizzesTableUpdateCompanionBuilder = QuizzesCompanion Function({
   Value<String?> imagePath,
   Value<DateTime> createdAt,
   Value<String?> languageCode,
+  Value<bool> typoTolerance,
   Value<DateTime> updatedAt,
   Value<int> rowid,
 });
@@ -2034,6 +2086,9 @@ class $$QuizzesTableFilterComposer
 
   ColumnFilters<String> get languageCode => $composableBuilder(
       column: $table.languageCode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get typoTolerance => $composableBuilder(
+      column: $table.typoTolerance, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnFilters(column));
@@ -2088,6 +2143,10 @@ class $$QuizzesTableOrderingComposer
       column: $table.languageCode,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get typoTolerance => $composableBuilder(
+      column: $table.typoTolerance,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
       column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
 }
@@ -2118,6 +2177,9 @@ class $$QuizzesTableAnnotationComposer
 
   GeneratedColumn<String> get languageCode => $composableBuilder(
       column: $table.languageCode, builder: (column) => column);
+
+  GeneratedColumn<bool> get typoTolerance => $composableBuilder(
+      column: $table.typoTolerance, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
@@ -2173,6 +2235,7 @@ class $$QuizzesTableTableManager extends RootTableManager<
             Value<String?> imagePath = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<String?> languageCode = const Value.absent(),
+            Value<bool> typoTolerance = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -2183,6 +2246,7 @@ class $$QuizzesTableTableManager extends RootTableManager<
             imagePath: imagePath,
             createdAt: createdAt,
             languageCode: languageCode,
+            typoTolerance: typoTolerance,
             updatedAt: updatedAt,
             rowid: rowid,
           ),
@@ -2193,6 +2257,7 @@ class $$QuizzesTableTableManager extends RootTableManager<
             Value<String?> imagePath = const Value.absent(),
             Value<DateTime> createdAt = const Value.absent(),
             Value<String?> languageCode = const Value.absent(),
+            Value<bool> typoTolerance = const Value.absent(),
             Value<DateTime> updatedAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -2203,6 +2268,7 @@ class $$QuizzesTableTableManager extends RootTableManager<
             imagePath: imagePath,
             createdAt: createdAt,
             languageCode: languageCode,
+            typoTolerance: typoTolerance,
             updatedAt: updatedAt,
             rowid: rowid,
           ),

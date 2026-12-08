@@ -375,6 +375,8 @@ class _AnswerTypesCard extends StatelessWidget {
         return l10n.answerTypeSetLabel;
       case 'external':
         return l10n.answerTypeExternalLabel;
+      case 'mapRegion':
+        return l10n.answerTypeMapRegionLabel;
       default:
         return answerType[0].toUpperCase() + answerType.substring(1);
     }

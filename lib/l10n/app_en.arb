@@ -532,6 +532,28 @@
   "answerTypeSetChip": "Set",
   "answerTypeExternalLabel": "External quiz",
   "answerTypeExternalChip": "External",
+  "answerTypeMapRegionLabel": "Map",
+  "answerTypeMapRegionChip": "Map",
+  "mapRegionNoMap": "The map for this question is missing. Import its pack again, or sync with a device that has it.",
+  "mapRegionMissingRegion": "Region {id} is not on this map.",
+  "@mapRegionMissingRegion": {
+    "placeholders": {
+      "id": {"type": "String"}
+    }
+  },
+  "mapRegionYouTapped": "You tapped {name}",
+  "@mapRegionYouTapped": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "mapRegionPickHint": "Tap the region this question asks for.",
+  "mapRegionSelected": "Selected: {name}",
+  "@mapRegionSelected": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "externalOpenWebsite": "Open website",
   "externalOpenFailed": "Could not open the website.",
   "externalInAppTitle": "In the app",
@@ -1129,5 +1151,13 @@
   "typoYouTyped": "You typed",
   "typoCorrection": "Correct",
   "typoMarkCorrect": "Mark correct",
-  "typoMarkIncorrect": "Mark incorrect"
+  "typoMarkIncorrect": "Mark incorrect",
+  "quizAllowTypos": "Allow typos",
+  "quizAllowTyposDesc": "Typed answers may be off by the typo tolerance set in Settings. Turn off for answers that must be exact.",
+  "mapBordersShow": "Show borders",
+  "mapBordersHide": "Hide borders",
+  "mapBackgroundOnline": "Online map",
+  "mapBackgroundOffline": "Offline map",
+  "settingsMapBackground": "Map background",
+  "settingsMapBackgroundDesc": "Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers."
 }

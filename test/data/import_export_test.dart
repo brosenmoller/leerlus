@@ -166,6 +166,56 @@ void main() {
       expect(config.appPlatforms, {'android'});
       expect(config.itemCount, 54);
     });
+
+    test('map region config and its map file round trip', () async {
+      final quizId = await seedQuiz(source);
+      await source.insertQuestionIntoQuiz(
+        question: question('q-map', 'Kab. Bogor', 'mapRegion',
+                const MapRegionConfig(regionId: 'kab_bogor').toJson())
+            .copyWith(imagePath: const Value('idn_jawa_barat_0123abcd.lmap')),
+        quizId: quizId,
+      );
+
+      final exported = await source.exportToJsonMap();
+      final q = (exported['questions'] as List)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(q['mapRegionConfig'], {'regionId': 'kab_bogor'});
+      expect(q['imagePath'], 'idn_jawa_barat_0123abcd.lmap');
+      await target.importFromJson(exported);
+
+      final row = (await target.getQuestionById('q-map'))!;
+      expect(row.answerType, 'mapRegion');
+      expect(row.imagePath, 'idn_jawa_barat_0123abcd.lmap');
+      expect(
+          MapRegionConfig.fromJson(
+                  jsonDecode(row.answerConfig) as Map<String, dynamic>)
+              .regionId,
+          'kab_bogor');
+    });
+  });
+
+  test('a quiz without typo tolerance keeps it through export and import',
+      () async {
+    final quizId = await seedQuiz(source);
+    await source.updateQuiz(QuizzesCompanion(
+      id: Value(quizId),
+      title: const Value('Quiz'),
+      folderId: const Value('folder-1'),
+      typoTolerance: const Value(false),
+    ));
+    final json = await source.exportToJsonMap();
+    final quizzes = (json['quizzes'] as List).cast<Map<String, dynamic>>();
+    expect(quizzes.single['typoTolerance'], false);
+
+    await target.importFromJson(json);
+    expect((await target.getQuizById(quizId))!.typoTolerance, isFalse);
+
+    // A pack without the key (the default) means typos are allowed, also
+    // when it updates a quiz that had them off.
+    quizzes.single.remove('typoTolerance');
+    await target.importFromJson(json, updateExisting: true);
+    expect((await target.getQuizById(quizId))!.typoTolerance, isTrue);
   });
 
   group('importFromJson update mode', () {

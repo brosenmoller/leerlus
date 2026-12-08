@@ -42,6 +42,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notifsSound;
   late bool _notifsVibration;
   late bool _animationsEnabled;
+  late bool _mapOnline;
   late SessionProgressStyle _progressStyle;
   late int _typoTolerance;
 
@@ -68,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notifsSound = _streak.notifsSound;
     _notifsVibration = _streak.notifsVibration;
     _animationsEnabled = _settings.animationsEnabled;
+    _mapOnline = _settings.mapOnline;
     _progressStyle = _settings.sessionProgressStyle;
     _typoTolerance = _settings.typoTolerance;
     _batchSize = _settings.srsBatchSize;
@@ -462,6 +464,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (v) async {
                     await _settings.setAnimationsEnabled(v);
                     setState(() => _animationsEnabled = v);
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                      '${l10n.settingsMapBackground}: ${_mapOnline ? l10n.mapBackgroundOnline : l10n.mapBackgroundOffline}'),
+                  subtitle: Text(l10n.settingsMapBackgroundDesc),
+                  value: _mapOnline,
+                  onChanged: (v) async {
+                    await _settings.setMapOnline(v);
+                    setState(() => _mapOnline = v);
                   },
                 ),
                 const SizedBox(height: 8),

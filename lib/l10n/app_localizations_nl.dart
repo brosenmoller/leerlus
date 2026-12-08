@@ -1076,6 +1076,35 @@ class AppLocalizationsNl extends AppLocalizations {
   String get answerTypeExternalChip => 'Extern';
 
   @override
+  String get answerTypeMapRegionLabel => 'Kaart';
+
+  @override
+  String get answerTypeMapRegionChip => 'Kaart';
+
+  @override
+  String get mapRegionNoMap =>
+      'De kaart van deze vraag ontbreekt. Importeer het pakket opnieuw, of synchroniseer met een apparaat dat hem heeft.';
+
+  @override
+  String mapRegionMissingRegion(String id) {
+    return 'Gebied $id staat niet op deze kaart.';
+  }
+
+  @override
+  String mapRegionYouTapped(String name) {
+    return 'Je tikte op $name';
+  }
+
+  @override
+  String get mapRegionPickHint =>
+      'Tik op het gebied waar deze vraag naar vraagt.';
+
+  @override
+  String mapRegionSelected(String name) {
+    return 'Gekozen: $name';
+  }
+
+  @override
   String get externalOpenWebsite => 'Website openen';
 
   @override
@@ -2344,4 +2373,30 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get typoMarkIncorrect => 'Fout rekenen';
+
+  @override
+  String get quizAllowTypos => 'Typfouten toestaan';
+
+  @override
+  String get quizAllowTyposDesc =>
+      'Getypte antwoorden mogen afwijken volgens de typfouttolerantie in Instellingen. Zet uit voor antwoorden die exact moeten zijn.';
+
+  @override
+  String get mapBordersShow => 'Grenzen tonen';
+
+  @override
+  String get mapBordersHide => 'Grenzen verbergen';
+
+  @override
+  String get mapBackgroundOnline => 'Online kaart';
+
+  @override
+  String get mapBackgroundOffline => 'Offline kaart';
+
+  @override
+  String get settingsMapBackground => 'Kaartachtergrond';
+
+  @override
+  String get settingsMapBackgroundDesc =>
+      'Online toont een gedetailleerde wegenkaart (OpenStreetMap) en heeft een verbinding nodig; bekeken tegels blijven offline beschikbaar. Offline tekent de omtrekken met steden, wegen en rivieren.';
 }

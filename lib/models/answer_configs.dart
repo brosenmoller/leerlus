@@ -394,6 +394,20 @@ class TypedAnswerConfig {
   };
 }
 
+/// Tap the named region on an offline vector map. The map is the question's
+/// `imagePath`, an `.lmap` file (see `MapData`), and is shared by every
+/// question of a quiz; the config only names the region to find.
+class MapRegionConfig {
+  final String regionId;
+
+  const MapRegionConfig({required this.regionId});
+
+  factory MapRegionConfig.fromJson(Map<String, dynamic> json) =>
+      MapRegionConfig(regionId: (json['regionId'] ?? '').toString());
+
+  Map<String, dynamic> toJson() => {'regionId': regionId};
+}
+
 /// A quiz practised outside Leerlus (a website, an app, or both). Studying it
 /// means doing the quiz there and entering the score, which grades the card.
 class ExternalConfig {

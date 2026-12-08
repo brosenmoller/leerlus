@@ -10,6 +10,7 @@ import 'package:leerlus/widgets/flashcard_widget.dart';
 import 'package:leerlus/widgets/sorting_widget.dart';
 import 'package:leerlus/widgets/set_widget.dart';
 import 'package:leerlus/widgets/external_quiz_widget.dart';
+import 'package:leerlus/widgets/map_region_widget.dart';
 
 class AnswerArea extends StatelessWidget {
   final QuestionData question;
@@ -25,6 +26,10 @@ class AnswerArea extends StatelessWidget {
   final VoidCallback? onSkip;
   final double? externalGradeTarget;
 
+  /// Map questions: whether region borders show before answering, or null
+  /// for the map's own practice toggle.
+  final bool? mapShowBorders;
+
   const AnswerArea({
     super.key,
     required this.question,
@@ -37,6 +42,7 @@ class AnswerArea extends StatelessWidget {
     this.onExternalScored,
     this.onSkip,
     this.externalGradeTarget,
+    this.mapShowBorders,
   });
 
   @override
@@ -93,6 +99,14 @@ class AnswerArea extends StatelessWidget {
           onScored: onExternalScored ?? (correct, total) {},
           onSkip: onSkip,
           gradeTarget: externalGradeTarget,
+        );
+      case AnswerType.mapRegion:
+        return MapRegionWidget(
+          question: question,
+          locked: locked,
+          answerState: answerState,
+          onAnswered: onAnswered,
+          showBorders: mapShowBorders,
         );
     }
   }

@@ -985,7 +985,7 @@ class SyncService {
         createdAt: q.createdAt,
         updatedAt: q.updatedAt,
         contentHash:
-            '${q.title}|${q.folderId ?? ''}|${_basenameOrEmpty(q.imagePath)}|${q.languageCode ?? ''}|$memberIds',
+            '${q.title}|${q.folderId ?? ''}|${_basenameOrEmpty(q.imagePath)}|${q.languageCode ?? ''}|${q.typoTolerance ? '' : 'exact'}|$memberIds',
       ));
     }
 
@@ -1234,6 +1234,7 @@ class SyncService {
         'imageName':
             quiz.imagePath != null ? p.basename(quiz.imagePath!) : null,
         'languageCode': quiz.languageCode,
+        'typoTolerance': quiz.typoTolerance,
         'questionIds': questionsInQuiz.map((q) => q.id).toList(),
         'updatedAt': encodeSyncTime(quiz.updatedAt),
       });
@@ -1378,6 +1379,9 @@ class SyncService {
         'difficulty': data.difficulty,
         'fsrsState': data.fsrsState,
         'fsrsStep': data.fsrsStep,
+        // Map card border stage. An older peer ignores these keys.
+        'mapStage': data.mapStage,
+        'mapStageMisses': data.mapStageMisses,
       });
     }
     return out;
@@ -1614,6 +1618,10 @@ class SyncService {
               title: Value(qzJson['title'] as String),
               imagePath: Value(imagePath),
               languageCode: Value(qzJson['languageCode'] as String?),
+              // An older peer sends none: keep ours, as replace() would
+              // otherwise reset it.
+              typoTolerance: Value(
+                  qzJson['typoTolerance'] as bool? ?? existing.typoTolerance),
               updatedAt: incomingTs != null
                   ? Value(incomingTs)
                   : const Value.absent(),
@@ -1627,6 +1635,7 @@ class SyncService {
             title: Value(qzJson['title'] as String),
             imagePath: Value(imagePath),
             languageCode: Value(qzJson['languageCode'] as String?),
+            typoTolerance: Value(qzJson['typoTolerance'] as bool? ?? true),
             updatedAt:
                 incomingTs != null ? Value(incomingTs) : const Value.absent(),
           ));
@@ -1803,8 +1812,14 @@ class SyncService {
       final queued = srsJson['queued'] as bool? ??
           SrsService().getStoredUserData(questionId)?.queued ??
           false;
+      // Likewise an older peer sends no map stage: keep ours.
+      final stored = SrsService().getStoredUserData(questionId);
       entries.add(UserQuestionData(
         questionId: questionId,
+        mapStage: (srsJson['mapStage'] as num?)?.toInt() ?? stored?.mapStage ?? 0,
+        mapStageMisses: (srsJson['mapStageMisses'] as num?)?.toInt() ??
+            stored?.mapStageMisses ??
+            0,
         streak: (srsJson['streak'] as num).toInt(),
         easeFactor: (srsJson['easeFactor'] as num).toDouble(),
         intervalSeconds: (srsJson['intervalSeconds'] as num).toDouble(),

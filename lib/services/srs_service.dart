@@ -247,7 +247,49 @@ class SrsService {
       case SrsAlgorithm.fsrs:
         fsrsScheduler.answer(data, quality);
     }
+    if (_isMapRegion(data.questionId)) {
+      applyMapStage(data, quality, settings.srsSettings.initialEase);
+    }
   }
+
+  /// Again answers in a row without borders that send a map card back to the
+  /// map with borders.
+  static const int mapStageMaxMisses = 2;
+
+  /// The border stage of a map card, applied after scheduling [quality].
+  ///
+  /// With borders (stage 0), the card moves to stage 1 as soon as it is in
+  /// review (graduated, or already mature from before stages existed), and
+  /// its schedule starts over: learning it without borders is a new task.
+  /// Without borders, [mapStageMaxMisses] Again answers in a row send it back
+  /// to stage 0, keeping the schedule the answer gave it.
+  @visibleForTesting
+  static void applyMapStage(
+      UserQuestionData data, SrsQuality quality, double initialEase) {
+    if (data.mapStage == 0) {
+      final inReview =
+          data.hasFsrsState ? data.fsrsState == 2 : data.streak > 0;
+      if (inReview) {
+        data.mapStage = 1;
+        data.mapStageMisses = 0;
+        data.restartSchedule(initialEase, now: data.lastReviewed);
+      }
+      return;
+    }
+    if (quality == SrsQuality.again) {
+      data.mapStageMisses++;
+      if (data.mapStageMisses >= mapStageMaxMisses) {
+        data.mapStage = 0;
+        data.mapStageMisses = 0;
+      }
+    } else {
+      data.mapStageMisses = 0;
+    }
+  }
+
+  bool _isMapRegion(String questionId) =>
+      _questionService.getQuestion(questionId)?.answerType ==
+      AnswerType.mapRegion;
 
   /// Update user data after answering a question, and log the answer.
   Future<void> updateAfterAnswer(QuestionData question, SrsQuality quality) async {
@@ -441,6 +483,9 @@ class SrsService {
       difficulty: schedule.difficulty,
       fsrsState: schedule.fsrsState,
       fsrsStep: schedule.fsrsStep,
+      // The border stage of a map card belongs to its schedule too.
+      mapStage: schedule.mapStage,
+      mapStageMisses: schedule.mapStageMisses,
       spacedRepetitionEnabled: enabled,
       enrollmentChangedAt: enrollmentChangedAt,
       queued: queued,

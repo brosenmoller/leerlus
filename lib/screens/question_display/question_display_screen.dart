@@ -73,12 +73,20 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   // in the answer widget, so it can sit beside the whole question on wide
   // screens and keep a minimum size against long text and options.
   late final bool _usesQuestionLayout;
+  late final bool? _mapShowBorders;
   String? _mediaPath;
 
   @override
   void initState() {
     super.initState();
     final type = widget.question.answerType;
+    // A map card in SRS is learned with borders until it graduates, then
+    // without (see SrsService.applyMapStage). Read once: answering moves the
+    // stage, but the map then shows the borders anyway. Outside SRS the map's
+    // own toggle decides (null).
+    _mapShowBorders = type == AnswerType.mapRegion && widget.spacedRepetitionMode
+        ? (SrsService().getStoredUserData(widget.question.id)?.mapStage ?? 0) == 0
+        : null;
     _usesQuestionLayout =
         type == AnswerType.multipleChoice || type == AnswerType.typed;
     final variants = widget.question.imagePathVariants;
@@ -337,6 +345,25 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                   },
                   child: widget.question.answerType == AnswerType.flashcard
                       ? const SizedBox.shrink()
+                      : widget.question.answerType == AnswerType.mapRegion
+                      // One line of fixed height, so every question on a map
+                      // leaves the map exactly the same room and its view
+                      // carries over without moving.
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                          child: SizedBox(
+                            height: 34,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                widget.question.questionVariants.first,
+                                maxLines: 1,
+                                style:
+                                    Theme.of(context).textTheme.headlineSmall,
+                              ),
+                            ),
+                          ),
+                        )
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                           // Same width cap as the options below, so long
@@ -365,6 +392,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                   answerState: answerState,
                   onAnswered: _handleAnswer,
                   spacedRepetitionMode: widget.spacedRepetitionMode,
+                  mapShowBorders: _mapShowBorders,
                   onFlashcardSrsAnswered: widget.spacedRepetitionMode
                       ? _handleFlashcardSrsAnswered
                       : null,

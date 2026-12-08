@@ -522,6 +522,9 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
       'external' => const CircleAvatar(
           child: Icon(Icons.open_in_new, size: 18),
         ),
+      'mapRegion' => const CircleAvatar(
+          child: Icon(Icons.map_outlined, size: 18),
+        ),
       _ => const CircleAvatar(child: Icon(Icons.help, size: 18)),
     };
   }
@@ -534,6 +537,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
       'sorting'        => l10n.answerTypeSortingChip,
       'set'            => l10n.answerTypeSetChip,
       'external'       => l10n.answerTypeExternalChip,
+      'mapRegion'      => l10n.answerTypeMapRegionChip,
       _                => type,
     };
     return _Chip(label: label, color: Colors.blue);

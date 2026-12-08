@@ -28,6 +28,8 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
       difficulty: fields[10] as double?,
       fsrsState: fields[11] as int?,
       fsrsStep: fields[12] as int?,
+      mapStage: fields[13] == null ? 0 : fields[13] as int,
+      mapStageMisses: fields[14] == null ? 0 : fields[14] as int,
       lastReviewed: fields[4] as DateTime?,
       nextReview: fields[5] as DateTime?,
     );
@@ -36,7 +38,7 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
   @override
   void write(BinaryWriter writer, UserQuestionData obj) {
     writer
-      ..writeByte(13)
+      ..writeByte(15)
       ..writeByte(0)
       ..write(obj.questionId)
       ..writeByte(1)
@@ -62,7 +64,11 @@ class UserQuestionDataAdapter extends TypeAdapter<UserQuestionData> {
       ..writeByte(11)
       ..write(obj.fsrsState)
       ..writeByte(12)
-      ..write(obj.fsrsStep);
+      ..write(obj.fsrsStep)
+      ..writeByte(13)
+      ..write(obj.mapStage)
+      ..writeByte(14)
+      ..write(obj.mapStageMisses);
   }
 
   @override

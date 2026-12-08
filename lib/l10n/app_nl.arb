@@ -422,6 +422,13 @@
   "answerTypeSetChip": "Set",
   "answerTypeExternalLabel": "Externe quiz",
   "answerTypeExternalChip": "Extern",
+  "answerTypeMapRegionLabel": "Kaart",
+  "answerTypeMapRegionChip": "Kaart",
+  "mapRegionNoMap": "De kaart van deze vraag ontbreekt. Importeer het pakket opnieuw, of synchroniseer met een apparaat dat hem heeft.",
+  "mapRegionMissingRegion": "Gebied {id} staat niet op deze kaart.",
+  "mapRegionYouTapped": "Je tikte op {name}",
+  "mapRegionPickHint": "Tik op het gebied waar deze vraag naar vraagt.",
+  "mapRegionSelected": "Gekozen: {name}",
   "externalOpenWebsite": "Website openen",
   "externalOpenFailed": "Kon de website niet openen.",
   "externalInAppTitle": "In de app",
@@ -893,5 +900,13 @@
   "typoYouTyped": "Jij typte",
   "typoCorrection": "Goed",
   "typoMarkCorrect": "Goed rekenen",
-  "typoMarkIncorrect": "Fout rekenen"
+  "typoMarkIncorrect": "Fout rekenen",
+  "quizAllowTypos": "Typfouten toestaan",
+  "quizAllowTyposDesc": "Getypte antwoorden mogen afwijken volgens de typfouttolerantie in Instellingen. Zet uit voor antwoorden die exact moeten zijn.",
+  "mapBordersShow": "Grenzen tonen",
+  "mapBordersHide": "Grenzen verbergen",
+  "mapBackgroundOnline": "Online kaart",
+  "mapBackgroundOffline": "Offline kaart",
+  "settingsMapBackground": "Kaartachtergrond",
+  "settingsMapBackgroundDesc": "Online toont een gedetailleerde wegenkaart (OpenStreetMap) en heeft een verbinding nodig; bekeken tegels blijven offline beschikbaar. Offline tekent de omtrekken met steden, wegen en rivieren."
 }

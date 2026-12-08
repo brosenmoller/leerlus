@@ -5,7 +5,7 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/question_data.dart';
-import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/question_media.dart';
 import 'package:leerlus/widgets/typo_dialog.dart';
@@ -79,7 +79,7 @@ class _SetWidgetState extends State<SetWidget> {
   Future<void> _submit() async {
     if (_submitting) return;
     final config = widget.question.setConfig!;
-    final tolerance = SettingsService().typoTolerance;
+    final tolerance = QuestionService().typoToleranceFor(widget.question.id);
 
     final inputText = _inputController.text.trim();
     if (inputText.isNotEmpty) {

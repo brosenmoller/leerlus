@@ -3,9 +3,10 @@ import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/folder_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
-import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MapRegionConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/models/answer_type.dart';
 import 'package:leerlus/models/occlusion_data.dart';
+import 'package:leerlus/services/settings_service.dart';
 
 class QuestionService {
   QuestionService._internal();
@@ -18,6 +19,9 @@ class QuestionService {
   final Map<String, QuestionData> _questions = {};
   final Map<String, FolderData> _folders = {};
   final Map<String, QuizData> _quizzes = {};
+
+  /// Questions in at least one quiz with typo tolerance off.
+  final Set<String> _exactQuestionIds = {};
 
   Future<void> init(AppDatabase db) async {
     if (_initialized) return;
@@ -34,6 +38,7 @@ class QuestionService {
     _questions.clear();
     _folders.clear();
     _quizzes.clear();
+    _exactQuestionIds.clear();
 
     // ── Folders ──────────────────────────────────────────────────
     final allFolderRows = await _db.getAllFolders();
@@ -105,7 +110,8 @@ class QuestionService {
         // For imageClick the variants list is intentionally empty — imagePath
         // is used directly by ImageClickWidget for the background image.
         List<String> imagePathVariants;
-        if (answerType == AnswerType.imageClick) {
+        if (answerType == AnswerType.imageClick ||
+            answerType == AnswerType.mapRegion) {
           imagePathVariants = [];
         } else if (qRow.imagePathVariants != null) {
           try {
@@ -166,6 +172,8 @@ class QuestionService {
               ? SetConfig.fromJson(config) : null,
           externalConfig: answerType == AnswerType.external
               ? ExternalConfig.fromJson(config) : null,
+          mapRegionConfig: answerType == AnswerType.mapRegion
+              ? MapRegionConfig.fromJson(config) : null,
         );
       }
 
@@ -176,8 +184,11 @@ class QuestionService {
         title: quizRow.title,
         imagePath: quizRow.imagePath,
         languageCode: quizRow.languageCode,
+        typoTolerance: quizRow.typoTolerance,
         questionIds: questionIds,
       );
+
+      if (!quizRow.typoTolerance) _exactQuestionIds.addAll(questionIds);
 
       // Wire quiz into its folder
       if (folderId != null) {
@@ -229,6 +240,15 @@ class QuestionService {
   }
 
   QuizData? getQuiz(String id) => _quizzes[id];
+
+  /// The typo tolerance for a typed answer to [questionId]: the one set in
+  /// Settings, or 0 when any quiz holding the question asks for exact answers.
+  /// Per question rather than per quiz, because an SRS session mixes quizzes
+  /// and a question can sit in several.
+  int typoToleranceFor(String questionId) =>
+      _exactQuestionIds.contains(questionId)
+          ? 0
+          : SettingsService().typoTolerance;
 
   // ── Question queries ──────────────────────────────────────────
 

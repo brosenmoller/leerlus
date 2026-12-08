@@ -69,7 +69,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -115,6 +115,13 @@ class AppDatabase extends _$AppDatabase {
             .get();
         if (existing.isEmpty) {
           await m.createTable(tombstones);
+        }
+      }
+      if (from >= 8 && from < 12) {
+        // Per-quiz typo tolerance. Idempotent like the v10 step.
+        final cols = await customSelect('PRAGMA table_info(quizzes)').get();
+        if (!cols.any((row) => row.data['name'] == 'typo_tolerance')) {
+          await m.addColumn(quizzes, quizzes.typoTolerance);
         }
       }
     },
@@ -282,6 +289,8 @@ class AppDatabase extends _$AppDatabase {
         'title': quiz.title,
         'imagePath': quiz.imagePath,
         'languageCode': quiz.languageCode,
+        // Written only when off, like lus_builder does: a missing key is on.
+        if (!quiz.typoTolerance) 'typoTolerance': false,
         'questionIds': questionList.map((q) => q.id).toList(),
       });
 
@@ -494,6 +503,7 @@ class AppDatabase extends _$AppDatabase {
               title: Value(quiz['title'] as String),
               imagePath: Value(quiz['imagePath'] as String?),
               languageCode: Value(quiz['languageCode'] as String?),
+              typoTolerance: Value(quiz['typoTolerance'] as bool? ?? true),
               // replace() would otherwise reset createdAt to its SQL default.
               createdAt: Value(existing.createdAt),
               updatedAt: Value(DateTime.now()),
@@ -512,6 +522,7 @@ class AppDatabase extends _$AppDatabase {
           title: Value(quiz['title'] as String),
           imagePath: Value(quiz['imagePath'] as String?),
           languageCode: Value(quiz['languageCode'] as String?),
+          typoTolerance: Value(quiz['typoTolerance'] as bool? ?? true),
         ));
         await clearTombstone(importedId, 'quiz');
         inserted++;

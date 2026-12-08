@@ -61,6 +61,17 @@ class UserQuestionData extends HiveObject {
   @HiveField(12)
   int? fsrsStep;
 
+  /// Map questions only: 0 while the card is learned on the map with borders,
+  /// 1 once it graduated and is learned without them (see
+  /// [SrsService.applyAnswer]).
+  @HiveField(13, defaultValue: 0)
+  int mapStage;
+
+  /// Map questions only: Again answers in a row in [mapStage] 1. Two of them
+  /// send the card back to the map with borders.
+  @HiveField(14, defaultValue: 0)
+  int mapStageMisses;
+
   UserQuestionData({
     required this.questionId,
     this.streak = 0,
@@ -73,6 +84,8 @@ class UserQuestionData extends HiveObject {
     this.difficulty,
     this.fsrsState,
     this.fsrsStep,
+    this.mapStage = 0,
+    this.mapStageMisses = 0,
     DateTime? lastReviewed,
     DateTime? nextReview,
   })  : lastReviewed = lastReviewed ?? DateTime.now(),
@@ -91,6 +104,8 @@ class UserQuestionData extends HiveObject {
       difficulty: difficulty,
       fsrsState: fsrsState,
       fsrsStep: fsrsStep,
+      mapStage: mapStage,
+      mapStageMisses: mapStageMisses,
       lastReviewed: lastReviewed,
       nextReview: nextReview,
     );
@@ -105,6 +120,18 @@ class UserQuestionData extends HiveObject {
     difficulty = null;
     fsrsState = null;
     fsrsStep = null;
+  }
+
+  /// Starts the card's schedule over as if it were new, due now, while it
+  /// still counts as studied ([hasProgress]): the one-minute learning step
+  /// keeps it out of the new-card queue and makes a sync merge treat it as the
+  /// reviewed side, and [FsrsScheduler.toCard] reads it as a new card.
+  void restartSchedule(double initialEase, {DateTime? now}) {
+    clearFsrsState();
+    streak = 0;
+    intervalSeconds = _learnAgainStep;
+    easeFactor = initialEase;
+    nextReview = now ?? DateTime.now();
   }
 
   Duration get intervalDuration => Duration(seconds: intervalSeconds.round());

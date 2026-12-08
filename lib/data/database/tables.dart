@@ -28,6 +28,11 @@ class Quizzes extends Table {
   // Optional BCP-47 language tag for the quiz content (e.g. 'en', 'nl', 'de').
   // Null means the quiz is language-neutral / applicable to all languages.
   TextColumn get languageCode => text().nullable()();
+  // Whether typed answers in this quiz may be off by the typo tolerance set in
+  // Settings. Off for quizzes that need exact answers (script practice). A
+  // constant default, so the v12 migration can add it with ALTER TABLE.
+  BoolColumn get typoTolerance =>
+      boolean().withDefault(const Constant(true))();
   // Bumped on every local edit/move; used by sync for last-write-wins.
   // clientDefault (not withDefault): drift supplies the value from Dart on
   // every insert, so the column needs no SQL expression default. SQLite's

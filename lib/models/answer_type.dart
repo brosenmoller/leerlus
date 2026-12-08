@@ -6,6 +6,7 @@ enum AnswerType {
   sorting,
   set,
   external,
+  mapRegion,
 }
 
 extension AnswerTypeJson on AnswerType {
@@ -24,6 +25,7 @@ extension AnswerTypeJson on AnswerType {
         AnswerType.sorting => 'sortingConfig',
         AnswerType.set => 'setConfig',
         AnswerType.external => 'externalConfig',
+        AnswerType.mapRegion => 'mapRegionConfig',
       };
 }
 

@@ -1070,6 +1070,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get answerTypeExternalChip => 'External';
 
   @override
+  String get answerTypeMapRegionLabel => 'Map';
+
+  @override
+  String get answerTypeMapRegionChip => 'Map';
+
+  @override
+  String get mapRegionNoMap =>
+      'The map for this question is missing. Import its pack again, or sync with a device that has it.';
+
+  @override
+  String mapRegionMissingRegion(String id) {
+    return 'Region $id is not on this map.';
+  }
+
+  @override
+  String mapRegionYouTapped(String name) {
+    return 'You tapped $name';
+  }
+
+  @override
+  String get mapRegionPickHint => 'Tap the region this question asks for.';
+
+  @override
+  String mapRegionSelected(String name) {
+    return 'Selected: $name';
+  }
+
+  @override
   String get externalOpenWebsite => 'Open website';
 
   @override
@@ -2331,4 +2359,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get typoMarkIncorrect => 'Mark incorrect';
+
+  @override
+  String get quizAllowTypos => 'Allow typos';
+
+  @override
+  String get quizAllowTyposDesc =>
+      'Typed answers may be off by the typo tolerance set in Settings. Turn off for answers that must be exact.';
+
+  @override
+  String get mapBordersShow => 'Show borders';
+
+  @override
+  String get mapBordersHide => 'Hide borders';
+
+  @override
+  String get mapBackgroundOnline => 'Online map';
+
+  @override
+  String get mapBackgroundOffline => 'Offline map';
+
+  @override
+  String get settingsMapBackground => 'Map background';
+
+  @override
+  String get settingsMapBackgroundDesc =>
+      'Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers.';
 }
