@@ -19,10 +19,11 @@ class MapCache {
   // The maps of [_maps] that finished loading, for [peek].
   final _ready = <String, MapData>{};
 
-  /// The zoom/pan the user last left each map at and the size of the view it
+  /// The zoom/pan the last map shown was left at and the size of the view it
   /// was in, so the next question on the same map starts exactly where the
-  /// last one ended.
-  final _views = <String, ({Matrix4 matrix, Size size})>{};
+  /// last one ended. Only the last map's: a question on another map starts
+  /// zoomed out, and so does returning to a map after one in between.
+  ({String name, Matrix4 matrix, Size size})? _lastView;
 
   Future<MapData> load(String name) {
     final cached = _maps.remove(name);
@@ -58,17 +59,19 @@ class MapCache {
   MapData? peek(String name) => _maps.containsKey(name) ? _ready[name] : null;
 
   ({Matrix4 matrix, Size size})? viewFor(String name) {
-    final v = _views[name];
-    return v == null ? null : (matrix: v.matrix.clone(), size: v.size);
+    final v = _lastView;
+    return v == null || v.name != name
+        ? null
+        : (matrix: v.matrix.clone(), size: v.size);
   }
 
   void rememberView(String name, Matrix4 view, Size size) =>
-      _views[name] = (matrix: view.clone(), size: size);
+      _lastView = (name: name, matrix: view.clone(), size: size);
 
   @visibleForTesting
   void clear() {
     _maps.clear();
     _ready.clear();
-    _views.clear();
+    _lastView = null;
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_state.dart';
@@ -37,7 +38,11 @@ const double _labelFontPx = 11;
 ///
 /// On a map shared by several quizzes only the question's layer shows (see
 /// [MapData.forLayer]). The next question
-/// on the same map starts from the view this one ended with.
+/// on the same map starts from the view this one ended with; a question on
+/// another map starts zoomed out (see [MapCache.viewFor]).
+///
+/// A mouse wheel over the map only zooms it: the widget claims the scroll
+/// event, so a page it sits in (the editor) does not scroll along.
 class MapRegionWidget extends StatefulWidget {
   final QuestionData question;
   final Function(bool isCorrect) onAnswered;
@@ -418,7 +423,18 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
             return Stack(
               fit: StackFit.expand,
               children: [
-                InteractiveViewer(
+                // InteractiveViewer zooms on the wheel without going through
+                // the pointer signal resolver, so an enclosing Scrollable
+                // would scroll too. Claiming the event here (the deepest
+                // registration wins) leaves the zoom to the viewer alone.
+                Listener(
+                  onPointerSignal: (event) {
+                    if (event is PointerScrollEvent) {
+                      GestureBinding.instance.pointerSignalResolver
+                          .register(event, (_) {});
+                    }
+                  },
+                  child: InteractiveViewer(
                   transformationController: _transform,
                   minScale: 1,
                   maxScale: _maxScale,
@@ -459,6 +475,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
                         ),
                       ],
                     ),
+                  ),
                   ),
                 ),
                 GestureDetector(

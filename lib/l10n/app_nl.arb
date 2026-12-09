@@ -231,6 +231,8 @@
   "srsHard": "Moeilijk",
   "srsGood": "Goed",
   "srsEasy": "Makkelijk",
+  "srsMapNoBorders": "Zonder grenzen",
+  "srsMapNoBordersTooltip": "Volgende keer: zoeken zonder grenzen",
 
   "durationNow": "nu",
   "durationSeconds": "{n}s",

@@ -347,6 +347,17 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       expect(MapCache().viewFor(mapPath)!.matrix, after);
     });
+
+    test('only the last map shown keeps its view', () {
+      final view = zoomed(3, -120, -80);
+      MapCache().rememberView('a.lmap', view, const Size(200, 200));
+      expect(MapCache().viewFor('a.lmap')!.matrix, view);
+      expect(MapCache().viewFor('b.lmap'), isNull,
+          reason: 'another map starts zoomed out');
+      MapCache().rememberView('b.lmap', Matrix4.identity(), const Size(200, 200));
+      expect(MapCache().viewFor('a.lmap'), isNull,
+          reason: 'back on a after b: zoomed out, not a stale view');
+    });
   });
 
   testWidgets(

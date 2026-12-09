@@ -276,6 +276,8 @@
   "srsHard": "Hard",
   "srsGood": "Good",
   "srsEasy": "Easy",
+  "srsMapNoBorders": "No borders",
+  "srsMapNoBordersTooltip": "Next time: find it without borders",
 
   "durationNow": "now",
   "durationSeconds": "{n}s",

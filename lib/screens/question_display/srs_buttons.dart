@@ -96,14 +96,15 @@ class _SrsButtonsState extends State<SrsButtons> {
         Row(
           children: List.generate(qualities.length, (i) {
             final quality = qualities[i];
-            final nextDue = _computeNextReviewForQuality(quality);
+            final preview = _preview(quality);
             return Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: _SrsChip(
                   quality: quality,
                   label: qualityLabels[quality]!,
-                  nextReview: _formatDuration(nextDue, l10n),
+                  nextReview: _formatDuration(preview.nextReview, l10n),
+                  promoted: preview.promoted,
                   keyHint: isDesktop ? '${i + 1}' : null,
                   onTap: () => widget.onAnswered?.call(quality),
                 ),
@@ -126,11 +127,18 @@ class _SrsButtonsState extends State<SrsButtons> {
     return content;
   }
 
-  DateTime _computeNextReviewForQuality(SrsQuality quality) {
+  /// What answering [quality] would do: the next review, and whether it moves
+  /// a map card on to the map without borders (its schedule then restarts,
+  /// so the time would read 0m).
+  ({DateTime nextReview, bool promoted}) _preview(SrsQuality quality) {
     final srs = SrsService();
-    final simulated = srs.getUserData(widget.question).copy();
+    final current = srs.getUserData(widget.question);
+    final simulated = current.copy();
     srs.applyAnswer(simulated, quality);
-    return simulated.nextReview;
+    return (
+      nextReview: simulated.nextReview,
+      promoted: simulated.mapStage > current.mapStage,
+    );
   }
 
   String _formatDuration(DateTime nextReview, AppLocalizations l10n) {
@@ -160,17 +168,51 @@ class _SrsChip extends StatelessWidget {
   final String? keyHint;
   final VoidCallback onTap;
 
+  /// The grade moves a map card on to no borders: show that, not the time.
+  final bool promoted;
+
   const _SrsChip({
     required this.quality,
     required this.label,
     required this.nextReview,
     required this.onTap,
     this.keyHint,
+    this.promoted = false,
   });
+
+  static const _subStyle = TextStyle(fontSize: 12, color: Colors.white70);
+  static const double _iconSize = 14;
+  static const double _iconGap = 3;
+
+  /// The border icon with "No borders" beside it when that fits the button,
+  /// else the icon alone (the tooltip explains it). Never wraps or overflows.
+  Widget _promotedLine(BuildContext context) {
+    final text = AppLocalizations.of(context).srsMapNoBorders;
+    return LayoutBuilder(builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: _subStyle),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = _iconSize + _iconGap + painter.width <= constraints.maxWidth;
+      painter.dispose();
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.border_clear, size: _iconSize, color: Colors.white70),
+          if (fits) ...[
+            const SizedBox(width: _iconGap),
+            Text(text, style: _subStyle, maxLines: 1, softWrap: false),
+          ],
+        ],
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
+    final button = ElevatedButton(
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: srsQualityColor(quality),
@@ -189,10 +231,17 @@ class _SrsChip extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: Colors.white54),
             ),
           Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-          Text(nextReview,
-              style: const TextStyle(fontSize: 12, color: Colors.white70)),
+          if (promoted)
+            _promotedLine(context)
+          else
+            Text(nextReview, style: _subStyle),
         ],
       ),
+    );
+    if (!promoted) return button;
+    return Tooltip(
+      message: AppLocalizations.of(context).srsMapNoBordersTooltip,
+      child: button,
     );
   }
 }

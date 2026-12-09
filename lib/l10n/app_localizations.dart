@@ -986,6 +986,18 @@ abstract class AppLocalizations {
   /// **'Easy'**
   String get srsEasy;
 
+  /// No description provided for @srsMapNoBorders.
+  ///
+  /// In en, this message translates to:
+  /// **'No borders'**
+  String get srsMapNoBorders;
+
+  /// No description provided for @srsMapNoBordersTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next time: find it without borders'**
+  String get srsMapNoBordersTooltip;
+
   /// No description provided for @durationNow.
   ///
   /// In en, this message translates to:

@@ -567,6 +567,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srsEasy => 'Easy';
 
   @override
+  String get srsMapNoBorders => 'No borders';
+
+  @override
+  String get srsMapNoBordersTooltip => 'Next time: find it without borders';
+
+  @override
   String get durationNow => 'now';
 
   @override

@@ -572,6 +572,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get srsEasy => 'Makkelijk';
 
   @override
+  String get srsMapNoBorders => 'Zonder grenzen';
+
+  @override
+  String get srsMapNoBordersTooltip => 'Volgende keer: zoeken zonder grenzen';
+
+  @override
   String get durationNow => 'nu';
 
   @override
