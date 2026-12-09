@@ -193,6 +193,30 @@ void main() {
               .regionId,
           'kab_bogor');
     });
+
+    test('the layer of a shared country map round trips', () async {
+      final quizId = await seedQuiz(source);
+      await source.insertQuestionIntoQuiz(
+        question: question('q-city', 'Berlin', 'mapRegion',
+                const MapRegionConfig(regionId: 'berlin', layer: 'cities')
+                    .toJson())
+            .copyWith(imagePath: const Value('country_deu_0123abcd.lmap')),
+        quizId: quizId,
+      );
+
+      final exported = await source.exportToJsonMap();
+      final q = (exported['questions'] as List)
+          .cast<Map<String, dynamic>>()
+          .single;
+      expect(q['mapRegionConfig'], {'regionId': 'berlin', 'layer': 'cities'});
+      await target.importFromJson(exported);
+
+      final row = (await target.getQuestionById('q-city'))!;
+      final config = MapRegionConfig.fromJson(
+          jsonDecode(row.answerConfig) as Map<String, dynamic>);
+      expect(config.regionId, 'berlin');
+      expect(config.layer, 'cities');
+    });
   });
 
   test('a quiz without typo tolerance keeps it through export and import',

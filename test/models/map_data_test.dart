@@ -152,4 +152,113 @@ void main() {
     expect(map.places, isEmpty);
     expect(map.roads.getBounds(), Rect.zero);
   });
+
+  test('MapRegionConfig carries its layer, and writes it only when set', () {
+    const layered = MapRegionConfig(regionId: 'berlin', layer: 'cities');
+    expect(layered.toJson(), {'regionId': 'berlin', 'layer': 'cities'});
+    expect(MapRegionConfig.fromJson(layered.toJson()).layer, 'cities');
+    expect(const MapRegionConfig(regionId: 'x').toJson(), {'regionId': 'x'});
+    expect(MapRegionConfig.fromJson(const {'regionId': 'x'}).layer, isNull);
+  });
+
+  group('layers', () {
+    // One country map for two quizzes: `states` (the two halves 0..50 and
+    // 50..100 of the land 0..100 x 0..50) and `cities` (two small squares
+    // on that land, which is also the context).
+    late MapData shared;
+
+    setUp(() {
+      shared = MapData.fromBytes(gzip.encode(utf8.encode(jsonEncode({
+        'v': 1,
+        'w': 100,
+        'h': 100,
+        'regions': [
+          {
+            'id': 'west',
+            'name': 'West',
+            'layer': 'states',
+            'rings': [
+              [0, 0, 50, 0, 50, 50, 0, 50],
+            ],
+          },
+          {
+            'id': 'east',
+            'name': 'East',
+            'layer': 'states',
+            'rings': [
+              [50, 0, 100, 0, 100, 50, 50, 50],
+            ],
+          },
+          {
+            'id': 'west',
+            'name': 'Westtown',
+            'layer': 'cities',
+            'rings': [
+              [10, 10, 14, 10, 14, 14, 10, 14],
+            ],
+          },
+          {
+            'id': 'port',
+            'name': 'Port',
+            'layer': 'cities',
+            'rings': [
+              [80, 10, 84, 10, 84, 14, 80, 14],
+            ],
+          },
+        ],
+        'context': [
+          [0, 0, 100, 0, 100, 50, 0, 50],
+        ],
+        'places': [
+          {'n': 'Westtown', 'x': 12, 'y': 12, 'r': 2},
+        ],
+        'layers': {
+          'cities': {'places': false, 'points': true},
+        },
+      }))));
+    });
+
+    test('a layer shows only its own regions, ids unique per layer', () {
+      final states = shared.forLayer('states');
+      final cities = shared.forLayer('cities');
+      expect(states.regions.map((r) => r.id), ['west', 'east']);
+      expect(cities.regions.map((r) => r.id), ['west', 'port']);
+      expect(states.region('west')!.name, 'West');
+      expect(cities.region('west')!.name, 'Westtown');
+      expect(cities.region('east'), isNull);
+    });
+
+    test('a tap only hits the layer of the question', () {
+      final cities = shared.forLayer('cities');
+      expect(cities.hitTest(const Offset(30, 30)), isNull,
+          reason: 'inside the state West, but no city there');
+      expect(cities.hitTest(const Offset(12, 12))?.name, 'Westtown');
+      expect(shared.forLayer('states').hitTest(const Offset(12, 12))?.name,
+          'West');
+    });
+
+    test('layer options: places hidden, regions drawn as points', () {
+      final cities = shared.forLayer('cities');
+      expect(cities.places, isEmpty);
+      expect(cities.points, isTrue);
+      final states = shared.forLayer('states');
+      expect(states.places.map((p) => p.name), ['Westtown']);
+      expect(states.points, isFalse);
+    });
+
+    test('land is the context and every region, in any layer', () {
+      final cities = shared.forLayer('cities');
+      expect(cities.onLand(const Offset(30, 30)), isTrue);
+      expect(cities.onLand(const Offset(30, 80)), isFalse, reason: 'the sea');
+    });
+
+    test('views are cached; no layer, or a map without layers, is the map',
+        () {
+      expect(identical(shared.forLayer('cities'), shared.forLayer('cities')),
+          isTrue);
+      expect(identical(shared.forLayer(null), shared), isTrue);
+      expect(map.forLayer(null).regions.length, 3);
+      expect(map.regions.every((r) => r.layer == null), isTrue);
+    });
+  });
 }

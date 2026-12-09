@@ -10,10 +10,15 @@ class MapRegion {
   final String id;
   final String name;
   final List<Float32List> rings;
+
+  /// The layer the region belongs to on a map shared by several quizzes
+  /// (see [MapData.forLayer]); null on a map without layers.
+  final String? layer;
   final Rect bounds;
   final Path path;
 
-  MapRegion({required this.id, required this.name, required this.rings})
+  MapRegion(
+      {required this.id, required this.name, required this.rings, this.layer})
       : bounds = _boundsOf(rings),
         path = _pathOf(rings);
 
@@ -121,12 +126,27 @@ class MapGeo {
   (double, double) toMercator(Offset g) => (g.dx / scale + x0, g.dy / scale + y0);
 }
 
+/// How the regions of one layer are shown (the `.lmap`'s `layers` map).
+class MapLayerOptions {
+  /// Whether the map's place labels show; off where they would give the
+  /// answers away (a cities quiz).
+  final bool places;
+
+  /// The regions are places (cities) on the country's land: the context is
+  /// drawn as land, and the regions show only with borders on, so hiding the
+  /// borders hides them.
+  final bool points;
+
+  const MapLayerOptions({this.places = true, this.points = false});
+}
+
 /// A parsed `.lmap` file: the offline vector map of a mapRegion question.
 ///
 /// The file is gzip-compressed JSON written by lus_builder's Mapquizdata
 /// pipeline: `{v: 1, w, h, regions: [{id, name, rings: [[x0, y0, ...]]}],
 /// context: [[...]], geo: [x0, y0, scale], lines: [{k, pts}],
-/// places: [{n, x, y, r}]}`. Coordinates are already projected and quantized
+/// places: [{n, x, y, r}], layers: {name: {places, points}}}`. Regions may
+/// carry a `layer`, so one map serves several quizzes ([forLayer]). Coordinates are already projected and quantized
 /// into a `w` x `h` grid, so drawing only scales them to the screen. `context`
 /// is non-tappable neighbouring land, drawn grey; `lines` (roads and rivers)
 /// and `places` are offline landmarks; `geo` places the grid for online map
@@ -140,7 +160,15 @@ class MapData {
   final Path rivers;
   final List<MapPlace> places;
   final MapGeo? geo;
+
+  /// Whether [regions] are places on the land (see [MapLayerOptions.points]).
+  final bool points;
+
+  /// Every region of the file, in all layers: the land for [onLand].
+  final List<MapRegion> land;
+  final Map<String, MapLayerOptions> layerOptions;
   final Map<String, MapRegion> _byId;
+  final Map<String, MapData> _layers = {};
 
   MapData({
     required this.width,
@@ -151,11 +179,43 @@ class MapData {
     Path? rivers,
     this.places = const [],
     this.geo,
+    this.points = false,
+    List<MapRegion>? land,
+    this.layerOptions = const {},
   })  : roads = roads ?? Path(),
         rivers = rivers ?? Path(),
+        land = land ?? regions,
         _byId = {for (final r in regions) r.id: r};
 
   MapRegion? region(String id) => _byId[id];
+
+  /// The map as one quiz sees it: only the regions of [layer], with that
+  /// layer's options applied. Null (or a map without layers) is the whole
+  /// map. Views are cached, so their paths are built once.
+  MapData forLayer(String? layer) {
+    if (layer == null || layer.isEmpty) return this;
+    return _layers.putIfAbsent(layer, () {
+      final options = layerOptions[layer] ?? const MapLayerOptions();
+      return MapData(
+        width: width,
+        height: height,
+        regions: [for (final r in regions) if (r.layer == layer) r],
+        context: context,
+        roads: roads,
+        rivers: rivers,
+        places: options.places ? places : const [],
+        geo: geo,
+        points: options.points,
+        land: land,
+        layerOptions: layerOptions,
+      );
+    });
+  }
+
+  /// Whether grid point [p] is on land: the context or any region, in any
+  /// layer. A tap there that hits no answer is a miss, not the sea.
+  bool onLand(Offset p) =>
+      context.contains(p) || land.any((r) => r.contains(p));
 
   /// Parses [bytes] of an `.lmap` file. Runs fine in an isolate up to the
   /// [Path] building, which is why [decodeRaw] is split out.
@@ -179,8 +239,16 @@ class MapData {
             id: (r['id']).toString(),
             name: (r['name'] ?? '').toString(),
             rings: [for (final q in r['rings'] as List) ring(q)],
+            layer: r['layer']?.toString(),
           ),
       ],
+      layers: {
+        for (final e in ((json['layers'] as Map?) ?? const {}).entries)
+          e.key.toString(): (
+            places: (e.value as Map?)?['places'] != false,
+            points: (e.value as Map?)?['points'] == true,
+          ),
+      },
       context: [for (final q in (json['context'] as List?) ?? const []) ring(q)],
       lines: [
         for (final l in (json['lines'] as List?) ?? const [])
@@ -225,7 +293,7 @@ class MapData {
       height: raw.height,
       regions: [
         for (final r in raw.regions)
-          MapRegion(id: r.id, name: r.name, rings: r.rings),
+          MapRegion(id: r.id, name: r.name, rings: r.rings, layer: r.layer),
       ],
       context: context,
       roads: roads,
@@ -235,6 +303,10 @@ class MapData {
           if (p.name.isNotEmpty) MapPlace(p.name, Offset(p.x, p.y), p.rank),
       ]..sort((a, b) => a.rank.compareTo(b.rank)),
       geo: geo == null ? null : MapGeo(geo.x0, geo.y0, geo.scale),
+      layerOptions: {
+        for (final e in raw.layers.entries)
+          e.key: MapLayerOptions(places: e.value.places, points: e.value.points),
+      },
     );
   }
 
@@ -274,7 +346,13 @@ class MapData {
   }
 }
 
-typedef RawRegion = ({String id, String name, List<Float32List> rings});
+typedef RawRegion = ({
+  String id,
+  String name,
+  List<Float32List> rings,
+  String? layer,
+});
+typedef RawLayer = ({bool places, bool points});
 typedef RawLine = ({String kind, Float32List points});
 typedef RawPlace = ({String name, double x, double y, int rank});
 typedef RawGeo = ({double x0, double y0, double scale});
@@ -289,6 +367,7 @@ class RawMapData {
   final List<RawLine> lines;
   final List<RawPlace> places;
   final RawGeo? geo;
+  final Map<String, RawLayer> layers;
 
   const RawMapData({
     required this.width,
@@ -298,5 +377,6 @@ class RawMapData {
     this.lines = const [],
     this.places = const [],
     this.geo,
+    this.layers = const {},
   });
 }

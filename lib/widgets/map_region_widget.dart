@@ -30,7 +30,13 @@ const double _labelFontPx = 11;
 /// Once answered the borders always show.
 ///
 /// After a wrong tap the tapped region turns red (with its name shown) and the
-/// correct one green, and the view moves to the correct one. The next question
+/// correct one green, and the view moves to the correct one. With borders
+/// hidden, a tap on land that hits no answer is wrong too (a red dot marks
+/// it); with borders shown only the answers count, so such a tap does nothing.
+/// A tap in the sea never counts.
+///
+/// On a map shared by several quizzes only the question's layer shows (see
+/// [MapData.forLayer]). The next question
 /// on the same map starts from the view this one ended with.
 class MapRegionWidget extends StatefulWidget {
   final QuestionData question;
@@ -65,6 +71,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
   MapData? _map;
   Object? _error;
   MapRegion? _tapped;
+  // A tap on land that hit no answer (borders hidden), in grid units.
+  Offset? _missed;
 
   final _transform = TransformationController();
   // The zoom the painter draws at, updated in steps so panning (which leaves
@@ -87,6 +95,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
 
   String get _mapName => widget.question.imagePath ?? '';
   String get _targetId => widget.question.mapRegionConfig?.regionId ?? '';
+  String? get _layer => widget.question.mapRegionConfig?.layer;
   bool get _picking => widget.onRegionPicked != null;
   bool get _answered => widget.answerState != AnswerState.unanswered;
 
@@ -112,12 +121,12 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     MapTiles().reachable.addListener(_onReachable);
     // Already loaded (the usual case for the next question on a map): draw it
     // in the first frame, with no loading frame in between.
-    _map = _mapName.isEmpty ? null : MapCache().peek(_mapName);
+    _map = _mapName.isEmpty ? null : MapCache().peek(_mapName)?.forLayer(_layer);
     if (_mapName.isEmpty) {
       _error = 'no map';
     } else if (_map == null) {
       MapCache().load(_mapName).then((map) {
-        if (mounted) setState(() => _map = map);
+        if (mounted) setState(() => _map = map.forLayer(_layer));
       }, onError: (Object e) {
         if (mounted) setState(() => _error = e);
       });
@@ -219,7 +228,17 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       markerRegions: _tinyRegions(map, pxPerUnit),
       markerRadius: _markerRadiusPx / pxPerUnit,
     );
-    if (hit == null) return; // the sea: not an answer
+    if (hit == null) {
+      // With borders shown every answer is in sight, so a tap beside them is
+      // no answer. Hidden, a tap on land that hits none is a miss. The sea
+      // never counts.
+      final hidden = !(widget.showBorders ?? _practiceBorders);
+      if (_picking || !hidden || !map.onLand(point)) return;
+      setState(() => _missed = point);
+      _revealTarget(map, size);
+      widget.onAnswered(false);
+      return;
+    }
 
     if (_picking) {
       setState(() => _tapped = hit);
@@ -233,8 +252,9 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     widget.onAnswered(correct);
   }
 
-  /// Moves the view so the correct region is visible and big enough to see,
-  /// unless it already is.
+  /// Moves the view so the correct region is on screen and big enough to see,
+  /// unless it already is. It favours the overview: it zooms out rather than
+  /// in, and zooms in only as far as a region too small to make out needs.
   void _revealTarget(MapData map, Size size) {
     final target = map.region(_targetId);
     if (target == null) return;
@@ -251,11 +271,19 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     final onScreen = MatrixUtils.transformRect(current, sceneRect);
     final visible = viewport.deflate(8).contains(onScreen.topLeft) &&
         viewport.deflate(8).contains(onScreen.bottomRight);
-    if (visible && onScreen.longestSide >= 40) return;
+    if (visible && onScreen.longestSide >= _revealMinPx) return;
 
-    // Region about a third of the view, never zoomed out past the whole map.
-    final wanted = size.shortestSide / 3 / math.max(sceneRect.longestSide, 1e-6);
-    final scale = wanted.clamp(1.0, _maxScale).toDouble();
+    final sceneSide = math.max(sceneRect.longestSide, 1e-6);
+    // Just big enough to make out.
+    final legible = _revealMinPx / sceneSide;
+    // A wide view: the region about a tenth of it.
+    final overview = size.shortestSide / 10 / sceneSide;
+    // Off screen: keep the zoom unless it is closer than the overview. Only
+    // ever zoom in to make a tiny region legible. Never past the whole map.
+    final scale = math
+        .max(visible ? zoom : math.min(zoom, overview), legible)
+        .clamp(1.0, _maxScale)
+        .toDouble();
     final c = sceneRect.center;
     final end = Matrix4.identity()
       ..translateByDouble(
@@ -270,6 +298,9 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
   }
 
   static const double _maxScale = 60;
+
+  /// The on-screen size a revealed region gets at least.
+  static const double _revealMinPx = 24;
 
   void _toggleBorders() {
     setState(() => _practiceBorders = !_practiceBorders);
@@ -419,6 +450,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
                               borders: borders,
                               online: online,
                               labels: _labels,
+                              missed: _answered ? _missed : null,
                             ),
                           ),
                         ),
@@ -609,6 +641,7 @@ class _MapPainter extends CustomPainter {
   final bool borders;
   final bool online;
   final _LabelCache labels;
+  final Offset? missed;
 
   _MapPainter({
     required this.map,
@@ -620,6 +653,7 @@ class _MapPainter extends CustomPainter {
     required this.borders,
     required this.online,
     required this.labels,
+    this.missed,
   }) : super(repaint: zoom);
 
   @override
@@ -632,11 +666,16 @@ class _MapPainter extends CustomPainter {
     canvas.translate(origin.dx, origin.dy);
     canvas.scale(fitScale);
 
+    // Places (cities) sit on the country's land, which is then the context:
+    // drawn as land, and the places themselves only with borders on.
+    final points = map.points;
     if (online) {
       // The tiles are the map: dim the land outside the quiz a little, and
       // tint the answer regions so the tiles still show through.
-      canvas.drawPath(
-          map.context, Paint()..color = Colors.black.withValues(alpha: 0.12));
+      if (!points) {
+        canvas.drawPath(
+            map.context, Paint()..color = Colors.black.withValues(alpha: 0.12));
+      }
       for (final e in highlights.entries) {
         final r = map.region(e.key);
         if (r != null) {
@@ -644,10 +683,14 @@ class _MapPainter extends CustomPainter {
         }
       }
     } else {
-      canvas.drawPath(map.context, Paint()..color = colors.context);
-      final land = Paint()..color = colors.land;
-      for (final r in map.regions) {
-        canvas.drawPath(r.path, land);
+      canvas.drawPath(
+          map.context, Paint()..color = points ? colors.land : colors.context);
+      if (!points || borders) {
+        final land = Paint()
+          ..color = points ? colors.border.withValues(alpha: 0.18) : colors.land;
+        for (final r in map.regions) {
+          canvas.drawPath(r.path, land);
+        }
       }
       for (final e in highlights.entries) {
         final r = map.region(e.key);
@@ -696,6 +739,12 @@ class _MapPainter extends CustomPainter {
     }
 
     if (!online) _paintPlaces(canvas, pxPerUnit);
+
+    final miss = missed;
+    if (miss != null) {
+      canvas.drawCircle(miss, 6 * px, Paint()..color = Colors.white);
+      canvas.drawCircle(miss, 4.5 * px, Paint()..color = colors.wrong);
+    }
     canvas.restore();
   }
 
@@ -737,6 +786,7 @@ class _MapPainter extends CustomPainter {
       old.colors.land != colors.land ||
       old.borders != borders ||
       old.online != online ||
+      old.missed != missed ||
       !_sameHighlights(old.highlights, highlights);
 
   static bool _sameHighlights(Map<String, Color> a, Map<String, Color> b) {

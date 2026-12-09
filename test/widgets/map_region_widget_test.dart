@@ -167,6 +167,132 @@ void main() {
     });
   });
 
+  group('a layered map, cities layer', () {
+    // States West (0..50) and East (50..100) on the land 0..100 x 0..60
+    // (also the context); cities Westtown and Port are small squares on it.
+    late String layeredPath;
+
+    setUpAll(() {
+      layeredPath = '${tempDir.path}${Platform.pathSeparator}layered.lmap';
+      File(layeredPath).writeAsBytesSync(gzip.encode(utf8.encode(jsonEncode({
+        'v': 1,
+        'w': 100,
+        'h': 100,
+        'regions': [
+          {
+            'id': 'west',
+            'name': 'West',
+            'layer': 'states',
+            'rings': [
+              [0, 0, 50, 0, 50, 60, 0, 60],
+            ],
+          },
+          {
+            'id': 'east',
+            'name': 'East',
+            'layer': 'states',
+            'rings': [
+              [50, 0, 100, 0, 100, 60, 50, 60],
+            ],
+          },
+          {
+            'id': 'westtown',
+            'name': 'Westtown',
+            'layer': 'cities',
+            'rings': [
+              [10, 10, 20, 10, 20, 20, 10, 20],
+            ],
+          },
+          {
+            'id': 'port',
+            'name': 'Port',
+            'layer': 'cities',
+            'rings': [
+              [80, 10, 90, 10, 90, 20, 80, 20],
+            ],
+          },
+        ],
+        'context': [
+          [0, 0, 100, 0, 100, 60, 0, 60],
+        ],
+        'layers': {
+          'cities': {'places': false, 'points': true},
+        },
+      }))));
+    });
+
+    QuestionData city(String regionId) => QuestionData(
+          id: 'q',
+          questionVariants: const ['Port'],
+          answerType: AnswerType.mapRegion,
+          imagePath: layeredPath,
+          mapRegionConfig: MapRegionConfig(regionId: regionId, layer: 'cities'),
+        );
+
+    Future<List<bool>> pumpLayered(WidgetTester tester, QuestionData q,
+        {bool? showBorders}) async {
+      await tester.runAsync(() => MapCache().load(layeredPath));
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(416, 424);
+      addTearDown(tester.view.reset);
+      final answers = <bool>[];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: MapRegionWidget(
+            question: q,
+            locked: false,
+            answerState: AnswerState.unanswered,
+            onAnswered: answers.add,
+            showBorders: showBorders,
+          ),
+        ),
+      ));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      return answers;
+    }
+
+    testWidgets('only the question\'s layer answers', (tester) async {
+      final answers = await pumpLayered(tester, city('port'));
+      await tester.tapAt(at(tester, 85, 15));
+      expect(answers, [true]);
+    });
+
+    testWidgets('a region of another layer is not an answer', (tester) async {
+      final answers = await pumpLayered(tester, city('port'), showBorders: true);
+      // Inside the state East, but on no city: with borders shown every
+      // answer is in sight, so this tap does nothing.
+      await tester.tapAt(at(tester, 70, 40));
+      expect(answers, isEmpty);
+    });
+
+    testWidgets('borders hidden: a tap on land beside every city is wrong',
+        (tester) async {
+      final answers =
+          await pumpLayered(tester, city('port'), showBorders: false);
+      await tester.tapAt(at(tester, 50, 45));
+      expect(answers, [false]);
+    });
+
+    testWidgets('borders hidden: a tap in the sea is still no answer',
+        (tester) async {
+      final answers =
+          await pumpLayered(tester, city('port'), showBorders: false);
+      await tester.tapAt(at(tester, 50, 90));
+      expect(answers, isEmpty);
+    });
+
+    testWidgets('borders hidden: a tap on a city still answers',
+        (tester) async {
+      final answers =
+          await pumpLayered(tester, city('port'), showBorders: false);
+      await tester.tapAt(at(tester, 15, 15));
+      expect(answers, [false], reason: 'Westtown, not Port');
+    });
+  });
+
   group('the view carries over to the next question on the map', () {
     Matrix4 zoomed(double scale, double dx, double dy) => Matrix4.identity()
       ..translateByDouble(dx, dy, 0, 1)

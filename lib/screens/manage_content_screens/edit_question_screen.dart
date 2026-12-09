@@ -101,6 +101,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   // mapRegion: the region to find. The map itself is the question's
   // _imagePath, which comes from an imported pack and is never edited here.
   String _mapRegionId = '';
+  // The layer of a map shared by several quizzes, kept as imported.
+  String? _mapRegionLayer;
 
   // Per-image occlusion: key = image path for variants, 'front'/'back' for flashcard.
   // Stored as v2 JSON {"v":2,"perImage":{...}} in the DB occlusionConfig column.
@@ -274,7 +276,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       }
 
       if (_answerType == 'mapRegion') {
-        _mapRegionId = MapRegionConfig.fromJson(config).regionId;
+        final mapConfig = MapRegionConfig.fromJson(config);
+        _mapRegionId = mapConfig.regionId;
+        _mapRegionLayer = mapConfig.layer;
       }
     } else {
       // Add mode defaults
@@ -509,6 +513,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                     MapRegionSection(
                       mapPath: _imagePath,
                       regionId: _mapRegionId,
+                      layer: _mapRegionLayer,
                       onRegionChanged: (id) => setState(() {
                         _mapRegionId = id;
                         _isDirty = true;
@@ -1317,7 +1322,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     } else if (_answerType == 'mapRegion') {
       singleImagePath = _imagePath;
       answerConfig =
-          jsonEncode(MapRegionConfig(regionId: _mapRegionId).toJson());
+          jsonEncode(MapRegionConfig(regionId: _mapRegionId, layer: _mapRegionLayer)
+              .toJson());
     } else {
       // typed
       answerConfig = jsonEncode({

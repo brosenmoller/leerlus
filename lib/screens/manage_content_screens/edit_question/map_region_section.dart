@@ -14,12 +14,16 @@ import 'package:leerlus/widgets/map_region_widget.dart';
 class MapRegionSection extends StatefulWidget {
   final String? mapPath;
   final String regionId;
+
+  /// The question's layer on a map shared by several quizzes.
+  final String? layer;
   final ValueChanged<String> onRegionChanged;
 
   const MapRegionSection({
     super.key,
     required this.mapPath,
     required this.regionId,
+    this.layer,
     required this.onRegionChanged,
   });
 
@@ -37,7 +41,8 @@ class _MapRegionSectionState extends State<MapRegionSection> {
     if (path != null && path.isNotEmpty) {
       MapCache().load(path).then((map) {
         if (mounted) {
-          setState(() => _regionName = map.region(widget.regionId)?.name);
+          setState(() => _regionName =
+              map.forLayer(widget.layer).region(widget.regionId)?.name);
         }
       }, onError: (Object _) {});
     }
@@ -51,7 +56,8 @@ class _MapRegionSectionState extends State<MapRegionSection> {
       questionVariants: const [''],
       answerType: AnswerType.mapRegion,
       imagePath: widget.mapPath,
-      mapRegionConfig: MapRegionConfig(regionId: widget.regionId),
+      mapRegionConfig:
+          MapRegionConfig(regionId: widget.regionId, layer: widget.layer),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

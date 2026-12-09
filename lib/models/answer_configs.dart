@@ -397,15 +397,27 @@ class TypedAnswerConfig {
 /// Tap the named region on an offline vector map. The map is the question's
 /// `imagePath`, an `.lmap` file (see `MapData`), and is shared by every
 /// question of a quiz; the config only names the region to find.
+///
+/// A map shared by several quizzes (one map per country, with states, phone
+/// codes and cities on it) splits its regions into layers: [layer] names the
+/// one this question shows (see `MapData.forLayer`). Null: every region.
 class MapRegionConfig {
   final String regionId;
+  final String? layer;
 
-  const MapRegionConfig({required this.regionId});
+  const MapRegionConfig({required this.regionId, this.layer});
 
-  factory MapRegionConfig.fromJson(Map<String, dynamic> json) =>
-      MapRegionConfig(regionId: (json['regionId'] ?? '').toString());
+  factory MapRegionConfig.fromJson(Map<String, dynamic> json) {
+    final layer = json['layer']?.toString();
+    return MapRegionConfig(
+      regionId: (json['regionId'] ?? '').toString(),
+      layer: layer == null || layer.isEmpty ? null : layer,
+    );
+  }
 
-  Map<String, dynamic> toJson() => {'regionId': regionId};
+  // `layer` only when set, like lus_builder writes it.
+  Map<String, dynamic> toJson() =>
+      {'regionId': regionId, if (layer != null) 'layer': layer};
 }
 
 /// A quiz practised outside Leerlus (a website, an app, or both). Studying it
