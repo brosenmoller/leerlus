@@ -47,6 +47,14 @@ void main() {
   Map<String, dynamic> wire(Map<String, dynamic> payload) =>
       Map<String, dynamic>.from(jsonDecode(jsonEncode(payload)) as Map);
 
+  test('the map background is online unless chosen offline', () async {
+    expect(svc.mapOnline, isTrue);
+    await svc.setMapOnline(false);
+    expect(svc.mapOnline, isFalse);
+    await svc.setMapOnline(true);
+    expect(svc.mapOnline, isTrue);
+  });
+
   test('a newer change on the peer wins', () async {
     final earlier = now;
     tick();

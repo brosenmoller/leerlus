@@ -1174,5 +1174,6 @@
   "mapBackgroundOnline": "Online map",
   "mapBackgroundOffline": "Offline map",
   "settingsMapBackground": "Map background",
-  "settingsMapBackgroundDesc": "Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers."
+  "settingsMapBackgroundDesc": "Online shows a detailed road map (OpenStreetMap); tiles you have seen are kept for offline use. Without a connection the offline map is shown automatically. Offline draws the outlines with cities, roads and rivers.",
+  "mapOfflineNoConnection": "No connection: showing the offline map"
 }

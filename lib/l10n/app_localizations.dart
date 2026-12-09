@@ -3773,8 +3773,14 @@ abstract class AppLocalizations {
   /// No description provided for @settingsMapBackgroundDesc.
   ///
   /// In en, this message translates to:
-  /// **'Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers.'**
+  /// **'Online shows a detailed road map (OpenStreetMap); tiles you have seen are kept for offline use. Without a connection the offline map is shown automatically. Offline draws the outlines with cities, roads and rivers.'**
   String get settingsMapBackgroundDesc;
+
+  /// No description provided for @mapOfflineNoConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection: showing the offline map'**
+  String get mapOfflineNoConnection;
 }
 
 class _AppLocalizationsDelegate

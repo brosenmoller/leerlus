@@ -365,8 +365,10 @@ class SettingsService {
 
   /// Whether map questions draw online map tiles (true) or only the offline
   /// outlines with landmarks. Per device: it depends on its connection.
+  /// Online unless the user chose offline; without a connection the map falls
+  /// back to the offline style by itself (see `MapTiles.reachable`).
   bool get mapOnline =>
-      (_box.get(_kMapBackground) as String?) == 'online';
+      (_box.get(_kMapBackground) as String?) != 'offline';
 
   Future<void> setMapOnline(bool value) =>
       _set(_kMapBackground, value ? 'online' : 'offline');

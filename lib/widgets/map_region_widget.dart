@@ -23,6 +23,8 @@ const double _labelFontPx = 11;
 ///
 /// The map is the offline outline map with landmarks (cities, roads, rivers),
 /// or online map tiles under the outlines (see [SettingsService.mapOnline]).
+/// Without a connection an online map shows the offline style until the tile
+/// server answers again (see [MapTiles.reachable]).
 /// Region borders can be hidden, to learn where a region is without seeing
 /// its shape: [showBorders] decides, or in practice (null) a toggle on the map.
 /// Once answered the borders always show.
@@ -107,6 +109,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     if (_savedView != null) _transform.value = _savedView!.matrix;
     _paintZoom.value = _transform.value.getMaxScaleOnAxis();
     _transform.addListener(_onTransform);
+    MapTiles().reachable.addListener(_onReachable);
     // Already loaded (the usual case for the next question on a map): draw it
     // in the first frame, with no loading frame in between.
     _map = _mapName.isEmpty ? null : MapCache().peek(_mapName);
@@ -119,6 +122,21 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
         if (mounted) setState(() => _error = e);
       });
     }
+  }
+
+  // Whether this map asked MapTiles to watch for the connection coming back.
+  bool _watching = false;
+
+  /// Watches for the connection only while online tiles are wanted, so the
+  /// offline choice never sends a request.
+  void _watchTiles(bool want) {
+    if (want == _watching) return;
+    _watching = want;
+    want ? MapTiles().watch() : MapTiles().unwatch();
+  }
+
+  void _onReachable() {
+    if (mounted) setState(() {});
   }
 
   void _onTransform() {
@@ -142,6 +160,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
 
   @override
   void dispose() {
+    MapTiles().reachable.removeListener(_onReachable);
+    _watchTiles(false);
     _transform.removeListener(_onTransform);
     _transform.dispose();
     _paintZoom.dispose();
@@ -290,7 +310,10 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     final borders =
         _picking || _answered || (widget.showBorders ?? _practiceBorders);
     final geo = map.geo;
-    final online = _online && geo != null;
+    // Online chosen but no connection: the offline style, flagged on the button.
+    _watchTiles(_online && geo != null);
+    final noConnection = _online && !MapTiles().reachable.value;
+    final online = _online && geo != null && !noConnection;
     final cs = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = _MapColors(
@@ -345,10 +368,16 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
                 ),
               if (geo != null)
                 _MapButton(
-                  icon: _online ? Icons.layers : Icons.layers_outlined,
-                  tooltip: _online
-                      ? l10n.mapBackgroundOffline
-                      : l10n.mapBackgroundOnline,
+                  icon: noConnection
+                      ? Icons.cloud_off
+                      : _online
+                          ? Icons.layers
+                          : Icons.layers_outlined,
+                  tooltip: noConnection
+                      ? l10n.mapOfflineNoConnection
+                      : _online
+                          ? l10n.mapBackgroundOffline
+                          : l10n.mapBackgroundOnline,
                   onPressed: _toggleOnline,
                 ),
             ];

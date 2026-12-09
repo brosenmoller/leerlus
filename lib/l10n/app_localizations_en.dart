@@ -2399,5 +2399,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsMapBackgroundDesc =>
-      'Online shows a detailed road map (OpenStreetMap) and needs a connection; tiles you have seen are kept for offline use. Offline draws the outlines with cities, roads and rivers.';
+      'Online shows a detailed road map (OpenStreetMap); tiles you have seen are kept for offline use. Without a connection the offline map is shown automatically. Offline draws the outlines with cities, roads and rivers.';
+
+  @override
+  String get mapOfflineNoConnection => 'No connection: showing the offline map';
 }

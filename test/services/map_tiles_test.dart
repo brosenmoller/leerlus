@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:leerlus/models/map_data.dart';
 import 'package:leerlus/services/map_tiles.dart';
 
@@ -49,5 +53,48 @@ void main() {
     final (mx, my) = geo.toMercator(g);
     expect(mx, closeTo(1.66, 1e-12));
     expect(my, closeTo(-0.09, 1e-12));
+  });
+
+  group('connection state', () {
+    final tiles = MapTiles();
+    late Directory dir;
+    late http.Client original;
+
+    setUpAll(() async {
+      dir = await Directory.systemTemp.createTemp('map_tiles_test');
+      tiles.cacheDir = dir;
+      original = tiles.client;
+    });
+
+    tearDownAll(() async {
+      tiles.client = original;
+      await dir.delete(recursive: true);
+    });
+
+    // A 1x1 PNG is enough: the probe only downloads and stores it.
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
+    Future<void> answer(Future<http.Response> Function() respond) {
+      tiles.client = MockClient((_) => respond());
+      return tiles.probe();
+    }
+
+    test('a network failure marks the server unreachable', () async {
+      await answer(() async => http.Response.bytes(png, 200));
+      expect(tiles.reachable.value, isTrue);
+      await answer(() => throw const SocketException('no route'));
+      expect(tiles.reachable.value, isFalse);
+    });
+
+    test('any answer from the server marks it reachable again', () async {
+      await answer(() => throw http.ClientException('offline'));
+      expect(tiles.reachable.value, isFalse);
+      await answer(() async => http.Response('', 404));
+      expect(tiles.reachable.value, isTrue);
+      await answer(() => throw const SocketException('no route'));
+      await answer(() async => http.Response.bytes(png, 200));
+      expect(tiles.reachable.value, isTrue);
+    });
   });
 }

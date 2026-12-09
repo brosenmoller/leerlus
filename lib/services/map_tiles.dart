@@ -68,6 +68,10 @@ abstract final class TileMath {
 /// tiles cached locally, no bulk prefetching, and a failed tile is not asked
 /// again for [_retryAfter]. Notifies listeners when a tile becomes available.
 ///
+/// [reachable] turns false when a download fails for lack of a connection, and
+/// the map then draws its offline style. While a map is open ([watch]), one
+/// tile is tried again every [_retryAfter] until the server answers.
+///
 /// (CARTO's basemaps, used before, now need an API key and answer without one
 /// with a 200 "API key required" watermark image. Such placeholders are
 /// refused rather than cached, see [_isPlaceholder].)
@@ -97,6 +101,64 @@ class MapTiles extends ChangeNotifier {
   final _queue = <TileKey>[];
   Directory? _dir;
 
+  /// False after a download failed for lack of a connection, until one
+  /// succeeds again. Tiles already on disk keep loading either way.
+  final reachable = ValueNotifier<bool>(true);
+
+  // The tile the view wanted most, used to probe the connection.
+  TileKey? _lastWanted;
+  int _watchers = 0;
+  Timer? _probeTimer;
+  bool _probing = false;
+
+  /// Points the disk cache at [dir] (tests).
+  @visibleForTesting
+  set cacheDir(Directory dir) => _dir = dir;
+
+  /// A map showing online tiles is open: while [reachable] is false, keep
+  /// checking whether the connection is back. Pair with [unwatch].
+  void watch() {
+    _watchers++;
+    _updateProbe();
+  }
+
+  void unwatch() {
+    if (_watchers > 0) _watchers--;
+    _updateProbe();
+  }
+
+  void _setReachable(bool value) {
+    if (reachable.value == value) return;
+    // Tiles that failed while offline are worth asking for again at once.
+    if (value) _failedAt.clear();
+    reachable.value = value;
+    _updateProbe();
+  }
+
+  void _updateProbe() {
+    final needed = !reachable.value && _watchers > 0;
+    if (!needed) {
+      _probeTimer?.cancel();
+      _probeTimer = null;
+    } else {
+      _probeTimer ??= Timer.periodic(_retryAfter, (_) => unawaited(probe()));
+    }
+  }
+
+  /// Tries one tile to learn whether the server can be reached again.
+  @visibleForTesting
+  Future<void> probe() async {
+    if (_probing) return;
+    _probing = true;
+    try {
+      await _download(_lastWanted ?? const TileKey(0, 0, 0));
+    } catch (_) {
+      // Still offline: [_download] has already said so.
+    } finally {
+      _probing = false;
+    }
+  }
+
   /// The decoded tile if it is in memory; null otherwise. Does not load.
   ui.Image? peek(TileKey key) {
     final img = _memory.remove(key);
@@ -108,6 +170,7 @@ class MapTiles extends ChangeNotifier {
   /// loading keep loading; queued ones no longer wanted are dropped, so
   /// panning across a map does not leave a backlog of stale requests.
   void want(List<TileKey> keys) {
+    if (keys.isNotEmpty) _lastWanted = keys.first;
     _queue
       ..clear()
       ..addAll(keys.reversed.where((k) =>
@@ -183,9 +246,26 @@ class MapTiles extends ChangeNotifier {
   Future<Uint8List?> _download(TileKey key) async {
     final url = Uri.parse(
         'https://tile.openstreetmap.org/${key.z}/${key.x}/${key.y}.png');
-    final res = await client.get(url, headers: const {
-      'User-Agent': 'leerlus/1.0 (personal study app; map quizzes)',
-    }).timeout(const Duration(seconds: 15));
+    final http.Response res;
+    try {
+      res = await client.get(url, headers: const {
+        'User-Agent': 'leerlus/1.0 (personal study app; map quizzes)',
+      }).timeout(const Duration(seconds: 15));
+    } on SocketException {
+      _setReachable(false);
+      rethrow;
+    } on TimeoutException {
+      _setReachable(false);
+      rethrow;
+    } on http.ClientException {
+      _setReachable(false);
+      rethrow;
+    } on TlsException {
+      _setReachable(false);
+      rethrow;
+    }
+    // Any answer at all means the server is reachable; a 404 is about the tile.
+    _setReachable(true);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     if (_isPlaceholder(res)) {
       debugPrint('MapTiles: $key: the server sent a placeholder image');

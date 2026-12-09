@@ -2414,5 +2414,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get settingsMapBackgroundDesc =>
-      'Online toont een gedetailleerde wegenkaart (OpenStreetMap) en heeft een verbinding nodig; bekeken tegels blijven offline beschikbaar. Offline tekent de omtrekken met steden, wegen en rivieren.';
+      'Online toont een gedetailleerde wegenkaart (OpenStreetMap); bekeken tegels blijven offline beschikbaar. Zonder verbinding wordt vanzelf de offline kaart getoond. Offline tekent de omtrekken met steden, wegen en rivieren.';
+
+  @override
+  String get mapOfflineNoConnection =>
+      'Geen verbinding: de offline kaart wordt getoond';
 }
