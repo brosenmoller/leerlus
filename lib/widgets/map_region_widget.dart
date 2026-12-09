@@ -362,17 +362,19 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     );
 
     // Wrong: tapped red and target green. Right: target green. Picking: the
-    // picked region in the primary colour.
+    // picked region (before any tap, the question's current one) in the
+    // primary colour.
+    final pickedId = _tapped?.id ?? _targetId;
     final highlights = <String, Color>{
-      if (_picking && _tapped != null) _tapped!.id: colors.picked,
+      if (_picking && pickedId.isNotEmpty) pickedId: colors.picked,
       if (!_picking && _answered) _targetId: colors.correct,
       if (!_picking && _answered && !correct && _tapped != null)
         _tapped!.id: colors.wrong,
     };
 
     final label = _picking
-        ? _tapped?.name
-        : (_answered && !correct && _tapped != null)
+        ? (_tapped ?? map.region(_targetId))?.name
+        :(_answered && !correct && _tapped != null)
             ? l10n.mapRegionYouTapped(_tapped!.name)
             : null;
 
@@ -385,6 +387,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
           child: LayoutBuilder(builder: (context, constraints) {
             final size = constraints.biggest;
             _applySavedView(map, size);
+            _revealPickedOnce(map, size);
             final fit = _fit(map, size);
             final buttons = <Widget>[
               if (practiceToggle)
@@ -524,6 +527,20 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
         ),
       ),
     );
+  }
+
+  bool _revealedPicked = false;
+
+  /// In the editor, brings the question's current region into view once, in
+  /// case the view this map was left with does not show it (or shows it too
+  /// small to see). After the saved view is applied, so it starts from there.
+  void _revealPickedOnce(MapData map, Size size) {
+    if (!_picking || _revealedPicked) return;
+    _revealedPicked = true;
+    if (map.region(_targetId) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _revealTarget(map, size);
+    });
   }
 
   /// Records the layout [size], and on the first layout carries the saved

@@ -1109,6 +1109,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mapRegionPickHint => 'Tap the region this question asks for.';
 
   @override
+  String get mapEditNotice =>
+      'Map questions can\'t be fully edited in the app yet. Here you can change the text and pick a different region. To create map questions or change the map itself, build a .lus file externally and import it.';
+
+  @override
   String mapRegionSelected(String name) {
     return 'Selected: $name';
   }

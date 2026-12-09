@@ -457,6 +457,10 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                  if (_answerType == 'mapRegion') ...[
+                    const MapEditNotice(),
+                    const SizedBox(height: 16),
+                  ],
                   if (_answerType != 'flashcard') ...[
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

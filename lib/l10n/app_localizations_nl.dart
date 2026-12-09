@@ -1116,6 +1116,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tik op het gebied waar deze vraag naar vraagt.';
 
   @override
+  String get mapEditNotice =>
+      'Kaartvragen kun je nog niet volledig in de app bewerken. Hier kun je de tekst aanpassen en een ander gebied kiezen. Om kaartvragen te maken of de kaart zelf te wijzigen, moet je extern een .lusbestand maken en die importeren.';
+
+  @override
   String mapRegionSelected(String name) {
     return 'Gekozen: $name';
   }

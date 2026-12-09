@@ -8,6 +8,38 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/widgets/map_region_widget.dart';
 
+/// Tells the user that map questions are only partly editable here: the
+/// question and the region, never the map. Shown at the top of the editor.
+class MapEditNotice extends StatelessWidget {
+  const MapEditNotice({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      color: cs.secondaryContainer,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, color: cs.onSecondaryContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                AppLocalizations.of(context).mapEditNotice,
+                style: TextStyle(color: cs.onSecondaryContainer),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Editor for a mapRegion question: the pack's map, where tapping a region
 /// makes it the answer. The map itself is not editable; map questions are
 /// generated (see lus_builder/Mapquizdata) and imported as `.lus` packs.

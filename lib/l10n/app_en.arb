@@ -563,6 +563,7 @@
     }
   },
   "mapRegionPickHint": "Tap the region this question asks for.",
+  "mapEditNotice": "Map questions can't be fully edited in the app yet. Here you can change the text and pick a different region. To create map questions or change the map itself, build a .lus file externally and import it.",
   "mapRegionSelected": "Selected: {name}",
   "@mapRegionSelected": {
     "placeholders": {
