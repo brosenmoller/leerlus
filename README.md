@@ -72,7 +72,6 @@ You can **export** your quizzes and questions to a .lus file for backup or shari
 
 - **Borders fade out as you learn.** In spaced repetition a map card starts with the region borders drawn. Once it graduates it starts over without borders, so you learn where the region is rather than its shape; two misses in a row bring the borders back. Outside spaced repetition a button on the map shows or hides them.
 - **Online map (optional).** The layers button on the map (or Settings) switches to the OpenStreetMap road map. It needs a connection; tiles you have seen are kept for offline use.
-- **The view stays put.** The next question on the same map starts where you left off.
 
 Map data: [geoBoundaries](https://www.geoboundaries.org) (BPS, OCHA), CBS / PDOK gebiedsindelingen, phone area code maps from super-duper.fr (Flamby), landmarks from [Natural Earth](https://www.naturalearthdata.com), place names from Wikidata. Online map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
