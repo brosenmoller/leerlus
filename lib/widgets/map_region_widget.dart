@@ -361,7 +361,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       river: dark ? const Color(0xFF4F7FA6) : const Color(0xFF9CC3E4),
       label: dark ? const Color(0xFFE6E6E6) : const Color(0xFF3B3B3B),
       halo: dark ? const Color(0xFF16222E) : Colors.white,
-      correct: Colors.green.shade500,
+      // Saturated, so it never reads as OSM's pale forest and park greens.
+      correct: const Color(0xFF00C853),
       wrong: Colors.red.shade400,
       picked: cs.primary,
     );
@@ -713,7 +714,7 @@ class _MapPainter extends CustomPainter {
       for (final e in highlights.entries) {
         final r = map.region(e.key);
         if (r != null) {
-          canvas.drawPath(r.path, Paint()..color = e.value.withValues(alpha: 0.5));
+          canvas.drawPath(r.path, Paint()..color = e.value.withValues(alpha: 0.6));
         }
       }
     } else {
@@ -769,6 +770,28 @@ class _MapPainter extends CustomPainter {
         final c = r.bounds.center;
         canvas.drawCircle(c, (_markerRadiusPx - 2) * px, markerFill);
         canvas.drawCircle(c, (_markerRadiusPx - 2) * px, markerStroke);
+      }
+    }
+
+    // Outline the highlighted regions on top of everything, with a white halo,
+    // so they stand out from whatever lies beneath (forest tiles, water, the
+    // tint itself). Highlights only exist after answering or while picking,
+    // so this gives nothing away when borders are hidden.
+    if (highlights.isNotEmpty) {
+      final halo = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5 * px
+        ..strokeJoin = StrokeJoin.round;
+      final edge = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 * px
+        ..strokeJoin = StrokeJoin.round;
+      for (final e in highlights.entries) {
+        final r = map.region(e.key);
+        if (r == null) continue;
+        canvas.drawPath(r.path, halo);
+        canvas.drawPath(r.path, edge..color = e.value);
       }
     }
 
