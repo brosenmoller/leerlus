@@ -68,10 +68,11 @@ You can **export** your quizzes and questions to a .lus file for backup or shari
 
 ## Map quizzes
 
-**Map** questions ask you to tap a named region on an offline vector map: pinch to zoom, tap to answer, no connection needed. The offline map shows cities, main roads and rivers. Map packs (Indonesian kabupaten, Dutch gemeentes, phone area codes) are built with the Mapquizdata scripts in the separate lus_builder project and imported as .lus files.
+**Map** questions ask you to tap a named region on an offline vector map: pinch to zoom, tap to answer, no connection needed. The offline map shows cities, main roads and rivers.
 
 - **Borders fade out as you learn.** In spaced repetition a map card starts with the region borders drawn. Once it graduates it starts over without borders, so you learn where the region is rather than its shape; two misses in a row bring the borders back. Outside spaced repetition a button on the map shows or hides them.
 - **Online map (optional).** The layers button on the map (or Settings) switches to the OpenStreetMap road map. It needs a connection; tiles you have seen are kept for offline use.
+- **Editing** It is currently not possible to edit the map regions in the app, you can only add them if you build the .lus files from scratch using geojsons and open data. If you want examples you can contact me, I might at something for this later.
 
 Map data: [geoBoundaries](https://www.geoboundaries.org) (BPS, OCHA), CBS / PDOK gebiedsindelingen, phone area code maps from super-duper.fr (Flamby), landmarks from [Natural Earth](https://www.naturalearthdata.com), place names from Wikidata. Online map: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
@@ -79,4 +80,4 @@ Map data: [geoBoundaries](https://www.geoboundaries.org) (BPS, OCHA), CBS / PDOK
 
 ## Privacy
 
-Leerlus stores everything **locally on your device**. No account, no data sent to external servers. (The one exception is the optional online map background for map questions, off by default: when you turn it on, map tiles are downloaded from the OpenStreetMap tile server.) Syncing between your own devices happens directly over your local network.
+Leerlus stores everything **locally on your device**. No account, no data sent to external servers. (The one exception is the optional online map background for map questions, which fetches and downloads from the OSM server). Syncing between your own devices happens directly over your local network.
