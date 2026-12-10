@@ -66,38 +66,46 @@ class CancellableLusEncode {
 
   /// Spawns a background isolate that ZIP-encodes the given archive [entries]
   /// (path → bytes) and returns a handle to await or cancel the work.
-  static Future<CancellableLusEncode> start(
-    Map<String, Uint8List> entries,
-  ) async {
+  static Future<CancellableLusEncode> start(Map<String, Uint8List> entries) =>
+      run(() => encodeZip(entries));
+
+  /// Runs [work] (which builds the file's bytes) in a background isolate.
+  /// The Anki `.apkg` export uses this.
+  static Future<CancellableLusEncode> run(Uint8List Function() work) async {
     final port = ReceivePort();
     final isolate = await Isolate.spawn(
       _encodeIsolateEntry,
-      [port.sendPort, entries],
+      [port.sendPort, work],
     );
     return CancellableLusEncode._(isolate, port);
   }
 }
 
-/// Isolate entry point: builds the archive from [path → bytes] entries and
-/// encodes it, sending the resulting [Uint8List] (or an error marker) back.
+/// Isolate entry point: runs the encode work, sending the resulting
+/// [Uint8List] (or an error marker) back.
 void _encodeIsolateEntry(List<dynamic> args) {
   final SendPort sendPort = args[0] as SendPort;
-  final entries = args[1] as Map<String, Uint8List>;
+  final work = args[1] as Uint8List Function();
   try {
-    final archive = Archive();
-    entries.forEach((name, bytes) {
-      archive.addFile(ArchiveFile(name, bytes.length, bytes));
-    });
-    final encoded = ZipEncoder().encode(archive);
-    if (encoded == null) {
-      sendPort.send(['_e', 'Failed to encode archive']);
-      return;
-    }
-    sendPort.send(Uint8List.fromList(encoded));
+    sendPort.send(work());
   } catch (e) {
     sendPort.send(['_e', e.toString()]);
   }
 }
+
+/// ZIP-encodes [entries] (path → bytes). Shared by `.lus` and `.apkg`.
+Uint8List encodeZip(Map<String, Uint8List> entries) {
+  final archive = Archive();
+  entries.forEach((name, bytes) {
+    archive.addFile(ArchiveFile.bytes(name, bytes));
+  });
+  return ZipEncoder().encodeBytes(archive);
+}
+
+/// Decodes a ZIP, throwing on damaged data (archive 4 only reports errors
+/// when asked to).
+Archive decodeZip(List<int> bytes) =>
+    ZipDecoder().decodeBytes(bytes, throwOnError: true);
 
 /// A ZIP decode + image extraction running in a background isolate that can be
 /// hard-cancelled.
@@ -146,26 +154,33 @@ class CancellableLusDecode {
   /// images into the app images directory, and returns a handle to await or
   /// cancel the work. The images directory is resolved on the calling isolate
   /// (plugin access must stay on the main isolate) and passed in.
-  static Future<CancellableLusDecode> start(Uint8List lusBytes) async {
+  static Future<CancellableLusDecode> start(Uint8List lusBytes) {
     final imgDir = contentDir.path;
+    return run(() => LusArchiveService.decodeAndLocalize(lusBytes, imgDir));
+  }
+
+  /// Runs [work] in a background isolate. It must produce a content map in
+  /// the `.lus` `content.json` shape (media already in the content folder);
+  /// the Anki and text importers use this too. A thrown exception's
+  /// `toString()` (or [LusArchiveException.message]) becomes the error.
+  static Future<CancellableLusDecode> run(
+      Map<String, dynamic> Function() work) async {
     final port = ReceivePort();
     final isolate = await Isolate.spawn(
       _decodeIsolateEntry,
-      [port.sendPort, lusBytes, imgDir],
+      [port.sendPort, work],
     );
     return CancellableLusDecode._(isolate, port);
   }
 }
 
-/// Isolate entry point: decodes the `.lus` [lusBytes], extracts its images into
-/// the given images dir, and sends the localized content map back (or an error
-/// marker).
+/// Isolate entry point: runs the decode work and sends the content map back
+/// (or an error marker).
 void _decodeIsolateEntry(List<dynamic> args) {
   final SendPort sendPort = args[0] as SendPort;
-  final lusBytes = args[1] as Uint8List;
-  final imgDir = args[2] as String;
+  final work = args[1] as Map<String, dynamic> Function();
   try {
-    sendPort.send(LusArchiveService.decodeAndLocalize(lusBytes, imgDir));
+    sendPort.send(work());
   } on LusArchiveException catch (e) {
     sendPort.send(['_e', e.message]);
   } catch (e) {
@@ -216,7 +231,7 @@ class LusArchiveService {
   ) {
     late final Archive archive;
     try {
-      archive = ZipDecoder().decodeBytes(lusBytes);
+      archive = decodeZip(lusBytes);
     } catch (_) {
       throw const LusArchiveException('Not a valid .lus archive');
     }
@@ -227,7 +242,7 @@ class LusArchiveService {
     }
 
     final contentJson = jsonDecode(
-      const Utf8Decoder().convert(contentEntry.content as List<int>),
+      const Utf8Decoder().convert(contentEntry.content),
     ) as Map<String, dynamic>;
 
     for (final entry in archive) {
@@ -236,7 +251,7 @@ class LusArchiveService {
       if (safeName.isEmpty) continue;
       final localFile = File(p.join(imgDir, safeName));
       if (localFile.existsSync()) continue;
-      localFile.writeAsBytesSync(entry.content as List<int>);
+      localFile.writeAsBytesSync(entry.content);
     }
 
     // Both directions reduce to a basename now that the database stores

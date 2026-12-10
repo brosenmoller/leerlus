@@ -1,4 +1,4 @@
-﻿{
+{
   "@@locale": "en",
 
   "appTitle": "Leerlus",
@@ -312,10 +312,63 @@
   "addFolder": "Add Folder",
   "addQuiz": "Add Quiz",
   "addQuestion": "Add Question",
-  "importJsonTooltip": "Import (.lus)",
-  "exportJsonTooltip": "Export (.lus)",
-  "exportFolderTooltip": "Export folder",
-  "exportQuizTooltip": "Export quiz",
+  "importExportTooltip": "Import and export",
+  "importLusMenu": "Import Leerlus pack (.lus)",
+  "importAnkiMenu": "Import from Anki (.apkg, .colpkg)",
+  "importTextMenu": "Import text file (.txt, .csv)",
+  "exportLusMenu": "Export all as Leerlus pack (.lus)",
+  "exportAnkiMenu": "Export all as Anki deck (.apkg)",
+  "exportFolderTooltip": "Export folder (.lus)",
+  "exportQuizTooltip": "Export quiz (.lus)",
+  "exportFolderAnki": "Export folder to Anki",
+  "exportQuizAnki": "Export quiz to Anki",
+  "exportFormatLus": "Leerlus pack (.lus)",
+  "exportFormatAnki": "Anki deck (.apkg)",
+  "flashcardFallbackTitle": "Flashcard",
+  "importTextAnswerType": "Rows become",
+  "importTextAsFlashcards": "Flashcards",
+  "importTextAsTyped": "Typed answer questions",
+  "importSkippedCards": "{count, plural, =1{1 card could not be converted} other{{count} cards could not be converted}}",
+  "@importSkippedCards": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ankiSkippedTitle": "Some questions stay behind",
+  "ankiSkippedBody": "Anki has nothing like these questions, so they are left out of the export:",
+  "ankiNothingToExport": "Nothing to export",
+  "ankiNothingToExportBody": "None of these questions can be exported to Anki:",
+  "ankiExportAnyway": "Export the rest",
+  "ankiSkippedMap": "{count, plural, =1{1 map question} other{{count} map questions}}",
+  "@ankiSkippedMap": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ankiSkippedImageClick": "{count, plural, =1{1 image click question} other{{count} image click questions}}",
+  "@ankiSkippedImageClick": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ankiSkippedExternal": "{count, plural, =1{1 external quiz} other{{count} external quizzes}}",
+  "@ankiSkippedExternal": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ankiSkippedOcclusion": "{count, plural, =1{1 question with image occlusion} other{{count} questions with image occlusion}}",
+  "@ankiSkippedOcclusion": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "ankiSkippedOther": "{count, plural, =1{1 other question} other{{count} other questions}}",
+  "@ankiSkippedOther": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
   "moveTooltip": "Move",
   "moveToFolderTitle": "Move to folder",
   "moveHereButton": "Move here",

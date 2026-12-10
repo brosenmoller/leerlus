@@ -614,16 +614,135 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addQuestion => 'Add Question';
 
   @override
-  String get importJsonTooltip => 'Import (.lus)';
+  String get importExportTooltip => 'Import and export';
 
   @override
-  String get exportJsonTooltip => 'Export (.lus)';
+  String get importLusMenu => 'Import Leerlus pack (.lus)';
 
   @override
-  String get exportFolderTooltip => 'Export folder';
+  String get importAnkiMenu => 'Import from Anki (.apkg, .colpkg)';
 
   @override
-  String get exportQuizTooltip => 'Export quiz';
+  String get importTextMenu => 'Import text file (.txt, .csv)';
+
+  @override
+  String get exportLusMenu => 'Export all as Leerlus pack (.lus)';
+
+  @override
+  String get exportAnkiMenu => 'Export all as Anki deck (.apkg)';
+
+  @override
+  String get exportFolderTooltip => 'Export folder (.lus)';
+
+  @override
+  String get exportQuizTooltip => 'Export quiz (.lus)';
+
+  @override
+  String get exportFolderAnki => 'Export folder to Anki';
+
+  @override
+  String get exportQuizAnki => 'Export quiz to Anki';
+
+  @override
+  String get exportFormatLus => 'Leerlus pack (.lus)';
+
+  @override
+  String get exportFormatAnki => 'Anki deck (.apkg)';
+
+  @override
+  String get flashcardFallbackTitle => 'Flashcard';
+
+  @override
+  String get importTextAnswerType => 'Rows become';
+
+  @override
+  String get importTextAsFlashcards => 'Flashcards';
+
+  @override
+  String get importTextAsTyped => 'Typed answer questions';
+
+  @override
+  String importSkippedCards(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards could not be converted',
+      one: '1 card could not be converted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ankiSkippedTitle => 'Some questions stay behind';
+
+  @override
+  String get ankiSkippedBody =>
+      'Anki has nothing like these questions, so they are left out of the export:';
+
+  @override
+  String get ankiNothingToExport => 'Nothing to export';
+
+  @override
+  String get ankiNothingToExportBody =>
+      'None of these questions can be exported to Anki:';
+
+  @override
+  String get ankiExportAnyway => 'Export the rest';
+
+  @override
+  String ankiSkippedMap(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count map questions',
+      one: '1 map question',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ankiSkippedImageClick(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count image click questions',
+      one: '1 image click question',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ankiSkippedExternal(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count external quizzes',
+      one: '1 external quiz',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ankiSkippedOcclusion(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count questions with image occlusion',
+      one: '1 question with image occlusion',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ankiSkippedOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other questions',
+      one: '1 other question',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get moveTooltip => 'Move';

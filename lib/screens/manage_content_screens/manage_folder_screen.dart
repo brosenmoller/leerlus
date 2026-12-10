@@ -1,4 +1,4 @@
-﻿
+
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
@@ -9,6 +9,7 @@ import 'package:leerlus/screens/manage_content_screens/edit_quiz_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_content_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_questions_screen.dart';
 import 'package:leerlus/utils/folder_navigation.dart';
+import 'package:leerlus/utils/import_export_actions.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/app_image.dart';
 import 'package:leerlus/widgets/folder_breadcrumbs.dart';
@@ -450,6 +451,12 @@ class _FolderTile extends StatelessWidget {
           () => exportContent(context, db: db, folderIds: {f.id}),
         ),
         _menuItem(
+          Icons.style_outlined,
+          l10n.exportFolderAnki,
+          () => exportContent(context,
+              db: db, folderIds: {f.id}, format: ExportFormat.anki),
+        ),
+        _menuItem(
           Icons.delete_outline,
           l10n.delete,
           () => confirmAndDeleteContent(context, db: db, folderIds: {f.id}),
@@ -501,6 +508,12 @@ class _QuizTile extends StatelessWidget {
           Icons.upload_outlined,
           l10n.exportQuizTooltip,
           () => exportContent(context, db: db, quizIds: {q.id}),
+        ),
+        _menuItem(
+          Icons.style_outlined,
+          l10n.exportQuizAnki,
+          () => exportContent(context,
+              db: db, quizIds: {q.id}, format: ExportFormat.anki),
         ),
         _menuItem(
           Icons.delete_outline,

@@ -3,7 +3,9 @@ import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/screens/manage_content_screens/move_to_folder_screen.dart';
 import 'package:leerlus/services/question_service.dart';
+import 'package:leerlus/services/lus_archive_service.dart';
 import 'package:leerlus/utils/image_storage.dart';
+import 'package:leerlus/utils/import_export_actions.dart';
 import 'package:leerlus/utils/lus_export_flow.dart';
 import 'package:leerlus/utils/progress_dialog.dart';
 
@@ -110,17 +112,27 @@ AppBar buildContentSelectionAppBar({
                 ))
             : null,
       ),
-      IconButton(
+      PopupMenuButton<ExportFormat>(
         icon: const Icon(Icons.upload_outlined),
         tooltip: l10n.exportSelectionTooltip,
-        onPressed: hasSelection
-            ? () => exportContent(
-                  context,
-                  db: db,
-                  folderIds: {...selection.folderIds},
-                  quizIds: {...selection.quizIds},
-                )
-            : null,
+        enabled: hasSelection,
+        onSelected: (format) => exportContent(
+          context,
+          db: db,
+          folderIds: {...selection.folderIds},
+          quizIds: {...selection.quizIds},
+          format: format,
+        ),
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: ExportFormat.lus,
+            child: Text(l10n.exportFormatLus),
+          ),
+          PopupMenuItem(
+            value: ExportFormat.anki,
+            child: Text(l10n.exportFormatAnki),
+          ),
+        ],
       ),
       IconButton(
         icon: Icon(Icons.delete_outline,
@@ -180,46 +192,53 @@ Future<bool> moveContent(
   return true;
 }
 
-/// Exports the items to one `.lus`. A single folder or quiz keeps its own
-/// file name and share subject.
+/// Exports the items to one `.lus` or Anki `.apkg`. A single folder or quiz
+/// keeps its own file name and share subject.
 Future<void> exportContent(
   BuildContext context, {
   required AppDatabase db,
   Set<String> folderIds = const {},
   Set<String> quizIds = const {},
+  ExportFormat format = ExportFormat.lus,
 }) async {
   final l10n = AppLocalizations.of(context);
-  if (folderIds.length + quizIds.length == 1) {
-    if (folderIds.isNotEmpty) {
-      final f = await db.getFolderById(folderIds.single);
-      if (f == null || !context.mounted) return;
-      return runLusExport(
-        context,
-        defaultFileName: lusFileName('folder', f.title),
-        startEncode: () => db.startExportFolderToLus(f.id),
-        shareSubject: l10n.exportFolderShareSubject,
-      );
-    }
+  final String fileName;
+  final String subject;
+  final Future<Map<String, dynamic>> Function() load;
+  final Future<CancellableLusEncode> Function() encode;
+  if (folderIds.length + quizIds.length == 1 && folderIds.isNotEmpty) {
+    final f = await db.getFolderById(folderIds.single);
+    if (f == null) return;
+    fileName = lusFileName('folder', f.title, format.extension);
+    subject = l10n.exportFolderShareSubject;
+    load = () => db.exportFolderToJsonMap(f.id);
+    encode = () => db.startExportFolderToLus(f.id);
+  } else if (folderIds.length + quizIds.length == 1) {
     final q = await db.getQuizById(quizIds.single);
-    if (q == null || !context.mounted) return;
-    return runLusExport(
-      context,
-      defaultFileName: lusFileName('quiz', q.title),
-      startEncode: () => db.startExportQuizToLus(q.id),
-      shareSubject: l10n.exportQuizShareSubject,
-    );
+    if (q == null) return;
+    fileName = lusFileName('quiz', q.title, format.extension);
+    subject = l10n.exportQuizShareSubject;
+    load = () => db.exportQuizToJsonMap(q.id);
+    encode = () => db.startExportQuizToLus(q.id);
+  } else {
+    fileName = 'leerlus_selection.${format.extension}';
+    subject = l10n.exportSelectionShareSubject;
+    load = () =>
+        db.exportSelectionToJsonMap(folderIds: folderIds, quizIds: quizIds);
+    encode = () =>
+        db.startExportSelectionToLus(folderIds: folderIds, quizIds: quizIds);
   }
-  return runLusExport(
-    context,
-    defaultFileName: 'leerlus_selection.lus',
-    startEncode: () =>
-        db.startExportSelectionToLus(folderIds: folderIds, quizIds: quizIds),
-    shareSubject: l10n.exportSelectionShareSubject,
-  );
+  if (!context.mounted) return;
+  return switch (format) {
+    ExportFormat.lus => runLusExport(context,
+        defaultFileName: fileName, startEncode: encode, shareSubject: subject),
+    ExportFormat.anki => exportToAnki(context,
+        defaultFileName: fileName, loadContent: load, shareSubject: subject),
+  };
 }
 
-String lusFileName(String prefix, String title) =>
-    '${prefix}_${title.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_').toLowerCase()}.lus';
+String lusFileName(String prefix, String title, [String extension = 'lus']) =>
+    '${prefix}_${title.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_').toLowerCase()}.$extension';
 
 /// Asks for confirmation (offering to delete images nothing else uses), then
 /// deletes the folders with their whole subtree and the quizzes. Returns

@@ -1064,29 +1064,167 @@ abstract class AppLocalizations {
   /// **'Add Question'**
   String get addQuestion;
 
-  /// No description provided for @importJsonTooltip.
+  /// No description provided for @importExportTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Import (.lus)'**
-  String get importJsonTooltip;
+  /// **'Import and export'**
+  String get importExportTooltip;
 
-  /// No description provided for @exportJsonTooltip.
+  /// No description provided for @importLusMenu.
   ///
   /// In en, this message translates to:
-  /// **'Export (.lus)'**
-  String get exportJsonTooltip;
+  /// **'Import Leerlus pack (.lus)'**
+  String get importLusMenu;
+
+  /// No description provided for @importAnkiMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from Anki (.apkg, .colpkg)'**
+  String get importAnkiMenu;
+
+  /// No description provided for @importTextMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Import text file (.txt, .csv)'**
+  String get importTextMenu;
+
+  /// No description provided for @exportLusMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all as Leerlus pack (.lus)'**
+  String get exportLusMenu;
+
+  /// No description provided for @exportAnkiMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Export all as Anki deck (.apkg)'**
+  String get exportAnkiMenu;
 
   /// No description provided for @exportFolderTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Export folder'**
+  /// **'Export folder (.lus)'**
   String get exportFolderTooltip;
 
   /// No description provided for @exportQuizTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Export quiz'**
+  /// **'Export quiz (.lus)'**
   String get exportQuizTooltip;
+
+  /// No description provided for @exportFolderAnki.
+  ///
+  /// In en, this message translates to:
+  /// **'Export folder to Anki'**
+  String get exportFolderAnki;
+
+  /// No description provided for @exportQuizAnki.
+  ///
+  /// In en, this message translates to:
+  /// **'Export quiz to Anki'**
+  String get exportQuizAnki;
+
+  /// No description provided for @exportFormatLus.
+  ///
+  /// In en, this message translates to:
+  /// **'Leerlus pack (.lus)'**
+  String get exportFormatLus;
+
+  /// No description provided for @exportFormatAnki.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki deck (.apkg)'**
+  String get exportFormatAnki;
+
+  /// No description provided for @flashcardFallbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashcard'**
+  String get flashcardFallbackTitle;
+
+  /// No description provided for @importTextAnswerType.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows become'**
+  String get importTextAnswerType;
+
+  /// No description provided for @importTextAsFlashcards.
+  ///
+  /// In en, this message translates to:
+  /// **'Flashcards'**
+  String get importTextAsFlashcards;
+
+  /// No description provided for @importTextAsTyped.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed answer questions'**
+  String get importTextAsTyped;
+
+  /// No description provided for @importSkippedCards.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card could not be converted} other{{count} cards could not be converted}}'**
+  String importSkippedCards(int count);
+
+  /// No description provided for @ankiSkippedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Some questions stay behind'**
+  String get ankiSkippedTitle;
+
+  /// No description provided for @ankiSkippedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Anki has nothing like these questions, so they are left out of the export:'**
+  String get ankiSkippedBody;
+
+  /// No description provided for @ankiNothingToExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to export'**
+  String get ankiNothingToExport;
+
+  /// No description provided for @ankiNothingToExportBody.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these questions can be exported to Anki:'**
+  String get ankiNothingToExportBody;
+
+  /// No description provided for @ankiExportAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Export the rest'**
+  String get ankiExportAnyway;
+
+  /// No description provided for @ankiSkippedMap.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 map question} other{{count} map questions}}'**
+  String ankiSkippedMap(int count);
+
+  /// No description provided for @ankiSkippedImageClick.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image click question} other{{count} image click questions}}'**
+  String ankiSkippedImageClick(int count);
+
+  /// No description provided for @ankiSkippedExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 external quiz} other{{count} external quizzes}}'**
+  String ankiSkippedExternal(int count);
+
+  /// No description provided for @ankiSkippedOcclusion.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question with image occlusion} other{{count} questions with image occlusion}}'**
+  String ankiSkippedOcclusion(int count);
+
+  /// No description provided for @ankiSkippedOther.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other question} other{{count} other questions}}'**
+  String ankiSkippedOther(int count);
 
   /// No description provided for @moveTooltip.
   ///

@@ -1,4 +1,3 @@
-﻿import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
@@ -7,6 +6,7 @@ import 'package:leerlus/screens/manage_content_screens/content_selection.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_folder_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_quiz_screen.dart';
 import 'package:leerlus/screens/manage_content_screens/manage_folder_screen.dart';
+import 'package:leerlus/utils/import_export_actions.dart';
 import 'package:leerlus/utils/lus_export_flow.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
@@ -31,9 +31,9 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
   bool _searching = false;
   String _query = '';
 
-  /// The import/export flow currently running, or null when idle. Blocks a
-  /// second click while the native file dialog is still slow to appear.
-  _LusAction? _busyAction;
+  /// Whether an import/export flow is running. Blocks a second click while
+  /// the native file dialog is still slow to appear.
+  bool _busy = false;
 
   @override
   void initState() {
@@ -144,25 +144,10 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
                         tooltip: l10n.searchTooltip,
                         onPressed: _startSearch,
                       ),
-                      IconButton(
-                        icon: _busyAction == _LusAction.import
-                            ? const _BusyIcon()
-                            : const Icon(Icons.upload_file),
-                        tooltip: l10n.importJsonTooltip,
-                        onPressed: _busyAction != null
-                            ? null
-                            : () => _runExclusive(
-                                _LusAction.import, () => _importJson(context)),
-                      ),
-                      IconButton(
-                        icon: _busyAction == _LusAction.export
-                            ? const _BusyIcon()
-                            : const Icon(Icons.download),
-                        tooltip: l10n.exportJsonTooltip,
-                        onPressed: _busyAction != null
-                            ? null
-                            : () => _runExclusive(
-                                _LusAction.export, () => _exportJson(context)),
+                      _ImportExportMenu(
+                        busy: _busy,
+                        onSelected: (action) =>
+                            _runExclusive(() => _run(action)),
                       ),
                     ],
             ),
@@ -203,48 +188,84 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
 
   /// Runs [run] unless an import/export is already in progress. The early
   /// return also catches a second click landing before the rebuild disables
-  /// the buttons.
-  Future<void> _runExclusive(
-      _LusAction action, Future<void> Function() run) async {
-    if (_busyAction != null) return;
-    setState(() => _busyAction = action);
+  /// the menu.
+  Future<void> _runExclusive(Future<void> Function() run) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       await run();
     } finally {
-      if (mounted) setState(() => _busyAction = null);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  // ── .lus export ─────────────────────────────────────────────────
+  Future<void> _run(_ImportExportAction action) {
+    final l10n = AppLocalizations.of(context);
+    return switch (action) {
+      _ImportExportAction.importLus => importLusFiles(context, db),
+      _ImportExportAction.importAnki => importAnkiFiles(context, db),
+      _ImportExportAction.importText => importAnkiTextFiles(context, db),
+      _ImportExportAction.exportLus => runLusExport(
+          context,
+          defaultFileName: 'leerlus_export.lus',
+          startEncode: db.startExportToLus,
+          shareSubject: l10n.exportShareSubject,
+        ),
+      _ImportExportAction.exportAnki => exportToAnki(
+          context,
+          loadContent: db.exportToJsonMap,
+          defaultFileName: 'leerlus_export.apkg',
+          shareSubject: l10n.exportShareSubject,
+        ),
+    };
+  }
+}
 
-  Future<void> _exportJson(BuildContext context) => runLusExport(
-        context,
-        defaultFileName: 'leerlus_export.lus',
-        startEncode: db.startExportToLus,
-        shareSubject: AppLocalizations.of(context).exportShareSubject,
-      );
+enum _ImportExportAction { importLus, importAnki, importText, exportLus, exportAnki }
 
-  // ── Import (.lus) ────────────────────────────────────────────────
+/// The app bar's single "Import and export" button, listing every format.
+class _ImportExportMenu extends StatelessWidget {
+  final bool busy;
+  final ValueChanged<_ImportExportAction> onSelected;
 
-  Future<void> _importJson(BuildContext context) {
-    return runLusImport(
-      context,
-      pickFiles: () async {
-        final result = await FilePicker.platform.pickFiles(
-          type: FileType.custom,
-          allowedExtensions: ['lus'],
-          allowMultiple: true,
+  const _ImportExportMenu({required this.busy, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    PopupMenuItem<_ImportExportAction> item(
+            _ImportExportAction value, IconData icon, String label) =>
+        PopupMenuItem(
+          value: value,
+          child: ListTile(
+            leading: Icon(icon),
+            title: Text(label),
+            contentPadding: EdgeInsets.zero,
+          ),
         );
-        return result?.files.map((f) => f.path).whereType<String>().toList();
-      },
-      startImport: db.startImportFromLus,
+    return PopupMenuButton<_ImportExportAction>(
+      enabled: !busy,
+      tooltip: l10n.importExportTooltip,
+      icon: busy ? const _BusyIcon() : const Icon(Icons.import_export),
+      onSelected: onSelected,
+      itemBuilder: (context) => [
+        item(_ImportExportAction.importLus, Icons.upload_file,
+            l10n.importLusMenu),
+        item(_ImportExportAction.importAnki, Icons.style_outlined,
+            l10n.importAnkiMenu),
+        item(_ImportExportAction.importText, Icons.description_outlined,
+            l10n.importTextMenu),
+        const PopupMenuDivider(),
+        item(_ImportExportAction.exportLus, Icons.download,
+            l10n.exportLusMenu),
+        item(_ImportExportAction.exportAnki, Icons.download_outlined,
+            l10n.exportAnkiMenu),
+      ],
     );
   }
 }
 
-enum _LusAction { import, export }
-
-/// Icon-sized spinner shown on the pressed import/export button.
+/// Icon-sized spinner shown on the import/export button while a flow runs.
 class _BusyIcon extends StatelessWidget {
   const _BusyIcon();
 

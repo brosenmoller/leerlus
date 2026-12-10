@@ -20,24 +20,40 @@ class ImportResult {
   final int inserted;
   final int updated;
 
-  const ImportResult({this.inserted = 0, this.updated = 0});
+  /// Items in the source file that could not be converted (Anki cards of an
+  /// unsupported kind). Always 0 for `.lus`.
+  final int skipped;
+
+  const ImportResult({this.inserted = 0, this.updated = 0, this.skipped = 0});
 
   bool get isEmpty => inserted == 0 && updated == 0;
 
   @override
-  String toString() => 'ImportResult(inserted: $inserted, updated: $updated)';
+  String toString() =>
+      'ImportResult(inserted: $inserted, updated: $updated, skipped: $skipped)';
 }
 
 /// Wraps a background [CancellableLusDecode] with the main-isolate DB import
 /// that follows it. [result] completes with the import counts; [cancel] aborts
 /// the (heavy, cancellable) decode before any DB write happens.
+///
+/// A converted import (Anki, text) reports what it could not convert under the
+/// content map's `skipped` key, which ends up in [ImportResult.skipped].
 class CancellableLusImport {
   final CancellableLusDecode _decode;
   final Future<ImportResult> Function(Map<String, dynamic>) _import;
 
-  CancellableLusImport._(this._decode, this._import);
+  CancellableLusImport(this._decode, this._import);
 
-  Future<ImportResult> get result async => _import(await _decode.result);
+  Future<ImportResult> get result async {
+    final data = await _decode.result;
+    final r = await _import(data);
+    return ImportResult(
+      inserted: r.inserted,
+      updated: r.updated,
+      skipped: data['skipped'] as int? ?? 0,
+    );
+  }
 
   void cancel() => _decode.cancel();
 }
@@ -257,7 +273,18 @@ class AppDatabase extends _$AppDatabase {
   Future<CancellableLusImport> startImportFromLus(Uint8List bytes,
       {bool updateExisting = false}) async {
     final decode = await CancellableLusDecode.start(bytes);
-    return CancellableLusImport._(
+    return CancellableLusImport(
+        decode, (data) => importFromJson(data, updateExisting: updateExisting));
+  }
+
+  /// Like [startImportFromLus] for content converted in the background by
+  /// [work] (the Anki package and text file importers).
+  Future<CancellableLusImport> startConvertedImport(
+    Map<String, dynamic> Function() work, {
+    bool updateExisting = false,
+  }) async {
+    final decode = await CancellableLusDecode.run(work);
+    return CancellableLusImport(
         decode, (data) => importFromJson(data, updateExisting: updateExisting));
   }
 
