@@ -1,4 +1,6 @@
-﻿import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MapRegionConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
+﻿import 'dart:math' show Random;
+
+import 'package:leerlus/models/answer_configs.dart' show ExternalConfig, FlashcardConfig, ImageClickConfig, MapRegionConfig, MultipleChoiceConfig, SetConfig, SortingConfig, TypedAnswerConfig;
 import 'package:leerlus/models/answer_type.dart' show AnswerType;
 import 'package:leerlus/models/occlusion_data.dart' show OcclusionData;
 
@@ -11,6 +13,16 @@ class QuestionData {
   /// For imageClick and mapRegion questions this is always empty (imagePath
   /// is used instead: the background image, or the `.lmap` map file).
   final List<String> imagePathVariants;
+
+  /// One attachment for a single showing: a random item of
+  /// [imagePathVariants], else [imagePath]. Call it once per showing (in
+  /// `initState`) and keep the result, so a rebuild never swaps the media.
+  String? pickMediaVariant([Random? random]) {
+    if (imagePathVariants.isEmpty) return imagePath;
+    if (imagePathVariants.length == 1) return imagePathVariants.first;
+    return imagePathVariants[
+        (random ?? Random()).nextInt(imagePathVariants.length)];
+  }
   final AnswerType answerType;
   final String? explanation;
 

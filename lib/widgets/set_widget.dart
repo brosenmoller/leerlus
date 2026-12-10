@@ -39,6 +39,9 @@ class _SetWidgetState extends State<SetWidget> {
   SetGrade? _grade;
   bool _submitting = false;
 
+  // The attachment shown this time, picked once from the variants.
+  late final String? _mediaPath = widget.question.pickMediaVariant();
+
   @override
   void initState() {
     super.initState();
@@ -143,13 +146,13 @@ class _SetWidgetState extends State<SetWidget> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.question.imagePath != null)
+        if (_mediaPath != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: QuestionMedia(
-              path: widget.question.imagePath!,
+              path: _mediaPath,
               maxHeight: 180,
-              occlusionData: widget.question.occlusionDataByImage[widget.question.imagePath],
+              occlusionData: widget.question.occlusionDataByImage[_mediaPath],
               occlusionRevealed: widget.answerState != AnswerState.unanswered,
             ),
           ),

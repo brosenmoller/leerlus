@@ -887,6 +887,7 @@
   },
 
   "occlusionSectionTitle": "Image Occlusion",
+  "occlusionFirstVariantOnly": "Occlusion only applies to the first image of a side. When one of its other images is picked, it shows without occlusion.",
   "defineOcclusionAreas": "Define Occlusion Areas",
   "editOcclusionAreas": "Edit Occlusion Areas",
   "occlusionSummary": "{hidden} hidden, {highlight} highlighted ✓",

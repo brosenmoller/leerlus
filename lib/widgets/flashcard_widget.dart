@@ -51,16 +51,29 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
   // image, so they are resolved once here rather than per face.
   final Map<String, double> _imageRatios = {};
 
+  // The attachment each side shows this time (by the config's own sides,
+  // before any swap), picked once from the side's variants.
+  String? _frontPath;
+  String? _backPath;
+
+  static String? _pick(List<String> media) {
+    if (media.isEmpty) return null;
+    if (media.length == 1) return media.first;
+    return media[Random().nextInt(media.length)];
+  }
+
   @override
   void initState() {
     super.initState();
     final config = widget.question.flashcardConfig!;
     _sidesSwapped = config.randomizeSides && Random().nextBool();
+    _frontPath = _pick(config.frontMedia);
+    _backPath = _pick(config.backMedia);
     // A cached image answers synchronously, still inside initState, so the
     // first frame already has the final size. Otherwise the card stays
     // invisible until the ratios are in (see _ratiosPending).
     var inInitState = true;
-    for (final path in {config.frontImagePath, config.backImagePath}) {
+    for (final path in {_frontPath, _backPath}) {
       if (path == null || !mediaKindOf(path).isImage) continue;
       listenImageAspectRatio(path, (r) {
         if (!mounted) return;
@@ -160,18 +173,19 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     final textStyle = _CardFace.textStyle(context);
 
     final frontText = _sidesSwapped ? config.backText : config.frontText;
-    final frontImagePath = _sidesSwapped
-        ? config.backImagePath
-        : config.frontImagePath;
+    final frontImagePath = _sidesSwapped ? _backPath : _frontPath;
     final backText = _sidesSwapped ? config.frontText : config.backText;
-    final backImagePath = _sidesSwapped
-        ? config.frontImagePath
-        : config.backImagePath;
+    final backImagePath = _sidesSwapped ? _frontPath : _backPath;
     final l10n = AppLocalizations.of(context);
     final frontLabel = _sidesSwapped ? l10n.flashcardBack : l10n.flashcardFront;
     final backLabel = _sidesSwapped ? l10n.flashcardFront : l10n.flashcardBack;
-    final frontOcclusion =
-        widget.question.occlusionDataByImage[_sidesSwapped ? 'back' : 'front'];
+    // A side's occlusion belongs to its first attachment, so it only shows
+    // when that one was picked.
+    final frontOcclusion = frontImagePath != null &&
+            frontImagePath ==
+                (_sidesSwapped ? config.backImagePath : config.frontImagePath)
+        ? widget.question.occlusionDataByImage[_sidesSwapped ? 'back' : 'front']
+        : null;
 
     final frontRatio = _ratioFor(frontImagePath);
     final backRatio = _ratioFor(backImagePath);

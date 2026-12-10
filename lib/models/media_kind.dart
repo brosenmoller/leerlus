@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 ///
 /// Deliberately derived from the file extension rather than stored alongside
 /// the path. Every place that already carries media — the `imagePathVariants`
-/// JSON array, `FlashcardConfig.front/backImagePath`, sync manifests, `.lus`
+/// JSON array, `FlashcardConfig` side media and variants, sync manifests, `.lus`
 /// archives, orphan detection — carries a bare path or basename and never
 /// inspects the content. Extension-derived kinds therefore let audio and video
 /// ride through all of them with no schema change and no new sync fields. The

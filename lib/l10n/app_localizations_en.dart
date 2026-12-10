@@ -1765,6 +1765,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get occlusionSectionTitle => 'Image Occlusion';
 
   @override
+  String get occlusionFirstVariantOnly =>
+      'Occlusion only applies to the first image of a side. When one of its other images is picked, it shows without occlusion.';
+
+  @override
   String get defineOcclusionAreas => 'Define Occlusion Areas';
 
   @override

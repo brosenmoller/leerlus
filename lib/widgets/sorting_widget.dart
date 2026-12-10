@@ -55,6 +55,9 @@ class _SortingWidgetState extends State<SortingWidget> {
 
   late final FocusNode _focusNode;
 
+  // The attachment shown this time, picked once from the variants.
+  late final String? _mediaPath = widget.question.pickMediaVariant();
+
   bool get _isMobile =>
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
@@ -218,14 +221,13 @@ class _SortingWidgetState extends State<SortingWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.question.imagePath != null)
+          if (_mediaPath != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
               child: QuestionMedia(
-                path: widget.question.imagePath!,
+                path: _mediaPath,
                 maxHeight: 180,
-                occlusionData: widget
-                    .question.occlusionDataByImage[widget.question.imagePath],
+                occlusionData: widget.question.occlusionDataByImage[_mediaPath],
                 occlusionRevealed:
                     widget.answerState != AnswerState.unanswered,
               ),

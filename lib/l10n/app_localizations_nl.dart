@@ -1775,6 +1775,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get occlusionSectionTitle => 'Afbeelding Verbergen';
 
   @override
+  String get occlusionFirstVariantOnly =>
+      'Verbergen geldt alleen voor de eerste afbeelding van een kant. Wordt een van de andere afbeeldingen gekozen, dan wordt die zonder verborgen gebieden getoond.';
+
+  @override
   String get defineOcclusionAreas => 'Gebieden definiëren';
 
   @override

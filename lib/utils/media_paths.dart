@@ -13,22 +13,66 @@ import 'package:path/path.dart' as p;
 /// Optionally collects the filenames it produces into [collect], which sync uses
 /// to build the list of files it must transfer.
 
-/// Flashcard front/back images live inside `answerConfig`, not in a column.
+/// The keys of a flashcard config holding a single media path.
+const flashcardMediaKeys = ['frontImagePath', 'backImagePath'];
+
+/// The keys of a flashcard config holding a list of media paths (a side's
+/// random variants; the first item also sits under the single key).
+const flashcardMediaListKeys = ['frontMediaVariants', 'backMediaVariants'];
+
+/// Every media path a flashcard config refers to, from both sides and their
+/// variant lists, without duplicates. Empty for a config that is not a map.
+Set<String> flashcardConfigMediaPaths(Object? config) {
+  final paths = <String>{};
+  if (config is! Map) return paths;
+  for (final key in flashcardMediaKeys) {
+    final value = config[key];
+    if (value is String && value.isNotEmpty) paths.add(value);
+  }
+  for (final key in flashcardMediaListKeys) {
+    final list = config[key];
+    if (list is! List) continue;
+    for (final value in list) {
+      if (value is String && value.isNotEmpty) paths.add(value);
+    }
+  }
+  return paths;
+}
+
+/// Applies [transform] to every media path of a flashcard config (both sides
+/// and their variant lists) and returns the new config.
+Map<String, dynamic> mapFlashcardMediaPaths(
+  Map<String, dynamic> config,
+  String? Function(String path) transform,
+) {
+  final result = Map<String, dynamic>.from(config);
+  for (final key in flashcardMediaKeys) {
+    final value = result[key];
+    if (value is String && value.isNotEmpty) result[key] = transform(value);
+  }
+  for (final key in flashcardMediaListKeys) {
+    final list = result[key];
+    if (list is! List) continue;
+    result[key] = [
+      for (final value in list)
+        if (value is String && value.isNotEmpty) transform(value) ?? value,
+    ];
+  }
+  return result;
+}
+
+/// Flashcard front/back media live inside `answerConfig`, not in a column.
 Map<String, dynamic> basenameConfigImagePaths(
   Map<String, dynamic> config,
   String answerType, {
   Set<String>? collect,
 }) {
   if (answerType != 'flashcard') return config;
-  final result = Map<String, dynamic>.from(config);
-  for (final key in const ['frontImagePath', 'backImagePath']) {
-    final value = result[key];
-    if (value is! String || value.isEmpty) continue;
+  return mapFlashcardMediaPaths(config, (value) {
     final name = p.basename(value);
     collect?.add(name);
-    result[key] = name;
-  }
-  return result;
+    return name;
+  });
 }
 
 /// The `perImage` map in `occlusionConfig` is keyed **by image path**, which is

@@ -10,8 +10,8 @@ class FlashcardSection extends StatelessWidget {
   final TextEditingController backTextController;
   final FocusNode? frontFocusNode;
   final FocusNode? backFocusNode;
-  final String? frontImagePath;
-  final String? backImagePath;
+  final List<String> frontMedia;
+  final List<String> backMedia;
   final Future<void> Function(MediaKind kind, String path) onAttachFront;
   final Future<void> Function(MediaKind kind, String path) onAttachBack;
   final void Function(String path) onRemoveFront;
@@ -25,8 +25,8 @@ class FlashcardSection extends StatelessWidget {
     required this.backTextController,
     this.frontFocusNode,
     this.backFocusNode,
-    required this.frontImagePath,
-    required this.backImagePath,
+    required this.frontMedia,
+    required this.backMedia,
     required this.onAttachFront,
     required this.onAttachBack,
     required this.onRemoveFront,
@@ -44,7 +44,7 @@ class FlashcardSection extends StatelessWidget {
           textOptionalLabel: l10n.flashcardFrontTextOptional,
           textController: frontTextController,
           focusNode: frontFocusNode,
-          mediaPath: frontImagePath,
+          media: frontMedia,
           onAttach: onAttachFront,
           onRemove: onRemoveFront,
         ),
@@ -54,7 +54,7 @@ class FlashcardSection extends StatelessWidget {
           textOptionalLabel: l10n.flashcardBackTextOptional,
           textController: backTextController,
           focusNode: backFocusNode,
-          mediaPath: backImagePath,
+          media: backMedia,
           onAttach: onAttachBack,
           onRemove: onRemoveBack,
         ),

@@ -73,9 +73,20 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   // Flashcard
   late final TextEditingController _flashcardFrontTextController;
   late final TextEditingController _flashcardBackTextController;
-  String? _flashcardFrontImagePath;
-  String? _flashcardBackImagePath;
+  // Each side's attachments, first one first. More than one means one is
+  // picked at random per showing; all are of one media kind.
+  final List<String> _flashcardFrontMedia = [];
+  final List<String> _flashcardBackMedia = [];
+  // Flashcard picks still at their source path, copied in on save.
+  final Set<String> _flashcardPendingSources = {};
   bool _flashcardRandomizeSides = false;
+
+  /// A side's first attachment: the one its `'front'`/`'back'` occlusion
+  /// belongs to and the one carried across an answer-type switch.
+  String? get _flashcardFrontImagePath =>
+      _flashcardFrontMedia.isEmpty ? null : _flashcardFrontMedia.first;
+  String? get _flashcardBackImagePath =>
+      _flashcardBackMedia.isEmpty ? null : _flashcardBackMedia.first;
 
   // Sorting
   late final List<TextEditingController> _sortingControllers;
@@ -94,8 +105,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   // Pending image flags — tracks whether the current image path for each slot
   // is a temp source file that hasn't been copied to app storage yet.
   // Needed to carry pending images across answer-type switches.
-  bool _flashcardFrontImagePending = false;
-  bool _flashcardBackImagePending = false;
   bool _imageClickImagePending = false;
 
   // mapRegion: the region to find. The map itself is the question's
@@ -153,6 +162,16 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
           : l10n.occlusionImageLabelNumbered(e.key + 1),
       imagePath: e.value,
     )).toList();
+  }
+
+  /// Whether a flashcard side has occlusion and more than one attachment, so
+  /// the occlusion (bound to the first) is missing whenever another is picked.
+  bool get _flashcardOcclusionSkipsVariants {
+    if (_answerType != 'flashcard') return false;
+    bool skips(String key, List<String> media) =>
+        media.length > 1 && !(_occlusionDataByImage[key]?.isEmpty ?? true);
+    return skips('front', _flashcardFrontMedia) ||
+        skips('back', _flashcardBackMedia);
   }
 
   void _markDirty() {
@@ -231,8 +250,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
             TextEditingController(text: fc.frontText ?? '');
         _flashcardBackTextController =
             TextEditingController(text: fc.backText ?? '');
-        _flashcardFrontImagePath = fc.frontImagePath;
-        _flashcardBackImagePath = fc.backImagePath;
+        _flashcardFrontMedia.addAll(fc.frontMedia);
+        _flashcardBackMedia.addAll(fc.backMedia);
         _flashcardRandomizeSides = fc.randomizeSides;
       } else {
         _flashcardFrontTextController = TextEditingController();
@@ -354,11 +373,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         if (AppDatabase.isUserImagePath(p)) _originalImagePaths.add(p);
       }
       if (AppDatabase.isUserImagePath(_imagePath)) _originalImagePaths.add(_imagePath!);
-      if (AppDatabase.isUserImagePath(_flashcardFrontImagePath)) {
-        _originalImagePaths.add(_flashcardFrontImagePath!);
-      }
-      if (AppDatabase.isUserImagePath(_flashcardBackImagePath)) {
-        _originalImagePaths.add(_flashcardBackImagePath!);
+      for (final p in [..._flashcardFrontMedia, ..._flashcardBackMedia]) {
+        if (AppDatabase.isUserImagePath(p)) _originalImagePaths.add(p);
       }
     } else {
       _originalImagePaths = {};
@@ -626,14 +642,16 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                       backTextController: _flashcardBackTextController,
                       frontFocusNode: _flashcardFrontFocusNode,
                       backFocusNode: _flashcardBackFocusNode,
-                      frontImagePath: _flashcardFrontImagePath,
-                      backImagePath: _flashcardBackImagePath,
+                      frontMedia: _flashcardFrontMedia,
+                      backMedia: _flashcardBackMedia,
                       onAttachFront: (kind, path) =>
                           _attachFlashcardMedia(front: true, path: path),
                       onAttachBack: (kind, path) =>
                           _attachFlashcardMedia(front: false, path: path),
-                      onRemoveFront: (_) => _removeFlashcardMedia(front: true),
-                      onRemoveBack: (_) => _removeFlashcardMedia(front: false),
+                      onRemoveFront: (path) =>
+                          _removeFlashcardMedia(front: true, path: path),
+                      onRemoveBack: (path) =>
+                          _removeFlashcardMedia(front: false, path: path),
                     ),
 
                   if (_answerType == 'external')
@@ -710,6 +728,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                     OcclusionSection(
                       images: _occlusionImages,
                       occlusionDataByImage: _occlusionDataByImage,
+                      firstVariantOnlyWarning:
+                          _flashcardOcclusionSkipsVariants,
                       onChanged: (map) => setState(() {
                         _occlusionDataByImage = map;
                         _isDirty = true;
@@ -781,47 +801,53 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     });
   }
 
-  /// Sets one flashcard side's attachment, replacing whatever it held.
-  ///
-  /// A side is a single slot, so the previous attachment is released — and its
-  /// occlusion dropped, since occlusion is keyed per image.
+  /// Adds an attachment to one flashcard side. With more than one, a side
+  /// shows one of them at random each time the card comes up; the side's
+  /// button only offers the kind already attached, so they never mix.
   Future<void> _attachFlashcardMedia(
       {required bool front, required String path}) async {
-    final previous =
-        front ? _flashcardFrontImagePath : _flashcardBackImagePath;
-    // A library pick already lives in the content folder; an explorer pick does
-    // not and stays where it is until save.
-    final pending = !isStoredMedia(path);
-    if (!mounted) return;
+    final media = front ? _flashcardFrontMedia : _flashcardBackMedia;
+    if (media.contains(path) || !mounted) return;
     setState(() {
-      _occlusionDataByImage.remove(front ? 'front' : 'back');
-      if (front) {
-        _flashcardFrontImagePath = path;
-        _flashcardFrontImagePending = pending;
-      } else {
-        _flashcardBackImagePath = path;
-        _flashcardBackImagePending = pending;
-      }
+      media.add(path);
+      // A library pick already lives in the content folder; an explorer pick
+      // does not and stays where it is until save.
+      if (!isStoredMedia(path)) _flashcardPendingSources.add(path);
       _isDirty = true;
     });
-    if (previous != path) await _discardImage(previous);
   }
 
-  void _removeFlashcardMedia({required bool front}) {
-    final previous =
-        front ? _flashcardFrontImagePath : _flashcardBackImagePath;
+  /// Removes one attachment from a flashcard side. The side's occlusion
+  /// belongs to its first attachment, so it goes when that one does.
+  void _removeFlashcardMedia({required bool front, required String path}) {
+    final media = front ? _flashcardFrontMedia : _flashcardBackMedia;
+    final index = media.indexOf(path);
+    if (index < 0) return;
     setState(() {
-      _occlusionDataByImage.remove(front ? 'front' : 'back');
-      if (front) {
-        _flashcardFrontImagePath = null;
-        _flashcardFrontImagePending = false;
-      } else {
-        _flashcardBackImagePath = null;
-        _flashcardBackImagePending = false;
+      if (index == 0) _occlusionDataByImage.remove(front ? 'front' : 'back');
+      media.removeAt(index);
+      if (!_flashcardFrontMedia.contains(path) &&
+          !_flashcardBackMedia.contains(path)) {
+        _flashcardPendingSources.remove(path);
       }
       _isDirty = true;
     });
-    _discardImage(previous);
+    _discardImage(path);
+  }
+
+  /// Copies a flashcard side's pending picks into app storage, in place, and
+  /// returns the side's final list.
+  Future<List<String>> _flushFlashcardMedia(List<String> media) async {
+    for (var i = 0; i < media.length; i++) {
+      final path = media[i];
+      if (!_flashcardPendingSources.contains(path)) continue;
+      // ?? keeps the source: a failed copy must not strip the attachment.
+      final stored = await copyMediaIntoStorage(path) ?? path;
+      media[i] = stored;
+      if (stored != path) _flashcardPendingSources.remove(path);
+    }
+    if (mounted) setState(() {});
+    return List.of(media);
   }
 
   void _removeMediaVariant(String path) {
@@ -844,10 +870,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   Set<String> get _pathsStillInForm => {
         // ignore: use_null_aware_elements
         if (_imagePath != null) _imagePath!,
-        // ignore: use_null_aware_elements
-        if (_flashcardFrontImagePath != null) _flashcardFrontImagePath!,
-        // ignore: use_null_aware_elements
-        if (_flashcardBackImagePath != null) _flashcardBackImagePath!,
+        ..._flashcardFrontMedia,
+        ..._flashcardBackMedia,
         ..._imagePathVariants,
       };
 
@@ -1059,7 +1083,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     bool carryIsPending = false;
     if (_answerType == 'flashcard') {
       carryImage = _flashcardFrontImagePath;
-      carryIsPending = _flashcardFrontImagePending;
+      carryIsPending = _flashcardPendingSources.contains(carryImage);
     } else if (_answerType == 'imageClick') {
       carryImage = _imagePath;
       carryIsPending = _imageClickImagePending;
@@ -1102,10 +1126,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     setState(() {
       // Clear old type's image state
       if (_answerType == 'flashcard') {
-        _flashcardFrontImagePath = null;
-        _flashcardBackImagePath = null;
-        _flashcardFrontImagePending = false;
-        _flashcardBackImagePending = false;
+        _flashcardFrontMedia.clear();
+        _flashcardBackMedia.clear();
+        _flashcardPendingSources.clear();
       } else if (_answerType == 'imageClick') {
         _imagePath = null;
         _imageClickImagePending = false;
@@ -1118,8 +1141,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       // Apply carry-over to new type (preserve pending state)
       if (carryImage != null) {
         if (newType == 'flashcard') {
-          _flashcardFrontImagePath = carryImage;
-          _flashcardFrontImagePending = carryIsPending;
+          _flashcardFrontMedia.add(carryImage);
+          if (carryIsPending) _flashcardPendingSources.add(carryImage);
         } else if (newType == 'imageClick') {
           _imagePath = carryImage;
           _imageClickImagePending = carryIsPending;
@@ -1164,8 +1187,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     // imagePathVariants list and derive imagePath from its first element.
     String? singleImagePath; // only set for imageClick / flashcard
     // Wider-scoped so the orphan check below can read them after the if/else chain.
-    String? resolvedFrontImagePath;
-    String? resolvedBackImagePath;
+    var resolvedFrontMedia = const <String>[];
+    var resolvedBackMedia = const <String>[];
 
     if (_answerType == 'multipleChoice') {
       if (_correctIndices.isEmpty) {
@@ -1203,40 +1226,26 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       final backText = _flashcardBackTextController.text.trim();
       // Auto-populate questionText from front side (used in list views)
       questionText = frontText.isNotEmpty ? frontText : backText.isNotEmpty ? backText : 'Flashcard';
-      if (_flashcardFrontImagePending && _flashcardFrontImagePath != null) {
-        resolvedFrontImagePath =
-            await copyMediaIntoStorage(_flashcardFrontImagePath!) ??
-                _flashcardFrontImagePath;
-        if (mounted) setState(() { _flashcardFrontImagePath = resolvedFrontImagePath; _flashcardFrontImagePending = false; });
-      } else {
-        resolvedFrontImagePath = _flashcardFrontImagePath;
-      }
-      if (_flashcardBackImagePending && _flashcardBackImagePath != null) {
-        resolvedBackImagePath =
-            await copyMediaIntoStorage(_flashcardBackImagePath!) ??
-                _flashcardBackImagePath;
-        if (mounted) setState(() { _flashcardBackImagePath = resolvedBackImagePath; _flashcardBackImagePending = false; });
-      } else {
-        resolvedBackImagePath = _flashcardBackImagePath;
-      }
+      resolvedFrontMedia = await _flushFlashcardMedia(_flashcardFrontMedia);
+      resolvedBackMedia = await _flushFlashcardMedia(_flashcardBackMedia);
       if (!mounted) return;
 
-      if (frontText.isEmpty && (resolvedFrontImagePath == null || resolvedFrontImagePath.isEmpty)) {
+      if (frontText.isEmpty && resolvedFrontMedia.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n.flashcardFrontRequired)));
         return;
       }
-      if (backText.isEmpty && (resolvedBackImagePath == null || resolvedBackImagePath.isEmpty)) {
+      if (backText.isEmpty && resolvedBackMedia.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(l10n.flashcardBackRequired)));
         return;
       }
 
-      answerConfig = jsonEncode(FlashcardConfig(
+      answerConfig = jsonEncode(FlashcardConfig.withMedia(
         frontText: frontText.isEmpty ? null : frontText,
-        frontImagePath: resolvedFrontImagePath,
+        frontMedia: resolvedFrontMedia,
         backText: backText.isEmpty ? null : backText,
-        backImagePath: resolvedBackImagePath,
+        backMedia: resolvedBackMedia,
         randomizeSides: _flashcardRandomizeSides,
       ).toJson());
     } else if (_answerType == 'sorting') {
@@ -1426,8 +1435,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         if (AppDatabase.isUserImagePath(finalImagePath)) finalImagePath!,
         for (final p in _imagePathVariants)
           if (AppDatabase.isUserImagePath(p)) p,
-        if (AppDatabase.isUserImagePath(resolvedFrontImagePath)) resolvedFrontImagePath!,
-        if (AppDatabase.isUserImagePath(resolvedBackImagePath)) resolvedBackImagePath!,
+        for (final p in [...resolvedFrontMedia, ...resolvedBackMedia])
+          if (AppDatabase.isUserImagePath(p)) p,
         if (AppDatabase.isUserImagePath(singleImagePath)) singleImagePath!,
       };
       await _showOrphanPromptAndDelete(_originalImagePaths.difference(finalUserPaths));
@@ -1445,30 +1454,16 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     final backText = _flashcardBackTextController.text.trim();
     final questionText = frontText.isNotEmpty ? frontText : backText.isNotEmpty ? backText : 'Flashcard';
 
-    String? frontImagePath;
-    if (_flashcardFrontImagePending && _flashcardFrontImagePath != null) {
-      frontImagePath = await copyMediaIntoStorage(_flashcardFrontImagePath!) ??
-          _flashcardFrontImagePath;
-      if (mounted) setState(() { _flashcardFrontImagePath = frontImagePath; _flashcardFrontImagePending = false; });
-    } else {
-      frontImagePath = _flashcardFrontImagePath;
-    }
-    String? backImagePath;
-    if (_flashcardBackImagePending && _flashcardBackImagePath != null) {
-      backImagePath = await copyMediaIntoStorage(_flashcardBackImagePath!) ??
-          _flashcardBackImagePath;
-      if (mounted) setState(() { _flashcardBackImagePath = backImagePath; _flashcardBackImagePending = false; });
-    } else {
-      backImagePath = _flashcardBackImagePath;
-    }
+    final frontMedia = await _flushFlashcardMedia(_flashcardFrontMedia);
+    final backMedia = await _flushFlashcardMedia(_flashcardBackMedia);
     if (!mounted) return;
 
-    if (frontText.isEmpty && (frontImagePath == null || frontImagePath.isEmpty)) {
+    if (frontText.isEmpty && frontMedia.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.flashcardFrontRequired)));
       return;
     }
-    if (backText.isEmpty && (backImagePath == null || backImagePath.isEmpty)) {
+    if (backText.isEmpty && backMedia.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.flashcardBackRequired)));
       return;
@@ -1487,11 +1482,11 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
           })
         : null;
 
-    final mainConfig = jsonEncode(FlashcardConfig(
+    final mainConfig = jsonEncode(FlashcardConfig.withMedia(
       frontText: frontText.isEmpty ? null : frontText,
-      frontImagePath: frontImagePath,
+      frontMedia: frontMedia,
       backText: backText.isEmpty ? null : backText,
-      backImagePath: backImagePath,
+      backMedia: backMedia,
       randomizeSides: _flashcardRandomizeSides,
     ).toJson());
 
@@ -1518,11 +1513,11 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
     // Insert reversed sibling
     final reversedQuestionText = backText.isNotEmpty ? backText : frontText.isNotEmpty ? frontText : 'Flashcard';
-    final reversedConfig = jsonEncode(FlashcardConfig(
+    final reversedConfig = jsonEncode(FlashcardConfig.withMedia(
       frontText: backText.isEmpty ? null : backText,
-      frontImagePath: backImagePath,
+      frontMedia: backMedia,
       backText: frontText.isEmpty ? null : frontText,
-      backImagePath: frontImagePath,
+      backMedia: frontMedia,
       randomizeSides: _flashcardRandomizeSides,
     ).toJson());
 
@@ -1545,8 +1540,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
     if (widget.isEditing && mounted) {
       final finalUserPaths = <String>{
-        if (AppDatabase.isUserImagePath(frontImagePath)) frontImagePath!,
-        if (AppDatabase.isUserImagePath(backImagePath)) backImagePath!,
+        for (final p in [...frontMedia, ...backMedia])
+          if (AppDatabase.isUserImagePath(p)) p,
       };
       await _showOrphanPromptAndDelete(_originalImagePaths.difference(finalUserPaths));
     }

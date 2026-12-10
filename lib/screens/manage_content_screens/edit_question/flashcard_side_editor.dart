@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/media_attachment_button.dart';
@@ -6,14 +7,15 @@ import 'package:leerlus/widgets/media_attachment_button.dart';
 /// One side of a flashcard: its text field with the attachment clip button on
 /// the same row.
 ///
-/// A side holds at most one attachment, so the button runs in single mode —
-/// picking a second one replaces the first rather than appending.
+/// A side may hold several attachments of one media kind, one of which is
+/// shown at random each time; once a side has one, the button only offers more
+/// of that kind.
 class FlashcardSideEditor extends StatelessWidget {
   final String headerLabel;
   final String textOptionalLabel;
   final TextEditingController textController;
   final FocusNode? focusNode;
-  final String? mediaPath;
+  final List<String> media;
   final Future<void> Function(MediaKind kind, String path) onAttach;
   final void Function(String path) onRemove;
 
@@ -23,7 +25,7 @@ class FlashcardSideEditor extends StatelessWidget {
     required this.textOptionalLabel,
     required this.textController,
     this.focusNode,
-    required this.mediaPath,
+    required this.media,
     required this.onAttach,
     required this.onRemove,
   });
@@ -58,11 +60,16 @@ class FlashcardSideEditor extends StatelessWidget {
             const SizedBox(width: 4),
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: MediaAttachmentButton(
-                attachments: [if (mediaPath?.isNotEmpty == true) mediaPath!],
-                multi: false,
-                onAttach: onAttach,
-                onRemove: onRemove,
+              child: Tooltip(
+                message: AppLocalizations.of(context).attachmentsRandomizedHint,
+                child: MediaAttachmentButton(
+                  attachments: media,
+                  allowedKinds: media.isEmpty
+                      ? MediaKind.values.toSet()
+                      : {mediaKindOf(media.first)},
+                  onAttach: onAttach,
+                  onRemove: onRemove,
+                ),
               ),
             ),
           ],

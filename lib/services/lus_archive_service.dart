@@ -8,6 +8,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:leerlus/utils/image_storage.dart';
+import 'package:leerlus/utils/media_paths.dart';
 
 class LusArchiveException implements Exception {
   final String message;
@@ -288,11 +289,7 @@ class LusArchiveService {
       for (final v in (qm['imagePathVariants'] as List? ?? [])) {
         add(v as String?);
       }
-      final fc = qm['flashcardConfig'] as Map?;
-      if (fc != null) {
-        add(fc['frontImagePath'] as String?);
-        add(fc['backImagePath'] as String?);
-      }
+      flashcardConfigMediaPaths(qm['flashcardConfig']).forEach(add);
     }
 
     return names;
@@ -321,12 +318,8 @@ class LusArchiveService {
             .toList();
         final fc = m['flashcardConfig'] as Map?;
         if (fc != null) {
-          final fc2 = Map<String, dynamic>.from(fc);
-          fc2['frontImagePath'] =
-              _normalizePath(fc2['frontImagePath'] as String?);
-          fc2['backImagePath'] =
-              _normalizePath(fc2['backImagePath'] as String?);
-          m['flashcardConfig'] = fc2;
+          m['flashcardConfig'] = mapFlashcardMediaPaths(
+              Map<String, dynamic>.from(fc), _normalizePath);
         }
         return m;
       }).toList(),

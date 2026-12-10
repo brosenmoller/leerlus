@@ -1008,11 +1008,8 @@ class AppDatabase extends _$AppDatabase {
     }
     if (q.answerType == 'flashcard') {
       try {
-        final config = jsonDecode(q.answerConfig) as Map<String, dynamic>;
-        final front = config['frontImagePath'] as String?;
-        final back = config['backImagePath'] as String?;
-        if (isUserImagePath(front)) paths.add(front!);
-        if (isUserImagePath(back)) paths.add(back!);
+        paths.addAll(flashcardConfigMediaPaths(jsonDecode(q.answerConfig))
+            .where(isUserImagePath));
       } catch (_) {}
     }
     return paths;

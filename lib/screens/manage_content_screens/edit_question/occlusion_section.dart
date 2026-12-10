@@ -14,11 +14,16 @@ class OcclusionSection extends StatelessWidget {
   /// Called with the full updated map (empty map = clear all).
   final ValueChanged<Map<String, OcclusionData>> onChanged;
 
+  /// Shows the "first image only" warning: a flashcard side with occlusion
+  /// also has other image variants, which are shown without it.
+  final bool firstVariantOnlyWarning;
+
   const OcclusionSection({
     super.key,
     required this.images,
     required this.occlusionDataByImage,
     required this.onChanged,
+    this.firstVariantOnlyWarning = false,
   });
 
   @override
@@ -85,6 +90,23 @@ class OcclusionSection extends StatelessWidget {
                     fontSize: 13,
                     decoration: TextDecoration.underline,
                   ),
+                ),
+              ),
+            ],
+          ),
+        ],
+        if (firstVariantOnlyWarning) ...[
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded,
+                  size: 16, color: Colors.orange.shade700),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.occlusionFirstVariantOnly,
+                  style: TextStyle(color: Colors.orange.shade800, fontSize: 13),
                 ),
               ),
             ],

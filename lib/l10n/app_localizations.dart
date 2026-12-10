@@ -2696,6 +2696,12 @@ abstract class AppLocalizations {
   /// **'Image Occlusion'**
   String get occlusionSectionTitle;
 
+  /// No description provided for @occlusionFirstVariantOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Occlusion only applies to the first image of a side. When one of its other images is picked, it shows without occlusion.'**
+  String get occlusionFirstVariantOnly;
+
   /// No description provided for @defineOcclusionAreas.
   ///
   /// In en, this message translates to:

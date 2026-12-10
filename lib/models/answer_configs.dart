@@ -71,10 +71,20 @@ class ImageClickConfig {
 
 class FlashcardConfig {
   final String? frontText;
+
+  /// The side's attachment, or the first of several. Always kept equal to the
+  /// first item of [frontMedia], so a reader that knows nothing of variants
+  /// (an older build, the Anki export) still shows a valid attachment.
   final String? frontImagePath;
   final String? backText;
   final String? backImagePath;
   final bool randomizeSides;
+
+  /// Every attachment of a side when it has two or more (all of one media
+  /// kind); one is picked at random each time the card is shown. Null for zero
+  /// or one attachment, which then serializes exactly as before variants.
+  final List<String>? frontMediaVariants;
+  final List<String>? backMediaVariants;
 
   FlashcardConfig({
     this.frontText,
@@ -82,7 +92,50 @@ class FlashcardConfig {
     this.backText,
     this.backImagePath,
     this.randomizeSides = false,
+    this.frontMediaVariants,
+    this.backMediaVariants,
   });
+
+  /// Builds a config from each side's full attachment list, storing the first
+  /// as `*ImagePath` and the list only when it holds more than one.
+  factory FlashcardConfig.withMedia({
+    String? frontText,
+    List<String> frontMedia = const [],
+    String? backText,
+    List<String> backMedia = const [],
+    bool randomizeSides = false,
+  }) {
+    return FlashcardConfig(
+      frontText: frontText,
+      frontImagePath: frontMedia.isEmpty ? null : frontMedia.first,
+      backText: backText,
+      backImagePath: backMedia.isEmpty ? null : backMedia.first,
+      randomizeSides: randomizeSides,
+      frontMediaVariants: frontMedia.length > 1 ? List.of(frontMedia) : null,
+      backMediaVariants: backMedia.length > 1 ? List.of(backMedia) : null,
+    );
+  }
+
+  /// All attachments of the front side, first one first.
+  List<String> get frontMedia => _media(frontMediaVariants, frontImagePath);
+
+  /// All attachments of the back side, first one first.
+  List<String> get backMedia => _media(backMediaVariants, backImagePath);
+
+  static List<String> _media(List<String>? variants, String? single) {
+    if (variants != null && variants.length > 1) return variants;
+    if (single != null && single.isNotEmpty) return [single];
+    return const [];
+  }
+
+  static List<String>? _variantsFromJson(Object? raw) {
+    if (raw is! List) return null;
+    final list = [
+      for (final v in raw)
+        if (v is String && v.isNotEmpty) v,
+    ];
+    return list.length > 1 ? list : null;
+  }
 
   factory FlashcardConfig.fromJson(Map<String, dynamic> json) {
     return FlashcardConfig(
@@ -91,6 +144,8 @@ class FlashcardConfig {
       backText: json['backText'] as String?,
       backImagePath: json['backImagePath'] as String?,
       randomizeSides: json['randomizeSides'] as bool? ?? false,
+      frontMediaVariants: _variantsFromJson(json['frontMediaVariants']),
+      backMediaVariants: _variantsFromJson(json['backMediaVariants']),
     );
   }
 
@@ -101,6 +156,10 @@ class FlashcardConfig {
     if (backText != null) map['backText'] = backText;
     if (backImagePath != null) map['backImagePath'] = backImagePath;
     if (randomizeSides) map['randomizeSides'] = true;
+    final front = frontMediaVariants;
+    if (front != null && front.length > 1) map['frontMediaVariants'] = front;
+    final back = backMediaVariants;
+    if (back != null && back.length > 1) map['backMediaVariants'] = back;
     return map;
   }
 }
