@@ -4,18 +4,32 @@ import 'package:leerlus/utils/image_storage.dart';
 
 Future<double> resolveImageAspectRatio(String path) {
   final completer = Completer<double>();
-  final provider = imageProviderFor(path);
-  final stream = provider.resolve(ImageConfiguration.empty);
-  late ImageStreamListener listener;
-  listener = ImageStreamListener((info, _) {
-    completer.complete(info.image.width / info.image.height);
-    stream.removeListener(listener);
-  }, onError: (_, _) {
-    if (!completer.isCompleted) completer.complete(16 / 9);
-    stream.removeListener(listener);
-  });
-  stream.addListener(listener);
+  listenImageAspectRatio(path, (ratio) => completer.complete(ratio));
   return completer.future;
+}
+
+/// Calls [onRatio] once with the image's aspect ratio (16:9 if it cannot be
+/// loaded). Unlike [resolveImageAspectRatio] the call is synchronous when the
+/// image is already in the image cache, so a widget can have the ratio in
+/// `initState`, before its first frame, instead of laying out without it and
+/// jumping a frame later.
+void listenImageAspectRatio(String path, void Function(double ratio) onRatio) {
+  final stream = imageProviderFor(path).resolve(ImageConfiguration.empty);
+  late ImageStreamListener listener;
+  var done = false;
+  void finish(double ratio) {
+    if (done) return;
+    done = true;
+    stream.removeListener(listener);
+    onRatio(ratio);
+  }
+
+  listener = ImageStreamListener((info, _) {
+    final ratio = info.image.width / info.image.height;
+    info.dispose();
+    finish(ratio);
+  }, onError: (_, _) => finish(16 / 9));
+  stream.addListener(listener);
 }
 
 class AppImage extends StatelessWidget {
