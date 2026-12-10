@@ -137,7 +137,15 @@ class MapLayerOptions {
   /// borders hides them.
   final bool points;
 
-  const MapLayerOptions({this.places = true, this.points = false});
+  /// How the regions are drawn, on the context drawn as land: [water]
+  /// (rivers and lakes, in the river colour) or [relief] (mountain ranges, in
+  /// brown). Null: the usual regions. They show with borders off too.
+  final String? style;
+
+  static const water = 'water';
+  static const relief = 'relief';
+
+  const MapLayerOptions({this.places = true, this.points = false, this.style});
 }
 
 /// A parsed `.lmap` file: the offline vector map of a mapRegion question.
@@ -145,7 +153,7 @@ class MapLayerOptions {
 /// The file is gzip-compressed JSON written by lus_builder's Mapquizdata
 /// pipeline: `{v: 1, w, h, regions: [{id, name, rings: [[x0, y0, ...]]}],
 /// context: [[...]], geo: [x0, y0, scale], lines: [{k, pts}],
-/// places: [{n, x, y, r}], layers: {name: {places, points}}}`. Regions may
+/// places: [{n, x, y, r}], layers: {name: {places, points, style}}}`. Regions may
 /// carry a `layer`, so one map serves several quizzes ([forLayer]). Coordinates are already projected and quantized
 /// into a `w` x `h` grid, so drawing only scales them to the screen. `context`
 /// is non-tappable neighbouring land, drawn grey; `lines` (roads and rivers)
@@ -164,6 +172,9 @@ class MapData {
   /// Whether [regions] are places on the land (see [MapLayerOptions.points]).
   final bool points;
 
+  /// How [regions] are drawn (see [MapLayerOptions.style]).
+  final String? style;
+
   /// Every region of the file, in all layers: the land for [onLand].
   final List<MapRegion> land;
   final Map<String, MapLayerOptions> layerOptions;
@@ -180,6 +191,7 @@ class MapData {
     this.places = const [],
     this.geo,
     this.points = false,
+    this.style,
     List<MapRegion>? land,
     this.layerOptions = const {},
   })  : roads = roads ?? Path(),
@@ -206,6 +218,7 @@ class MapData {
         places: options.places ? places : const [],
         geo: geo,
         points: options.points,
+        style: options.style,
         land: land,
         layerOptions: layerOptions,
       );
@@ -247,6 +260,12 @@ class MapData {
           e.key.toString(): (
             places: (e.value as Map?)?['places'] != false,
             points: (e.value as Map?)?['points'] == true,
+            style: switch ((e.value as Map?)?['style']) {
+              final String s
+                  when s == MapLayerOptions.water || s == MapLayerOptions.relief =>
+                s,
+              _ => null,
+            },
           ),
       },
       context: [for (final q in (json['context'] as List?) ?? const []) ring(q)],
@@ -305,7 +324,10 @@ class MapData {
       geo: geo == null ? null : MapGeo(geo.x0, geo.y0, geo.scale),
       layerOptions: {
         for (final e in raw.layers.entries)
-          e.key: MapLayerOptions(places: e.value.places, points: e.value.points),
+          e.key: MapLayerOptions(
+              places: e.value.places,
+              points: e.value.points,
+              style: e.value.style),
       },
     );
   }
@@ -352,7 +374,7 @@ typedef RawRegion = ({
   List<Float32List> rings,
   String? layer,
 });
-typedef RawLayer = ({bool places, bool points});
+typedef RawLayer = ({bool places, bool points, String? style});
 typedef RawLine = ({String kind, Float32List points});
 typedef RawPlace = ({String name, double x, double y, int rank});
 typedef RawGeo = ({double x0, double y0, double scale});

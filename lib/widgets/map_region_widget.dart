@@ -359,6 +359,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       border: dark ? const Color(0xFF1B1E22) : const Color(0xFF6E6A60),
       road: dark ? const Color(0xFF8A7F6A) : const Color(0xFFE0B989),
       river: dark ? const Color(0xFF4F7FA6) : const Color(0xFF9CC3E4),
+      water: dark ? const Color(0xFF5E9BD0) : const Color(0xFF5A9BD8),
+      relief: dark ? const Color(0xFF8A7556) : const Color(0xFFD2B48C),
       label: dark ? const Color(0xFFE6E6E6) : const Color(0xFF3B3B3B),
       halo: dark ? const Color(0xFF16222E) : Colors.white,
       // Saturated, so it never reads as OSM's pale forest and park greens.
@@ -610,7 +612,7 @@ class _MapButton extends StatelessWidget {
 }
 
 class _MapColors {
-  final Color sea, context, land, border, road, river, label, halo;
+  final Color sea, context, land, border, road, river, water, relief, label, halo;
   final Color correct, wrong, picked;
 
   const _MapColors({
@@ -620,6 +622,8 @@ class _MapColors {
     required this.border,
     required this.road,
     required this.river,
+    required this.water,
+    required this.relief,
     required this.label,
     required this.halo,
     required this.correct,
@@ -704,13 +708,20 @@ class _MapPainter extends CustomPainter {
     // Places (cities) sit on the country's land, which is then the context:
     // drawn as land, and the places themselves only with borders on.
     final points = map.points;
+    // Styled layers (rivers, lakes, mountain ranges of a continent) lie on
+    // the land too, and always show: the question is which one is which.
+    final style = map.style;
+    final styled = style == null
+        ? null
+        : (style == MapLayerOptions.water ? colors.water : colors.relief);
     if (online) {
       // The tiles are the map: dim the land outside the quiz a little, and
       // tint the answer regions so the tiles still show through.
-      if (!points) {
+      if (!points && styled == null) {
         canvas.drawPath(
             map.context, Paint()..color = Colors.black.withValues(alpha: 0.12));
       }
+      if (styled != null) _paintStyled(canvas, styled.withValues(alpha: 0.6), px);
       for (final e in highlights.entries) {
         final r = map.region(e.key);
         if (r != null) {
@@ -718,9 +729,11 @@ class _MapPainter extends CustomPainter {
         }
       }
     } else {
-      canvas.drawPath(
-          map.context, Paint()..color = points ? colors.land : colors.context);
-      if (!points || borders) {
+      canvas.drawPath(map.context,
+          Paint()..color = points || styled != null ? colors.land : colors.context);
+      if (styled != null) {
+        _paintStyled(canvas, styled, px);
+      } else if (!points || borders) {
         final land = Paint()
           ..color = points ? colors.border.withValues(alpha: 0.18) : colors.land;
         for (final r in map.regions) {
@@ -807,6 +820,21 @@ class _MapPainter extends CustomPainter {
 
   /// City dots and names at a constant screen size, most important first,
   /// leaving out any label that would overlap one already placed.
+  /// The regions of a styled layer in [color], each also outlined 2 px wide
+  /// so a thin river or a small lake stays visible when zoomed out.
+  void _paintStyled(Canvas canvas, Color color, double px) {
+    final fill = Paint()..color = color;
+    final edge = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 * px
+      ..strokeJoin = StrokeJoin.round;
+    for (final r in map.regions) {
+      canvas.drawPath(r.path, fill);
+      canvas.drawPath(r.path, edge);
+    }
+  }
+
   void _paintPlaces(Canvas canvas, double pxPerUnit) {
     if (map.places.isEmpty) return;
     final px = 1 / pxPerUnit;

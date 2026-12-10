@@ -246,6 +246,30 @@ void main() {
       expect(states.points, isFalse);
     });
 
+    test('layer style: water and relief read, anything else ignored', () {
+      final raw = MapData.decodeRaw(gzip.encode(utf8.encode(jsonEncode({
+        'v': 1,
+        'w': 10,
+        'h': 10,
+        'regions': [
+          {'id': 'a', 'name': 'A', 'layer': 'rivers', 'rings': [[0, 0, 1, 0, 1, 1]]},
+          {'id': 'b', 'name': 'B', 'layer': 'ranges', 'rings': [[0, 0, 1, 0, 1, 1]]},
+          {'id': 'c', 'name': 'C', 'layer': 'other', 'rings': [[0, 0, 1, 0, 1, 1]]},
+        ],
+        'layers': {
+          'rivers': {'style': 'water'},
+          'ranges': {'style': 'relief'},
+          'other': {'style': 'lava'},
+        },
+      }))));
+      final map = MapData.fromRaw(raw);
+      expect(map.forLayer('rivers').style, MapLayerOptions.water);
+      expect(map.forLayer('ranges').style, MapLayerOptions.relief);
+      expect(map.forLayer('other').style, isNull);
+      expect(map.forLayer('rivers').points, isFalse);
+      expect(shared.forLayer('states').style, isNull);
+    });
+
     test('land is the context and every region, in any layer', () {
       final cities = shared.forLayer('cities');
       expect(cities.onLand(const Offset(30, 30)), isTrue);
