@@ -2532,4 +2532,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mapOfflineNoConnection => 'No connection: showing the offline map';
+
+  @override
+  String get settingsMapBorders => 'Map borders in review';
+
+  @override
+  String get settingsMapBordersDesc =>
+      'Whether map questions in spaced repetition show region borders before you answer.';
+
+  @override
+  String get mapBordersAlways => 'Always show borders';
+
+  @override
+  String get mapBordersNever => 'Never show borders';
+
+  @override
+  String get mapBordersMixed => 'Borders until learned';
+
+  @override
+  String get mapBordersMixedDesc =>
+      'A map question is learned with borders. Once it is in review, it starts over without them.';
+
+  @override
+  String get settingsMapBorderMisses => 'Borders return after';
+
+  @override
+  String settingsMapBorderMissesValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count misses in a row',
+      one: '1 miss',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsMapBorderMissesDesc =>
+      'How many Again answers in a row without borders bring a map question\'s borders back.';
 }

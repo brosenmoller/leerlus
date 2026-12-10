@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/srs_service.dart';
 
@@ -91,6 +92,54 @@ void main() {
       expect(c.mapStage, 1);
       expect(c.streak, 2);
       expect(c.nextReview, t0.add(const Duration(days: 3)));
+    });
+  });
+
+  group('border modes', () {
+    test('mixed honours a custom miss count', () {
+      final c = card(stage: 1);
+      SrsService.applyMapStage(c, SrsQuality.again, ease, maxMisses: 3);
+      SrsService.applyMapStage(c, SrsQuality.again, ease, maxMisses: 3);
+      expect(c.mapStage, 1);
+      expect(c.mapStageMisses, 2);
+      SrsService.applyMapStage(c, SrsQuality.again, ease, maxMisses: 3);
+      expect(c.mapStage, 0);
+      expect(c.mapStageMisses, 0);
+    });
+
+    test('always leaves a graduated card on its stage and schedule', () {
+      final c = card(streak: 1);
+      SrsService.applyMapStage(c, SrsQuality.good, ease,
+          mode: MapBorderMode.always);
+      expect(c.mapStage, 0);
+      expect(c.streak, 1);
+      expect(c.nextReview, t0.add(const Duration(days: 3)));
+    });
+
+    test('never moves a card to stage 1 without a restart', () {
+      final c = card(streak: 1);
+      SrsService.applyMapStage(c, SrsQuality.good, ease,
+          mode: MapBorderMode.never);
+      expect(c.mapStage, 1);
+      expect(c.streak, 1);
+      expect(c.nextReview, t0.add(const Duration(days: 3)));
+      for (var i = 0; i < 3; i++) {
+        SrsService.applyMapStage(c, SrsQuality.again, ease,
+            mode: MapBorderMode.never);
+      }
+      expect(c.mapStage, 1, reason: 'misses never bring the borders back');
+    });
+
+    test('showsMapBorders follows the mode', () {
+      final learning = card();
+      final review = card(stage: 1);
+      for (final c in [learning, review, null]) {
+        expect(SrsService.showsMapBorders(c, MapBorderMode.always), isTrue);
+        expect(SrsService.showsMapBorders(c, MapBorderMode.never), isFalse);
+      }
+      expect(SrsService.showsMapBorders(learning, MapBorderMode.mixed), isTrue);
+      expect(SrsService.showsMapBorders(review, MapBorderMode.mixed), isFalse);
+      expect(SrsService.showsMapBorders(null, MapBorderMode.mixed), isTrue);
     });
   });
 

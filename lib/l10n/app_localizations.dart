@@ -3937,6 +3937,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No connection: showing the offline map'**
   String get mapOfflineNoConnection;
+
+  /// No description provided for @settingsMapBorders.
+  ///
+  /// In en, this message translates to:
+  /// **'Map borders in review'**
+  String get settingsMapBorders;
+
+  /// No description provided for @settingsMapBordersDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Whether map questions in spaced repetition show region borders before you answer.'**
+  String get settingsMapBordersDesc;
+
+  /// No description provided for @mapBordersAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always show borders'**
+  String get mapBordersAlways;
+
+  /// No description provided for @mapBordersNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never show borders'**
+  String get mapBordersNever;
+
+  /// No description provided for @mapBordersMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Borders until learned'**
+  String get mapBordersMixed;
+
+  /// No description provided for @mapBordersMixedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A map question is learned with borders. Once it is in review, it starts over without them.'**
+  String get mapBordersMixedDesc;
+
+  /// No description provided for @settingsMapBorderMisses.
+  ///
+  /// In en, this message translates to:
+  /// **'Borders return after'**
+  String get settingsMapBorderMisses;
+
+  /// No description provided for @settingsMapBorderMissesValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 miss} other{{count} misses in a row}}'**
+  String settingsMapBorderMissesValue(int count);
+
+  /// No description provided for @settingsMapBorderMissesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'How many Again answers in a row without borders bring a map question\'s borders back.'**
+  String get settingsMapBorderMissesDesc;
 }
 
 class _AppLocalizationsDelegate

@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
 class SrsButtons extends StatefulWidget {
@@ -137,7 +139,10 @@ class _SrsButtonsState extends State<SrsButtons> {
     srs.applyAnswer(simulated, quality);
     return (
       nextReview: simulated.nextReview,
-      promoted: simulated.mapStage > current.mapStage,
+      // Only mixed mode restarts the schedule on promotion; never mode moves
+      // the stage silently.
+      promoted: SettingsService().mapBorderMode == MapBorderMode.mixed &&
+          simulated.mapStage > current.mapStage,
     );
   }
 

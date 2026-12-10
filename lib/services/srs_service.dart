@@ -3,6 +3,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
 import 'package:leerlus/models/answer_type.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
+import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
@@ -248,24 +249,46 @@ class SrsService {
         fsrsScheduler.answer(data, quality);
     }
     if (_isMapRegion(data.questionId)) {
-      applyMapStage(data, quality, settings.srsSettings.initialEase);
+      applyMapStage(data, quality, settings.srsSettings.initialEase,
+          mode: settings.mapBorderMode, maxMisses: settings.mapBorderMisses);
     }
   }
 
-  /// Again answers in a row without borders that send a map card back to the
-  /// map with borders.
-  static const int mapStageMaxMisses = 2;
+  /// Whether an SRS map card with [data] shows its borders under [mode].
+  static bool showsMapBorders(UserQuestionData? data, MapBorderMode mode) =>
+      switch (mode) {
+        MapBorderMode.always => true,
+        MapBorderMode.never => false,
+        MapBorderMode.mixed => (data?.mapStage ?? 0) == 0,
+      };
 
   /// The border stage of a map card, applied after scheduling [quality].
   ///
-  /// With borders (stage 0), the card moves to stage 1 as soon as it is in
-  /// review (graduated, or already mature from before stages existed), and
-  /// its schedule starts over: learning it without borders is a new task.
-  /// Without borders, [mapStageMaxMisses] Again answers in a row send it back
-  /// to stage 0, keeping the schedule the answer gave it.
+  /// In [MapBorderMode.mixed]: with borders (stage 0), the card moves to
+  /// stage 1 as soon as it is in review (graduated, or already mature from
+  /// before stages existed), and its schedule starts over: learning it
+  /// without borders is a new task. Without borders, [maxMisses] Again
+  /// answers in a row send it back to stage 0, keeping the schedule the
+  /// answer gave it.
+  ///
+  /// In [MapBorderMode.always] the stage is left alone, so switching back to
+  /// mixed promotes the card as mixed would have. In [MapBorderMode.never]
+  /// the card is learned without borders, so it moves to stage 1 without a
+  /// restart: switching back to mixed must not start it over.
   @visibleForTesting
   static void applyMapStage(
-      UserQuestionData data, SrsQuality quality, double initialEase) {
+      UserQuestionData data, SrsQuality quality, double initialEase,
+      {MapBorderMode mode = MapBorderMode.mixed, int maxMisses = 2}) {
+    switch (mode) {
+      case MapBorderMode.always:
+        return;
+      case MapBorderMode.never:
+        data.mapStage = 1;
+        data.mapStageMisses = 0;
+        return;
+      case MapBorderMode.mixed:
+        break;
+    }
     if (data.mapStage == 0) {
       final inReview =
           data.hasFsrsState ? data.fsrsState == 2 : data.streak > 0;
@@ -278,7 +301,7 @@ class SrsService {
     }
     if (quality == SrsQuality.again) {
       data.mapStageMisses++;
-      if (data.mapStageMisses >= mapStageMaxMisses) {
+      if (data.mapStageMisses >= maxMisses) {
         data.mapStage = 0;
         data.mapStageMisses = 0;
       }

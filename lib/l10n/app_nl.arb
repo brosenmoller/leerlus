@@ -937,5 +937,14 @@
   "mapBackgroundOffline": "Offline kaart",
   "settingsMapBackground": "Kaartachtergrond",
   "settingsMapBackgroundDesc": "Online toont een gedetailleerde wegenkaart (OpenStreetMap); bekeken tegels blijven offline beschikbaar. Zonder verbinding wordt vanzelf de offline kaart getoond. Offline tekent de omtrekken met steden, wegen en rivieren.",
-  "mapOfflineNoConnection": "Geen verbinding: de offline kaart wordt getoond"
+  "mapOfflineNoConnection": "Geen verbinding: de offline kaart wordt getoond",
+  "settingsMapBorders": "Kaartgrenzen bij herhalen",
+  "settingsMapBordersDesc": "Of kaartvragen bij gespreide herhaling de grenzen van gebieden tonen voordat je antwoordt.",
+  "mapBordersAlways": "Altijd grenzen tonen",
+  "mapBordersNever": "Nooit grenzen tonen",
+  "mapBordersMixed": "Grenzen tot geleerd",
+  "mapBordersMixedDesc": "Een kaartvraag leer je met grenzen. Zodra hij in herhaling is, begint hij opnieuw zonder.",
+  "settingsMapBorderMisses": "Grenzen terug na",
+  "settingsMapBorderMissesValue": "{count, plural, =1{1 fout} other{{count} fouten op rij}}",
+  "settingsMapBorderMissesDesc": "Hoe vaak op rij Opnieuw zonder grenzen de grenzen van een kaartvraag terugbrengt."
 }

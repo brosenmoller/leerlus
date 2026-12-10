@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
+import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -55,6 +56,8 @@ class SettingsService {
     _kFsrsParameters,
     _kFsrsMaxDays,
     _kPracticeMapBorders,
+    _kMapBorderMode,
+    _kMapBorderMisses,
   };
 
   static const localKeys = {
@@ -380,6 +383,31 @@ class SettingsService {
 
   Future<void> setPracticeMapBorders(bool value) =>
       _set(_kPracticeMapBorders, value);
+
+  static const _kMapBorderMode = 'srs_map_border_mode';
+  static const _kMapBorderMisses = 'srs_map_border_misses';
+  static const defaultMapBorderMisses = 2;
+
+  /// Whether map questions in SRS show borders: always, never, or by the
+  /// card's border stage (mixed, the default). Stored by enum name; an
+  /// unknown or missing value falls back to mixed.
+  MapBorderMode get mapBorderMode {
+    final name = _box.get(_kMapBorderMode) as String?;
+    return MapBorderMode.values.firstWhere(
+      (m) => m.name == name,
+      orElse: () => MapBorderMode.mixed,
+    );
+  }
+
+  Future<void> setMapBorderMode(MapBorderMode value) =>
+      _set(_kMapBorderMode, value.name);
+
+  /// In [MapBorderMode.mixed]: Again answers in a row without borders that
+  /// send a map card back to the map with borders.
+  int get mapBorderMisses =>
+      (_box.get(_kMapBorderMisses) as int?) ?? defaultMapBorderMisses;
+
+  Future<void> setMapBorderMisses(int value) => _set(_kMapBorderMisses, value);
 
   // ── Quick review (bite-size SRS sessions) ────────────────────────────────
 

@@ -80,12 +80,15 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   void initState() {
     super.initState();
     final type = widget.question.answerType;
-    // A map card in SRS is learned with borders until it graduates, then
-    // without (see SrsService.applyMapStage). Read once: answering moves the
-    // stage, but the map then shows the borders anyway. Outside SRS the map's
-    // own toggle decides (null).
+    // A map card in SRS follows the border mode setting; in mixed mode it is
+    // learned with borders until it graduates, then without (see
+    // SrsService.applyMapStage). Read once: answering moves the stage, but
+    // the map then shows the borders anyway. Outside SRS the map's own toggle
+    // decides (null).
     _mapShowBorders = type == AnswerType.mapRegion && widget.spacedRepetitionMode
-        ? (SrsService().getStoredUserData(widget.question.id)?.mapStage ?? 0) == 0
+        ? SrsService.showsMapBorders(
+            SrsService().getStoredUserData(widget.question.id),
+            SettingsService().mapBorderMode)
         : null;
     _usesQuestionLayout =
         type == AnswerType.multipleChoice || type == AnswerType.typed;

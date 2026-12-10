@@ -2548,4 +2548,42 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get mapOfflineNoConnection =>
       'Geen verbinding: de offline kaart wordt getoond';
+
+  @override
+  String get settingsMapBorders => 'Kaartgrenzen bij herhalen';
+
+  @override
+  String get settingsMapBordersDesc =>
+      'Of kaartvragen bij gespreide herhaling de grenzen van gebieden tonen voordat je antwoordt.';
+
+  @override
+  String get mapBordersAlways => 'Altijd grenzen tonen';
+
+  @override
+  String get mapBordersNever => 'Nooit grenzen tonen';
+
+  @override
+  String get mapBordersMixed => 'Grenzen tot geleerd';
+
+  @override
+  String get mapBordersMixedDesc =>
+      'Een kaartvraag leer je met grenzen. Zodra hij in herhaling is, begint hij opnieuw zonder.';
+
+  @override
+  String get settingsMapBorderMisses => 'Grenzen terug na';
+
+  @override
+  String settingsMapBorderMissesValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fouten op rij',
+      one: '1 fout',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsMapBorderMissesDesc =>
+      'Hoe vaak op rij Opnieuw zonder grenzen de grenzen van een kaartvraag terugbrengt.';
 }

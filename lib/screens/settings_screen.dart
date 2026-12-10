@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
+import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -43,6 +44,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notifsVibration;
   late bool _animationsEnabled;
   late bool _mapOnline;
+  late MapBorderMode _mapBorderMode;
+  late int _mapBorderMisses;
   late SessionProgressStyle _progressStyle;
   late int _typoTolerance;
 
@@ -70,6 +73,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notifsVibration = _streak.notifsVibration;
     _animationsEnabled = _settings.animationsEnabled;
     _mapOnline = _settings.mapOnline;
+    _mapBorderMode = _settings.mapBorderMode;
+    _mapBorderMisses = _settings.mapBorderMisses;
     _progressStyle = _settings.sessionProgressStyle;
     _typoTolerance = _settings.typoTolerance;
     _batchSize = _settings.srsBatchSize;
@@ -610,6 +615,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: 8),
+
+                // ── Map borders in SRS ───────────────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          child: DropdownButtonFormField<MapBorderMode>(
+                            initialValue: _mapBorderMode,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: l10n.settingsMapBorders,
+                              helperText: _mapBorderMode == MapBorderMode.mixed
+                                  ? l10n.mapBordersMixedDesc
+                                  : l10n.settingsMapBordersDesc,
+                              helperMaxLines: 3,
+                              border: const OutlineInputBorder(),
+                            ),
+                            items: [
+                              DropdownMenuItem(
+                                value: MapBorderMode.mixed,
+                                child: Text(l10n.mapBordersMixed),
+                              ),
+                              DropdownMenuItem(
+                                value: MapBorderMode.always,
+                                child: Text(l10n.mapBordersAlways),
+                              ),
+                              DropdownMenuItem(
+                                value: MapBorderMode.never,
+                                child: Text(l10n.mapBordersNever),
+                              ),
+                            ],
+                            onChanged: (v) async {
+                              if (v == null) return;
+                              setState(() => _mapBorderMode = v);
+                              await _settings.setMapBorderMode(v);
+                            },
+                          ),
+                        ),
+                        if (_mapBorderMode == MapBorderMode.mixed)
+                          SettingsSliderRow(
+                            key: ValueKey('mapmisses_$_mapBorderMisses'),
+                            label: l10n.settingsMapBorderMisses,
+                            initialValue: _mapBorderMisses.toDouble(),
+                            min: 1,
+                            max: 5,
+                            divisions: 4,
+                            formatValue: (v) =>
+                                l10n.settingsMapBorderMissesValue(v.round()),
+                            description: l10n.settingsMapBorderMissesDesc,
+                            onChangeEnd: (v) async {
+                              setState(() => _mapBorderMisses = v.round());
+                              await _settings
+                                  .setMapBorderMisses(_mapBorderMisses);
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
 
                 // ── Animations ───────────────────────────────────────
                 SwitchListTile(

@@ -1231,5 +1231,15 @@
   "mapBackgroundOffline": "Offline map",
   "settingsMapBackground": "Map background",
   "settingsMapBackgroundDesc": "Online shows a detailed road map (OpenStreetMap); tiles you have seen are kept for offline use. Without a connection the offline map is shown automatically. Offline draws the outlines with cities, roads and rivers.",
-  "mapOfflineNoConnection": "No connection: showing the offline map"
+  "mapOfflineNoConnection": "No connection: showing the offline map",
+  "settingsMapBorders": "Map borders in review",
+  "settingsMapBordersDesc": "Whether map questions in spaced repetition show region borders before you answer.",
+  "mapBordersAlways": "Always show borders",
+  "mapBordersNever": "Never show borders",
+  "mapBordersMixed": "Borders until learned",
+  "mapBordersMixedDesc": "A map question is learned with borders. Once it is in review, it starts over without them.",
+  "settingsMapBorderMisses": "Borders return after",
+  "settingsMapBorderMissesValue": "{count, plural, =1{1 miss} other{{count} misses in a row}}",
+  "@settingsMapBorderMissesValue": {"placeholders": {"count": {"type": "int"}}},
+  "settingsMapBorderMissesDesc": "How many Again answers in a row without borders bring a map question's borders back."
 }
