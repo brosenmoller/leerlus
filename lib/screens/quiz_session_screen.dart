@@ -7,6 +7,7 @@ import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/screens/question_display/question_display_screen.dart';
+import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/screens/quiz_completion_screen.dart';
 
@@ -42,6 +43,8 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   @override
   void initState() {
     super.initState();
+    // A map's zoom carries over within this session only.
+    MapCache().forgetView();
 
     questions = widget.overrideQuestions != null
         ? List.of(widget.overrideQuestions!)

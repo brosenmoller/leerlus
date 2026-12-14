@@ -8,6 +8,7 @@ import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/screens/question_display/question_display_screen.dart';
+import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/screens/srs_completion_screen.dart';
 import 'package:leerlus/utils/question_scramble.dart';
 
@@ -66,6 +67,8 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   @override
   void initState() {
     super.initState();
+    // A map's zoom carries over within this session only.
+    MapCache().forgetView();
     // Present the questions in a random order each session, while keeping
     // chained flashcards (one card's answer being the next card's prompt)
     // from landing back-to-back.

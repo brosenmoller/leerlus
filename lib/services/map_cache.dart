@@ -22,7 +22,8 @@ class MapCache {
   /// The zoom/pan the last map shown was left at and the size of the view it
   /// was in, so the next question on the same map starts exactly where the
   /// last one ended. Only the last map's: a question on another map starts
-  /// zoomed out, and so does returning to a map after one in between.
+  /// zoomed out, and so does returning to a map after one in between. Each
+  /// session starts zoomed out too: the session screens call [forgetView].
   ({String name, Matrix4 matrix, Size size})? _lastView;
 
   Future<MapData> load(String name) {
@@ -67,6 +68,11 @@ class MapCache {
 
   void rememberView(String name, Matrix4 view, Size size) =>
       _lastView = (name: name, matrix: view.clone(), size: size);
+
+  /// Drops the remembered view, so the next map shown starts zoomed out.
+  /// Called when a quiz or SRS session starts: the view carries over between
+  /// the questions of one session, never from one session to the next.
+  void forgetView() => _lastView = null;
 
   @visibleForTesting
   void clear() {

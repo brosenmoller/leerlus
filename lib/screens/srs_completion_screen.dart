@@ -303,13 +303,20 @@ class _DueQuizTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         title: Text(quizTitle),
         subtitle: Text(l10n.srsQuestionsDue(dueCount)),
+        // Red like the folder cards' Start (SrsFolderCard).
         trailing: FilledButton(
           onPressed: onStart,
+          style: FilledButton.styleFrom(
+            backgroundColor: colorScheme.error,
+            foregroundColor: colorScheme.onError,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          ),
           child: Text(l10n.start),
         ),
       ),

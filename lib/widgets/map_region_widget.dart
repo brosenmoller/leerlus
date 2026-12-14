@@ -39,7 +39,8 @@ const double _labelFontPx = 11;
 /// On a map shared by several quizzes only the question's layer shows (see
 /// [MapData.forLayer]). The next question
 /// on the same map starts from the view this one ended with; a question on
-/// another map starts zoomed out (see [MapCache.viewFor]).
+/// another map starts zoomed out (see [MapCache.viewFor]). The editor's
+/// picker ([onRegionPicked] set) always starts zoomed out and stores no view.
 ///
 /// A mouse wheel over the map only zooms it: the widget claims the scroll
 /// event, so a page it sits in (the editor) does not scroll along.
@@ -119,7 +120,9 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
         final fly = _fly;
         if (fly != null) _transform.value = fly.value;
       });
-    _savedView = MapCache().viewFor(_mapName);
+    // The editor's picker always starts zoomed out; only sessions carry a
+    // view from one question to the next.
+    _savedView = _picking ? null : MapCache().viewFor(_mapName);
     if (_savedView != null) _transform.value = _savedView!.matrix;
     _paintZoom.value = _transform.value.getMaxScaleOnAxis();
     _transform.addListener(_onTransform);
@@ -164,7 +167,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
   /// widget (whose initState reads the view) before it disposes this one.
   void _rememberView() {
     final size = _viewSize;
-    if (_mapName.isEmpty || size == null) return;
+    if (_picking || _mapName.isEmpty || size == null) return;
     // Mid-flight, remember where the reveal is going.
     final end = _flyEnd;
     final view =
