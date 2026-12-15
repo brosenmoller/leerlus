@@ -1382,6 +1382,12 @@ class SyncService {
         // Map card border stage. An older peer ignores these keys.
         'mapStage': data.mapStage,
         'mapStageMisses': data.mapStageMisses,
+        // Leech count and suspension. An older peer ignores these keys.
+        'lapses': data.lapses,
+        'suspended': data.suspended,
+        'suspendedChangedAt': data.suspendedChangedAt == null
+            ? null
+            : encodeSyncTime(data.suspendedChangedAt!),
       });
     }
     return out;
@@ -1820,6 +1826,17 @@ class SyncService {
         mapStageMisses: (srsJson['mapStageMisses'] as num?)?.toInt() ??
             stored?.mapStageMisses ??
             0,
+        // Same for lapses and suspension: an older peer sends none, so ours
+        // (with its own timestamp) stands.
+        lapses: (srsJson['lapses'] as num?)?.toInt() ?? stored?.lapses ?? 0,
+        suspended: srsJson.containsKey('suspended')
+            ? srsJson['suspended'] as bool? ?? false
+            : stored?.suspended ?? false,
+        suspendedChangedAt: srsJson.containsKey('suspended')
+            ? (srsJson['suspendedChangedAt'] != null
+                ? decodeSyncTime(srsJson['suspendedChangedAt'] as String)
+                : null)
+            : stored?.suspendedChangedAt,
         streak: (srsJson['streak'] as num).toInt(),
         easeFactor: (srsJson['easeFactor'] as num).toDouble(),
         intervalSeconds: (srsJson['intervalSeconds'] as num).toDouble(),

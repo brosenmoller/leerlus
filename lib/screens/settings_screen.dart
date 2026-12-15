@@ -46,6 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _mapOnline;
   late MapBorderMode _mapBorderMode;
   late int _mapBorderMisses;
+  late int _leechThreshold;
   late SessionProgressStyle _progressStyle;
   late int _typoTolerance;
 
@@ -75,6 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _mapOnline = _settings.mapOnline;
     _mapBorderMode = _settings.mapBorderMode;
     _mapBorderMisses = _settings.mapBorderMisses;
+    _leechThreshold = _settings.leechThreshold;
     _progressStyle = _settings.sessionProgressStyle;
     _typoTolerance = _settings.typoTolerance;
     _batchSize = _settings.srsBatchSize;
@@ -598,6 +600,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             },
                           ),
                       ],
+                    ),
+                  ),
+                ),
+
+                // ── Leech threshold ──────────────────────────────────
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  clipBehavior: Clip.hardEdge,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: SettingsSliderRow(
+                      key: ValueKey('leech_$_leechThreshold'),
+                      label: l10n.settingsLeechThreshold,
+                      // The leftmost stop (0) turns leech detection off.
+                      initialValue: _leechThreshold.toDouble(),
+                      min: 0,
+                      max: 20,
+                      divisions: 20,
+                      formatValue: (v) => v.round() == 0
+                          ? l10n.settingsLeechThresholdOff
+                          : l10n.settingsLeechThresholdValue(v.round()),
+                      description: l10n.settingsLeechThresholdDesc,
+                      onChangeEnd: (v) async {
+                        setState(() => _leechThreshold = v.round());
+                        await _settings.setLeechThreshold(_leechThreshold);
+                      },
                     ),
                   ),
                 ),

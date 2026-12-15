@@ -72,6 +72,22 @@ class UserQuestionData extends HiveObject {
   @HiveField(14, defaultValue: 0)
   int mapStageMisses;
 
+  /// Again answers given while the card was in review (lapses). A card with
+  /// at least [SettingsService.leechThreshold] of them is a leech. Set by
+  /// [SrsService.updateAfterAnswer] only, so button previews never touch it.
+  @HiveField(15, defaultValue: 0)
+  int lapses;
+
+  /// Parked by the user: never due, never released from the new-card queue,
+  /// schedule frozen. The quiz stays enrolled.
+  @HiveField(16, defaultValue: false)
+  bool suspended;
+
+  /// When [suspended] was last changed. Drives its sync last-write-wins, as
+  /// [enrollmentChangedAt] does for enrollment.
+  @HiveField(17)
+  DateTime? suspendedChangedAt;
+
   UserQuestionData({
     required this.questionId,
     this.streak = 0,
@@ -86,6 +102,9 @@ class UserQuestionData extends HiveObject {
     this.fsrsStep,
     this.mapStage = 0,
     this.mapStageMisses = 0,
+    this.lapses = 0,
+    this.suspended = false,
+    this.suspendedChangedAt,
     DateTime? lastReviewed,
     DateTime? nextReview,
   })  : lastReviewed = lastReviewed ?? DateTime.now(),
@@ -106,6 +125,9 @@ class UserQuestionData extends HiveObject {
       fsrsStep: fsrsStep,
       mapStage: mapStage,
       mapStageMisses: mapStageMisses,
+      lapses: lapses,
+      suspended: suspended,
+      suspendedChangedAt: suspendedChangedAt,
       lastReviewed: lastReviewed,
       nextReview: nextReview,
     );
@@ -271,7 +293,10 @@ class UserQuestionData extends HiveObject {
   bool get hasProgress => streak > 0 || intervalSeconds > 0 || hasFsrsState;
 
   bool get isDue =>
-      spacedRepetitionEnabled && !queued && nextReview.isBefore(DateTime.now());
+      spacedRepetitionEnabled &&
+      !queued &&
+      !suspended &&
+      nextReview.isBefore(DateTime.now());
 
   @override
   String toString() {

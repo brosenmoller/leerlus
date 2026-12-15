@@ -2574,4 +2574,117 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsMapBorderMissesDesc =>
       'How many Again answers in a row without borders bring a map question\'s borders back.';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
+  String get srsUndo => 'Undo last answer';
+
+  @override
+  String get srsSuspendCard => 'Suspend card';
+
+  @override
+  String get srsUnsuspendCard => 'Unsuspend card';
+
+  @override
+  String get srsCardSuspended => 'Card suspended';
+
+  @override
+  String get srsCardUnsuspended => 'Card unsuspended';
+
+  @override
+  String get srsEditQuestion => 'Edit question';
+
+  @override
+  String get srsResetLapses => 'Reset lapse count';
+
+  @override
+  String get srsProblemCardsTitle => 'Problem cards';
+
+  @override
+  String get srsProblemCardsEmpty => 'No leeches or suspended cards.';
+
+  @override
+  String get srsLeechesSection => 'Leeches';
+
+  @override
+  String get srsLeechesHint =>
+      'Cards you keep forgetting. Rewording or splitting them usually helps.';
+
+  @override
+  String get srsSuspendedSection => 'Suspended';
+
+  @override
+  String get srsSuspendedHint =>
+      'Never due until you unsuspend them. Their schedule is kept.';
+
+  @override
+  String get srsLeechTag => 'leech';
+
+  @override
+  String srsLapseCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Forgotten $count times',
+      one: 'Forgotten once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsLeechCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count leeches',
+      one: '1 leech',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsSuspendedCount(int count) {
+    return '$count suspended';
+  }
+
+  @override
+  String get settingsLeechThreshold => 'Mark as leech after';
+
+  @override
+  String get settingsLeechThresholdOff => 'Off';
+
+  @override
+  String settingsLeechThresholdValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lapses',
+      one: '1 lapse',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLeechThresholdDesc =>
+      'A card you forget this many times after learning it shows up under Problem cards in the SRS overview.';
+
+  @override
+  String get statsForecastTitle => 'Upcoming reviews';
+
+  @override
+  String statsForecastTomorrow(int count) {
+    return 'Tomorrow: $count';
+  }
+
+  @override
+  String statsForecastWeek(int count) {
+    return 'Next 7 days: $count';
+  }
+
+  @override
+  String statsForecastMonth(int count) {
+    return 'Next 30 days: $count';
+  }
 }

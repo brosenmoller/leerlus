@@ -58,6 +58,7 @@ class SettingsService {
     _kPracticeMapBorders,
     _kMapBorderMode,
     _kMapBorderMisses,
+    _kLeechThreshold,
   };
 
   static const localKeys = {
@@ -408,6 +409,16 @@ class SettingsService {
       (_box.get(_kMapBorderMisses) as int?) ?? defaultMapBorderMisses;
 
   Future<void> setMapBorderMisses(int value) => _set(_kMapBorderMisses, value);
+
+  static const _kLeechThreshold = 'srs_leech_threshold';
+  static const defaultLeechThreshold = 8;
+
+  /// Lapses after which a card counts as a leech (see
+  /// [SrsService.leeches]). `0` turns leech detection off.
+  int get leechThreshold =>
+      (_box.get(_kLeechThreshold) as int?) ?? defaultLeechThreshold;
+
+  Future<void> setLeechThreshold(int value) => _set(_kLeechThreshold, value);
 
   // ── Quick review (bite-size SRS sessions) ────────────────────────────────
 

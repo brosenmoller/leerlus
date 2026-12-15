@@ -84,6 +84,16 @@ abstract class OriginLog<E extends OriginLogEntry> {
     return entry;
   }
 
+  /// Deletes this device's entry [key] (an undone answer). Entries of other
+  /// origins are never removed. The head is deliberately not rewound: a seq
+  /// gap is harmless (export compares against heads, merge is a union), while
+  /// reusing a seq a peer may already hold would make it skip the new entry.
+  /// If a sync ran since the entry was appended, the peer keeps its copy.
+  Future<void> removeOwn(String key) async {
+    if (!key.startsWith('$_origin:')) return;
+    await _b.delete(key);
+  }
+
   /// Entries the holder of [theirHeads] lacks: those past its head for their
   /// origin. An empty map (older peer) gets everything.
   List<Map<String, dynamic>> exportSince(Map<String, int> theirHeads) => [

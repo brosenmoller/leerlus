@@ -40,6 +40,8 @@ class StatisticsScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _SrsQualityCard(svc: svc, l10n: l10n, cs: cs),
               const SizedBox(height: 12),
+              _ForecastCard(l10n: l10n, cs: cs),
+              const SizedBox(height: 12),
               _MemoryCard(l10n: l10n, cs: cs),
               const SizedBox(height: 12),
               _FunFactsCard(svc: svc, l10n: l10n, cs: cs),
@@ -297,11 +299,15 @@ class _BarChartPainter extends CustomPainter {
   final Color todayColor;
   final Color labelColor;
 
+  /// The bar drawn in [todayColor]; null means the last one.
+  final int? highlightIndex;
+
   _BarChartPainter({
     required this.data,
     required this.barColor,
     required this.todayColor,
     required this.labelColor,
+    this.highlightIndex,
   });
 
   @override
@@ -317,7 +323,7 @@ class _BarChartPainter extends CustomPainter {
       final x = slotWidth * i + (slotWidth - barWidth) / 2;
       final y = size.height - barH;
 
-      final isToday = i == data.length - 1;
+      final isToday = i == (highlightIndex ?? data.length - 1);
       final paint = Paint()
         ..color = isToday ? todayColor : barColor.withValues(alpha: 0.55)
         ..style = PaintingStyle.fill;
@@ -516,6 +522,83 @@ class _SrsQualityCard extends StatelessWidget {
                   );
                 }).toList(),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Upcoming reviews ───────────────────────────────────────────
+
+class _ForecastCard extends StatelessWidget {
+  final AppLocalizations l10n;
+  final ColorScheme cs;
+  const _ForecastCard({required this.l10n, required this.cs});
+
+  static const int _chartDays = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final forecast = SrsService().dueForecast(30);
+    final chart = forecast.sublist(0, _chartDays);
+    final locale = Localizations.localeOf(context).toString();
+    final today = DateTime.now();
+    int sum(int from, int to) =>
+        forecast.sublist(from, to).fold(0, (a, b) => a + b);
+    final labelStyle =
+        TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.7));
+
+    return Card(
+      elevation: 0,
+      color: cs.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.statsForecastTitle,
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: cs.onSurface)),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 110,
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _BarChartPainter(
+                  data: chart,
+                  barColor: cs.primary,
+                  todayColor: cs.primary,
+                  labelColor: cs.onSurface,
+                  highlightIndex: 0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: List.generate(_chartDays, (i) {
+                final day = DateTime(today.year, today.month, today.day + i);
+                return Expanded(
+                  child: Text(
+                    DateFormat.d(locale).format(day),
+                    textAlign: TextAlign.center,
+                    style: labelStyle,
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              [
+                l10n.statsForecastTomorrow(forecast[1]),
+                l10n.statsForecastWeek(sum(1, 8)),
+                l10n.statsForecastMonth(sum(1, 30)),
+              ].join(' · '),
+              style: TextStyle(
+                  fontSize: 13, color: cs.onSurface.withValues(alpha: 0.8)),
+            ),
           ],
         ),
       ),

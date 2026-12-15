@@ -248,7 +248,7 @@ class HomeScreen extends StatelessWidget {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => SrsOverviewScreen()),
+                              builder: (_) => SrsOverviewScreen(db: db)),
                         ),
                       ),
                       const SizedBox(height: 10),

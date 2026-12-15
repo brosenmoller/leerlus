@@ -14,6 +14,23 @@ import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 
+/// What [SrsService.undo] needs to take back one answer.
+class SrsUndo {
+  final String questionId;
+
+  /// A copy of the stored entry before the answer; null if there was none.
+  final UserQuestionData? before;
+
+  /// The review log entry the answer appended.
+  final String logKey;
+
+  const SrsUndo({
+    required this.questionId,
+    required this.before,
+    required this.logKey,
+  });
+}
+
 class SrsService {
   static final SrsService _instance = SrsService._internal();
   factory SrsService() => _instance;
@@ -147,7 +164,7 @@ class SrsService {
 
   /// Enrolled cards still waiting in the new-question queue.
   int get queuedCount => _box.values
-      .where((d) => d.spacedRepetitionEnabled && d.queued)
+      .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
       .length;
 
   /// Moves queued never-studied cards into rotation.
@@ -178,6 +195,7 @@ class SrsService {
             .where((d) =>
                 d.spacedRepetitionEnabled &&
                 !d.queued &&
+                !d.suspended &&
                 !d.hasProgress &&
                 !_isExternal(d.questionId))
             .length;
@@ -206,7 +224,7 @@ class SrsService {
   /// once) keep the quiz's own question order.
   List<UserQuestionData> _queueInOrder() {
     final queue = _box.values
-        .where((d) => d.spacedRepetitionEnabled && d.queued)
+        .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
         .toList();
     if (queue.isEmpty) return queue;
 
@@ -315,17 +333,126 @@ class SrsService {
       AnswerType.mapRegion;
 
   /// Update user data after answering a question, and log the answer.
-  Future<void> updateAfterAnswer(QuestionData question, SrsQuality quality) async {
+  /// Returns what [undo] needs to take the answer back.
+  Future<SrsUndo> updateAfterAnswer(
+      QuestionData question, SrsQuality quality) async {
+    final before = _box.get(question.id)?.copy();
     final userData = getUserData(question);
     final priorState = ReviewLogEntry.priorStateOf(userData);
     applyAnswer(userData, quality);
+    if (quality == SrsQuality.again &&
+        priorState == ReviewLogEntry.stateReview) {
+      userData.lapses++;
+    }
     await _box.put(question.id, userData);
-    await ReviewLogService().record(
+    final entry = await ReviewLogService().record(
       questionId: question.id,
       quality: quality,
       priorState: priorState,
       algorithm: SettingsService().srsAlgorithm.name,
     );
+    return SrsUndo(questionId: question.id, before: before, logKey: entry.key);
+  }
+
+  /// Takes back an answer recorded by [updateAfterAnswer]: the card returns
+  /// to exactly its earlier state (or has no SRS data again, if it had none)
+  /// and the answer leaves the review log. Statistics counters are not
+  /// reverted: they only grow, and sync merges them by maximum.
+  Future<void> undo(SrsUndo step) async {
+    final before = step.before;
+    if (before == null) {
+      await _box.delete(step.questionId);
+    } else {
+      await _box.put(step.questionId, before.copy());
+    }
+    await ReviewLogService().removeOwn(step.logKey);
+    enrollmentRevision.value++;
+  }
+
+  // ── Suspend and leeches ───────────────────────────────────────────────────
+
+  /// Suspends or unsuspends [questionId]. A suspended card is never due and
+  /// keeps its schedule, so unsuspending makes it due on its old date.
+  Future<void> setSuspended(String questionId, bool value) async {
+    final data = _box.get(questionId) ??
+        UserQuestionData(
+          questionId: questionId,
+          easeFactor: SettingsService().srsSettings.initialEase,
+        );
+    data.suspended = value;
+    data.suspendedChangedAt = DateTime.now();
+    await _box.put(questionId, data);
+    enrollmentRevision.value++;
+  }
+
+  /// Enrolled, suspended cards whose question still exists, most recently
+  /// suspended first.
+  List<UserQuestionData> suspendedCards() {
+    final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+    return _box.values
+        .where((d) =>
+            d.spacedRepetitionEnabled &&
+            d.suspended &&
+            _questionService.getQuestion(d.questionId) != null)
+        .toList()
+      ..sort((a, b) => (b.suspendedChangedAt ?? epoch)
+          .compareTo(a.suspendedChangedAt ?? epoch));
+  }
+
+  /// Enrolled cards with at least [SettingsService.leechThreshold] lapses,
+  /// most lapses first. Empty when leech detection is off.
+  List<UserQuestionData> leeches() {
+    final threshold = SettingsService().leechThreshold;
+    if (threshold <= 0) return [];
+    return _box.values
+        .where((d) =>
+            d.spacedRepetitionEnabled &&
+            d.lapses >= threshold &&
+            _questionService.getQuestion(d.questionId) != null)
+        .toList()
+      ..sort((a, b) => b.lapses.compareTo(a.lapses));
+  }
+
+  /// Whether [data] counts as a leech under the current threshold.
+  static bool isLeech(UserQuestionData data) {
+    final threshold = SettingsService().leechThreshold;
+    return threshold > 0 && data.lapses >= threshold;
+  }
+
+  /// Clears the lapse count, e.g. after the card was rewritten. Does not touch
+  /// the schedule or [UserQuestionData.lastReviewed], so a sync merge can
+  /// bring the old count back from a peer whose schedule wins.
+  Future<void> resetLapses(String questionId) async {
+    final data = _box.get(questionId);
+    if (data == null) return;
+    data.lapses = 0;
+    await _box.put(questionId, data);
+    enrollmentRevision.value++;
+  }
+
+  // ── Forecast ──────────────────────────────────────────────────────────────
+
+  /// Cards coming due on each of the next [days] calendar days, today first.
+  /// Overdue cards count for today. Only enrolled cards in rotation (not
+  /// queued, not suspended) whose question still exists are counted.
+  List<int> dueForecast(int days, {DateTime? now}) {
+    final counts = List<int>.filled(days, 0);
+    if (days <= 0) return counts;
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    for (final d in _box.values) {
+      if (!d.spacedRepetitionEnabled || d.queued || d.suspended) continue;
+      if (_questionService.getQuestion(d.questionId) == null) continue;
+      final next = d.nextReview.toLocal();
+      final day = DateTime(next.year, next.month, next.day);
+      // Calendar days, not 24-hour spans, so DST changes do not shift a day.
+      final offset = DateTime.utc(day.year, day.month, day.day)
+          .difference(DateTime.utc(today.year, today.month, today.day))
+          .inDays;
+      if (offset >= days) continue;
+      counts[offset < 0 ? 0 : offset]++;
+    }
+    return counts;
   }
 
   /// Shortest wait after grading an external quiz. Again would otherwise
@@ -486,9 +613,30 @@ class SrsService {
     final bool queued =
         existing.queued && incoming.queued && !hasProgress(schedule);
 
+    // Suspension: last-write-wins by its own timestamp, with the same rules
+    // as enrollment above.
+    final DateTime? existingSusp = existing.suspendedChangedAt;
+    final DateTime? incomingSusp = incoming.suspendedChangedAt;
+    final bool suspFromIncoming;
+    if (incomingSusp == null && existingSusp == null) {
+      suspFromIncoming = incomingNewer;
+    } else if (incomingSusp == null) {
+      suspFromIncoming = false;
+    } else if (existingSusp == null) {
+      suspFromIncoming = true;
+    } else {
+      suspFromIncoming = incomingSusp.isAfter(existingSusp);
+    }
+    final bool suspended =
+        suspFromIncoming ? incoming.suspended : existing.suspended;
+    final DateTime? suspendedChangedAt =
+        suspFromIncoming ? incomingSusp : existingSusp;
+
     if (!scheduleFromIncoming &&
         enabled == existing.spacedRepetitionEnabled &&
-        queued == existing.queued) {
+        queued == existing.queued &&
+        suspended == existing.suspended &&
+        suspendedChangedAt == existingSusp) {
       return existing; // nothing the incoming entry brings changes our copy
     }
 
@@ -509,6 +657,10 @@ class SrsService {
       // The border stage of a map card belongs to its schedule too.
       mapStage: schedule.mapStage,
       mapStageMisses: schedule.mapStageMisses,
+      // Lapses are counted by the answers that built this schedule.
+      lapses: schedule.lapses,
+      suspended: suspended,
+      suspendedChangedAt: suspendedChangedAt,
       spacedRepetitionEnabled: enabled,
       enrollmentChangedAt: enrollmentChangedAt,
       queued: queued,

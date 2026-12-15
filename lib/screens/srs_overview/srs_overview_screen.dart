@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/screens/srs_overview/problem_cards_screen.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/screens/quiz_session_screen.dart';
@@ -20,7 +22,10 @@ import 'package:leerlus/widgets/collapsible_app_bar_title.dart';
 enum SrsViewMode { list, folder }
 
 class SrsOverviewScreen extends StatefulWidget {
-  const SrsOverviewScreen({super.key});
+  /// For editing a problem card from [ProblemCardsScreen].
+  final AppDatabase db;
+
+  const SrsOverviewScreen({super.key, required this.db});
 
   @override
   State<SrsOverviewScreen> createState() => _SrsOverviewScreenState();
@@ -65,6 +70,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     final colorScheme = Theme.of(context).colorScheme;
 
     final entries = computeSrsEntries(questionService, srsService);
+    final (leechCount, suspendedCount) = _problemCounts();
 
     // Order is randomized by SrsSessionScreen (see scrambleQuestions), which
     // also keeps chained flashcards apart, so no shuffle is needed here.
@@ -144,6 +150,14 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
               child: _centered(child: _buildQueueRow(colorScheme, l10n)),
             ),
 
+          if (leechCount + suspendedCount > 0)
+            SliverToBoxAdapter(
+              child: _centered(
+                child: _buildProblemRow(
+                    colorScheme, l10n, leechCount, suspendedCount),
+              ),
+            ),
+
           if (entries.isEmpty)
             SliverFillRemaining(
               child: Center(child: Text(l10n.srsNoQuestions)),
@@ -196,6 +210,49 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
             child: Text(l10n.srsReleaseBatch(batch)),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Leeches that are not suspended, and suspended cards (leech or not), as
+  /// [ProblemCardsScreen] lists them.
+  (int, int) _problemCounts() => (
+        srsService.leeches().where((d) => !d.suspended).length,
+        srsService.suspendedCards().length,
+      );
+
+  /// Same quiet style as the queue row: a way in, not a call to action.
+  Widget _buildProblemRow(ColorScheme colorScheme, AppLocalizations l10n,
+      int leeches, int suspended) {
+    final style = Theme.of(context)
+        .textTheme
+        .bodySmall
+        ?.copyWith(color: colorScheme.outline);
+    final parts = [
+      if (leeches > 0) l10n.srsLeechCount(leeches),
+      if (suspended > 0) l10n.srsSuspendedCount(suspended),
+    ];
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+              builder: (_) => ProblemCardsScreen(db: widget.db)),
+        );
+        if (mounted) setState(() {});
+      },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.bug_report_outlined,
+                size: 16, color: colorScheme.outline),
+            const SizedBox(width: 6),
+            Expanded(child: Text(parts.join(' · '), style: style)),
+            Icon(Icons.chevron_right, size: 18, color: colorScheme.outline),
+          ],
+        ),
       ),
     );
   }

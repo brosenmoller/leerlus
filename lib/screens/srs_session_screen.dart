@@ -12,6 +12,28 @@ import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/screens/srs_completion_screen.dart';
 import 'package:leerlus/utils/question_scramble.dart';
 
+/// One undoable step of a session: an answer ([answer] set) or a suspend.
+class _UndoStep {
+  /// The card's position in the session, where undo goes back to.
+  final int index;
+  final String questionId;
+  final SrsUndo? answer;
+
+  /// Whether the answer raised the session's correct count.
+  final bool countedCorrect;
+
+  /// Whether the answer put the card in the lapse carry-over set.
+  final bool addedAgain;
+
+  const _UndoStep({
+    required this.index,
+    required this.questionId,
+    this.answer,
+    this.countedCorrect = false,
+    this.addedAgain = false,
+  });
+}
+
 class SrsSessionScreen extends StatefulWidget {
   final List<QuestionData> questions;
   final String sessionTitle;
@@ -57,11 +79,95 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   /// schedule computed from an already updated card.
   int _handledIndex = -1;
 
-  /// Claims the current question for one answer. False if it already has one.
+  /// Claims the current question for one answer. False if it already has one,
+  /// or while an undo is running.
   bool _claimAnswer() {
-    if (_handledIndex == currentIndex) return false;
+    if (_busy || _handledIndex == currentIndex) return false;
     _handledIndex = currentIndex;
     return true;
+  }
+
+  /// Answers and suspends of this session, newest last, for undo. Skips are
+  /// not steps: undo passes over them and they are offered again. An external
+  /// quiz score cannot be undone, so it clears the stack.
+  final List<_UndoStep> _undoStack = [];
+
+  /// True while an answer, a suspend or an undo writes to Hive, so the two
+  /// can never interleave.
+  bool _busy = false;
+
+  /// Takes back the newest step: the card returns to its earlier state and is
+  /// shown again, unanswered.
+  Future<void> _undo() async {
+    if (_busy || _undoStack.isEmpty) return;
+    _busy = true;
+    try {
+      final step = _undoStack.removeLast();
+      final answer = step.answer;
+      if (answer != null) {
+        await _srsService.undo(answer);
+      } else {
+        await _srsService.setSuspended(step.questionId, false);
+      }
+      if (step.countedCorrect) correctAnswers--;
+      if (step.addedAgain) _againIds.remove(step.questionId);
+      // Cards skipped after this one come round again, so they are no longer
+      // skipped.
+      for (var i = step.index; i < _questions.length; i++) {
+        _skippedIds.remove(_questions[i].id);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      setState(() {
+        currentIndex = step.index;
+        _handledIndex = -1;
+      });
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _hideSnackBar() {
+    if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  Future<void> _suspendCurrent() async {
+    if (!_claimAnswer()) return;
+    final question = _questions[currentIndex];
+    _busy = true;
+    final _UndoStep step;
+    try {
+      await _srsService.setSuspended(question.id, true);
+      step = _UndoStep(index: currentIndex, questionId: question.id);
+      _undoStack.add(step);
+      _skippedIds.add(question.id);
+    } finally {
+      _busy = false;
+    }
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      // A snackbar with an action persists by default; the app-bar undo
+      // covers the suspend after it times out.
+      persist: false,
+      content: Text(l10n.srsCardSuspended),
+      action: SnackBarAction(
+        label: l10n.undo,
+        onPressed: () {
+          // Still in the session with this suspend the newest step: a full
+          // undo, which also brings the card back. Otherwise (the session
+          // ended) just unsuspend it.
+          if (mounted && _undoStack.isNotEmpty && _undoStack.last == step) {
+            _undo();
+          } else {
+            _srsService.setSuspended(question.id, false);
+          }
+        },
+      ),
+    ));
+    _nextQuestion(false, skipped: true);
   }
 
   @override
@@ -131,26 +237,54 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       spacedRepetitionMode: true,
       questionNumber: currentIndex + 1,
       totalQuestions: _questions.length,
+      onUndo: _undoStack.isEmpty ? null : _undo,
+      onSuspend: _suspendCurrent,
       onContinue: (wasCorrect, quality) async {
         if (!_claimAnswer()) return;
         final effective =
             quality ?? (wasCorrect ? null : SrsQuality.again);
-        if (effective != null) {
-          if (effective == SrsQuality.again &&
-              SettingsService().srsAlgorithm == SrsAlgorithm.sm2) {
-            _againIds.add(question.id);
+        _busy = true;
+        try {
+          if (effective != null) {
+            final addedAgain = effective == SrsQuality.again &&
+                SettingsService().srsAlgorithm == SrsAlgorithm.sm2 &&
+                _againIds.add(question.id);
+            await StatisticsService().recordSrsQuality(effective);
+            final answer =
+                await _srsService.updateAfterAnswer(question, effective);
+            _undoStack.add(_UndoStep(
+              index: currentIndex,
+              questionId: question.id,
+              answer: answer,
+              countedCorrect: wasCorrect,
+              addedAgain: addedAgain,
+            ));
+          } else {
+            // Nothing was scheduled, so there is nothing to take back, and
+            // jumping back past it would count it twice.
+            _undoStack.clear();
           }
-          await StatisticsService().recordSrsQuality(effective);
-          await _srsService.updateAfterAnswer(question, effective);
+        } finally {
+          _busy = false;
         }
+        // A newer answer replaces the suspend its snackbar would undo.
+        _hideSnackBar();
         _nextQuestion(wasCorrect);
       },
       onExternalScored: (correct, total) async {
         if (!_claimAnswer()) return;
-        final quality = await _srsService.updateAfterExternalAnswer(
-            question, correct, total);
-        await StatisticsService().recordSrsQuality(quality);
-        _nextQuestion(quality != SrsQuality.again);
+        _busy = true;
+        try {
+          final quality = await _srsService.updateAfterExternalAnswer(
+              question, correct, total);
+          await StatisticsService().recordSrsQuality(quality);
+          // A round score is not undoable; going back past it would score it
+          // twice.
+          _undoStack.clear();
+          _nextQuestion(quality != SrsQuality.again);
+        } finally {
+          _busy = false;
+        }
       },
       onSkip: () {
         if (!_claimAnswer()) return;

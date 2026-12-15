@@ -1,7 +1,9 @@
 ﻿import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:confetti/confetti.dart';
+import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/answer_type.dart';
@@ -37,12 +39,22 @@ class QuestionDisplayScreen extends StatefulWidget {
   final int? questionNumber;
   final int? totalQuestions;
 
+  /// Takes back the session's previous answer (or suspend). Shows an undo
+  /// button in the app bar and binds Ctrl+Z. Null hides both.
+  final VoidCallback? onUndo;
+
+  /// Suspends this card and moves on, offered in the app bar's menu. Null
+  /// hides the menu.
+  final VoidCallback? onSuspend;
+
   const QuestionDisplayScreen({
     super.key,
     required this.question,
     required this.onContinue,
     this.onExternalScored,
     this.onSkip,
+    this.onUndo,
+    this.onSuspend,
     this.spacedRepetitionMode = false,
     this.questionNumber,
     this.totalQuestions,
@@ -104,10 +116,38 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     _confettiController =
         ConfettiController(duration: const Duration(seconds: 1));
     _continueFocusNode = FocusNode();
+    HardwareKeyboard.instance.addHandler(_handleUndoKey);
+  }
+
+  /// Ctrl+Z (Cmd+Z on macOS) runs [QuestionDisplayScreen.onUndo]. A global
+  /// handler rather than a [Shortcuts] ancestor: an ancestor only sees keys
+  /// from a focused descendant, and autofocusing one would steal focus from
+  /// the typed-answer field. Left alone while a text field has focus, so
+  /// Ctrl+Z still undoes typing there.
+  bool _handleUndoKey(KeyEvent event) {
+    final onUndo = widget.onUndo;
+    if (onUndo == null || event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.keyZ) return false;
+    final keyboard = HardwareKeyboard.instance;
+    if (!(keyboard.isControlPressed || keyboard.isMetaPressed) ||
+        keyboard.isShiftPressed ||
+        keyboard.isAltPressed) {
+      return false;
+    }
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused != null &&
+        (focused.widget is EditableText ||
+            focused.findAncestorWidgetOfExactType<EditableText>() != null)) {
+      return false;
+    }
+    onUndo();
+    return true;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleUndoKey);
     _shakeController.dispose();
     _confettiController.dispose();
     _continueFocusNode.dispose();
@@ -321,6 +361,27 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: _buildProgress(context),
+        actions: [
+          if (widget.onUndo != null)
+            IconButton(
+              icon: const Icon(Icons.undo),
+              tooltip: AppLocalizations.of(context).srsUndo,
+              onPressed: widget.onUndo,
+            ),
+          if (widget.onSuspend != null)
+            PopupMenuButton<void>(
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  onTap: widget.onSuspend,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.pause_circle_outline),
+                    title: Text(AppLocalizations.of(context).srsSuspendCard),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       body: Stack(
         children: [

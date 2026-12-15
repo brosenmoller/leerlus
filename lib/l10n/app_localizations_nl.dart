@@ -2590,4 +2590,117 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsMapBorderMissesDesc =>
       'Hoe vaak op rij Opnieuw zonder grenzen de grenzen van een kaartvraag terugbrengt.';
+
+  @override
+  String get undo => 'Ongedaan maken';
+
+  @override
+  String get srsUndo => 'Laatste antwoord ongedaan maken';
+
+  @override
+  String get srsSuspendCard => 'Kaart pauzeren';
+
+  @override
+  String get srsUnsuspendCard => 'Pauze opheffen';
+
+  @override
+  String get srsCardSuspended => 'Kaart gepauzeerd';
+
+  @override
+  String get srsCardUnsuspended => 'Pauze opgeheven';
+
+  @override
+  String get srsEditQuestion => 'Vraag bewerken';
+
+  @override
+  String get srsResetLapses => 'Aantal keer vergeten wissen';
+
+  @override
+  String get srsProblemCardsTitle => 'Probleemkaarten';
+
+  @override
+  String get srsProblemCardsEmpty => 'Geen lastige of gepauzeerde kaarten.';
+
+  @override
+  String get srsLeechesSection => 'Lastige kaarten';
+
+  @override
+  String get srsLeechesHint =>
+      'Kaarten die je steeds vergeet. Herformuleren of opsplitsen helpt meestal.';
+
+  @override
+  String get srsSuspendedSection => 'Gepauzeerd';
+
+  @override
+  String get srsSuspendedHint =>
+      'Nooit aan de beurt tot je de pauze opheft. Hun planning blijft bewaard.';
+
+  @override
+  String get srsLeechTag => 'lastig';
+
+  @override
+  String srsLapseCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count keer vergeten',
+      one: '1 keer vergeten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsLeechCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lastige kaarten',
+      one: '1 lastige kaart',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsSuspendedCount(int count) {
+    return '$count gepauzeerd';
+  }
+
+  @override
+  String get settingsLeechThreshold => 'Lastig na';
+
+  @override
+  String get settingsLeechThresholdOff => 'Uit';
+
+  @override
+  String settingsLeechThresholdValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count keer vergeten',
+      one: '1 keer vergeten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsLeechThresholdDesc =>
+      'Een kaart die je na het leren zo vaak vergeet, verschijnt onder Probleemkaarten in het herhalingsoverzicht.';
+
+  @override
+  String get statsForecastTitle => 'Komende herhalingen';
+
+  @override
+  String statsForecastTomorrow(int count) {
+    return 'Morgen: $count';
+  }
+
+  @override
+  String statsForecastWeek(int count) {
+    return 'Komende 7 dagen: $count';
+  }
+
+  @override
+  String statsForecastMonth(int count) {
+    return 'Komende 30 dagen: $count';
+  }
 }

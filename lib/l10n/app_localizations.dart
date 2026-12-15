@@ -3997,6 +3997,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How many Again answers in a row without borders bring a map question\'s borders back.'**
   String get settingsMapBorderMissesDesc;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
+  /// No description provided for @srsUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo last answer'**
+  String get srsUndo;
+
+  /// No description provided for @srsSuspendCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend card'**
+  String get srsSuspendCard;
+
+  /// No description provided for @srsUnsuspendCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsuspend card'**
+  String get srsUnsuspendCard;
+
+  /// No description provided for @srsCardSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Card suspended'**
+  String get srsCardSuspended;
+
+  /// No description provided for @srsCardUnsuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Card unsuspended'**
+  String get srsCardUnsuspended;
+
+  /// No description provided for @srsEditQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit question'**
+  String get srsEditQuestion;
+
+  /// No description provided for @srsResetLapses.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset lapse count'**
+  String get srsResetLapses;
+
+  /// No description provided for @srsProblemCardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Problem cards'**
+  String get srsProblemCardsTitle;
+
+  /// No description provided for @srsProblemCardsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No leeches or suspended cards.'**
+  String get srsProblemCardsEmpty;
+
+  /// No description provided for @srsLeechesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Leeches'**
+  String get srsLeechesSection;
+
+  /// No description provided for @srsLeechesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards you keep forgetting. Rewording or splitting them usually helps.'**
+  String get srsLeechesHint;
+
+  /// No description provided for @srsSuspendedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspended'**
+  String get srsSuspendedSection;
+
+  /// No description provided for @srsSuspendedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Never due until you unsuspend them. Their schedule is kept.'**
+  String get srsSuspendedHint;
+
+  /// No description provided for @srsLeechTag.
+  ///
+  /// In en, this message translates to:
+  /// **'leech'**
+  String get srsLeechTag;
+
+  /// No description provided for @srsLapseCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Forgotten once} other{Forgotten {count} times}}'**
+  String srsLapseCount(int count);
+
+  /// No description provided for @srsLeechCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 leech} other{{count} leeches}}'**
+  String srsLeechCount(int count);
+
+  /// No description provided for @srsSuspendedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} suspended'**
+  String srsSuspendedCount(int count);
+
+  /// No description provided for @settingsLeechThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as leech after'**
+  String get settingsLeechThreshold;
+
+  /// No description provided for @settingsLeechThresholdOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsLeechThresholdOff;
+
+  /// No description provided for @settingsLeechThresholdValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 lapse} other{{count} lapses}}'**
+  String settingsLeechThresholdValue(int count);
+
+  /// No description provided for @settingsLeechThresholdDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A card you forget this many times after learning it shows up under Problem cards in the SRS overview.'**
+  String get settingsLeechThresholdDesc;
+
+  /// No description provided for @statsForecastTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming reviews'**
+  String get statsForecastTitle;
+
+  /// No description provided for @statsForecastTomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow: {count}'**
+  String statsForecastTomorrow(int count);
+
+  /// No description provided for @statsForecastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 7 days: {count}'**
+  String statsForecastWeek(int count);
+
+  /// No description provided for @statsForecastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 30 days: {count}'**
+  String statsForecastMonth(int count);
 }
 
 class _AppLocalizationsDelegate

@@ -93,7 +93,7 @@ class ReviewLogService extends OriginLog<ReviewLogEntry> {
 
   /// Records an answer to [questionId]. [priorState] is the card's state
   /// before the answer ([ReviewLogEntry.priorStateOf]).
-  Future<void> record({
+  Future<ReviewLogEntry> record({
     required String questionId,
     required SrsQuality quality,
     required int priorState,
