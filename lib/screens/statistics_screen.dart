@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -7,10 +8,12 @@ import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/memory_stats.dart';
+import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
+import 'package:leerlus/utils/stats_buckets.dart';
 
 class StatisticsScreen extends StatelessWidget {
   const StatisticsScreen({super.key});
@@ -33,6 +36,8 @@ class StatisticsScreen extends StatelessWidget {
               _TodayCard(svc: svc, l10n: l10n, cs: cs),
               const SizedBox(height: 12),
               _AllTimeCard(svc: svc, l10n: l10n, cs: cs),
+              const SizedBox(height: 12),
+              _LibraryCard(l10n: l10n, cs: cs),
               const SizedBox(height: 12),
               _ActivityChart(svc: svc, l10n: l10n, cs: cs),
               const SizedBox(height: 12),
@@ -226,9 +231,188 @@ class _AllTimeChips extends StatelessWidget {
   }
 }
 
-// ── 7-Day Activity Chart ───────────────────────────────────────
+// ── Library ───────────────────────────────────────────────────
 
-class _ActivityChart extends StatelessWidget {
+class _LibraryCard extends StatelessWidget {
+  final AppLocalizations l10n;
+  final ColorScheme cs;
+  const _LibraryCard({required this.l10n, required this.cs});
+
+  @override
+  Widget build(BuildContext context) {
+    final enrolled = SrsService().enrolledCount();
+    final total = QuestionService().getAllQuestions().length;
+
+    Widget chip(String label, String value) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: cs.onSurface)),
+              const SizedBox(height: 2),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11, color: cs.onSurface.withValues(alpha: 0.6))),
+            ],
+          ),
+        );
+
+    return Card(
+      elevation: 0,
+      color: cs.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.statsLibrary,
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: cs.onSurface)),
+            const SizedBox(height: 12),
+            Row(children: [
+              chip(l10n.statsEnrolledQuestions, '$enrolled'),
+              chip(l10n.statsTotalQuestions, '$total'),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Chart helpers ─────────────────────────────────────────────
+
+String _rangeLabel(ChartRange r, AppLocalizations l10n) => switch (r) {
+      ChartRange.week => l10n.statsRange7Days,
+      ChartRange.quarter => l10n.statsRange3Months,
+      ChartRange.year => l10n.statsRange1Year,
+      ChartRange.allTime => l10n.statsRangeAllTime,
+    };
+
+/// Card title with the range dropdown at the top right.
+Widget _chartHeader({
+  required String title,
+  required Color color,
+  required ChartRange value,
+  required List<ChartRange> options,
+  required ValueChanged<ChartRange> onChanged,
+  required AppLocalizations l10n,
+}) {
+  return Row(
+    children: [
+      Expanded(
+        child: Text(title,
+            style: TextStyle(
+                fontWeight: FontWeight.bold, fontSize: 16, color: color)),
+      ),
+      DropdownButton<ChartRange>(
+        value: value,
+        isDense: true,
+        // Room between the hover/focus highlight and the text.
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        underline: const SizedBox.shrink(),
+        style: TextStyle(fontSize: 13, color: color),
+        iconEnabledColor: color,
+        borderRadius: BorderRadius.circular(8),
+        items: [
+          for (final r in options)
+            DropdownMenuItem(value: r, child: Text(_rangeLabel(r, l10n))),
+        ],
+        onChanged: (r) {
+          if (r != null) onChanged(r);
+        },
+      ),
+    ],
+  );
+}
+
+/// Bars plus their axis labels; [highlightIndex] is the current bucket.
+class _BucketChart extends StatelessWidget {
+  final ChartBuckets data;
+  final ChartRange range;
+  final Color barColor;
+  final Color todayColor;
+  final Color labelColor;
+  final int highlightIndex;
+  const _BucketChart({
+    required this.data,
+    required this.range,
+    required this.barColor,
+    required this.todayColor,
+    required this.labelColor,
+    required this.highlightIndex,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toString();
+    final format = switch (data.unit) {
+      BucketUnit.day =>
+        range == ChartRange.week ? DateFormat.E(locale) : DateFormat.d(locale),
+      BucketUnit.week => DateFormat.MMMd(locale),
+      BucketUnit.month => DateFormat.MMM(locale),
+      BucketUnit.year => DateFormat.y(locale),
+    };
+    final n = data.buckets.length;
+    final step = (n / 7).ceil();
+    // Count label steps from the highlighted bar so it always has a label.
+    bool labelled(int i) => (i - highlightIndex) % step == 0;
+
+    return Column(
+      children: [
+        SizedBox(
+          height: 110,
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _BarChartPainter(
+              data: data.values,
+              barColor: barColor,
+              todayColor: todayColor,
+              labelColor: labelColor,
+              highlightIndex: highlightIndex,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        LayoutBuilder(builder: (context, constraints) {
+          final slot = constraints.maxWidth / n;
+          return SizedBox(
+            height: 16,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                for (var i = 0; i < n; i++)
+                  if (labelled(i))
+                    Positioned(
+                      left: slot * i + slot / 2 - 40,
+                      width: 80,
+                      child: Text(
+                        format.format(data.buckets[i].start),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: labelColor.withValues(alpha: 0.7)),
+                      ),
+                    ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+}
+
+// ── Activity Chart ────────────────────────────────────────────
+
+class _ActivityChart extends StatefulWidget {
   final StatisticsService svc;
   final AppLocalizations l10n;
   final ColorScheme cs;
@@ -236,15 +420,17 @@ class _ActivityChart extends StatelessWidget {
       {required this.svc, required this.l10n, required this.cs});
 
   @override
-  Widget build(BuildContext context) {
-    final data = svc.getLast7DaysData();
-    final locale = Localizations.localeOf(context).toString();
+  State<_ActivityChart> createState() => _ActivityChartState();
+}
 
-    final today = DateTime.now();
-    final dayLabels = List.generate(7, (i) {
-      final dt = today.subtract(Duration(days: 6 - i));
-      return DateFormat.E(locale).format(dt);
-    });
+class _ActivityChartState extends State<_ActivityChart> {
+  ChartRange _range = ChartRange.week;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = widget.cs;
+    final data =
+        historyBuckets(widget.svc.answeredPerDay(), _range, DateTime.now());
 
     return Card(
       elevation: 0,
@@ -254,37 +440,22 @@ class _ActivityChart extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.statsActivity7Days,
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: cs.onTertiaryContainer)),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 110,
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _BarChartPainter(
-                  data: data.map((d) => d['answered'] ?? 0).toList(),
-                  barColor: cs.tertiary,
-                  todayColor: cs.primary,
-                  labelColor: cs.onTertiaryContainer,
-                ),
-              ),
+            _chartHeader(
+              title: widget.l10n.statsActivity,
+              color: cs.onTertiaryContainer,
+              value: _range,
+              options: ChartRange.values,
+              onChanged: (r) => setState(() => _range = r),
+              l10n: widget.l10n,
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: dayLabels.map((label) {
-                return Expanded(
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onTertiaryContainer.withValues(alpha: 0.7)),
-                  ),
-                );
-              }).toList(),
+            const SizedBox(height: 16),
+            _BucketChart(
+              data: data,
+              range: _range,
+              barColor: cs.tertiary,
+              todayColor: cs.primary,
+              labelColor: cs.onTertiaryContainer,
+              highlightIndex: data.buckets.length - 1,
             ),
           ],
         ),
@@ -345,6 +516,7 @@ class _BarChartPainter extends CustomPainter {
           ),
           textDirection: ui.TextDirection.ltr,
         )..layout();
+        if (tp.width > slotWidth) continue;
         tp.paint(canvas,
             Offset(x + (barWidth - tp.width) / 2, y - tp.height - 2));
       }
@@ -353,7 +525,9 @@ class _BarChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BarChartPainter old) =>
-      old.data != data || old.barColor != barColor;
+      !listEquals(old.data, data) ||
+      old.barColor != barColor ||
+      old.highlightIndex != highlightIndex;
 }
 
 // ── Answer Types ──────────────────────────────────────────────
@@ -531,23 +705,28 @@ class _SrsQualityCard extends StatelessWidget {
 
 // ── Upcoming reviews ───────────────────────────────────────────
 
-class _ForecastCard extends StatelessWidget {
+class _ForecastCard extends StatefulWidget {
   final AppLocalizations l10n;
   final ColorScheme cs;
   const _ForecastCard({required this.l10n, required this.cs});
 
-  static const int _chartDays = 14;
+  @override
+  State<_ForecastCard> createState() => _ForecastCardState();
+}
+
+class _ForecastCardState extends State<_ForecastCard> {
+  ChartRange _range = ChartRange.week;
 
   @override
   Widget build(BuildContext context) {
-    final forecast = SrsService().dueForecast(30);
-    final chart = forecast.sublist(0, _chartDays);
-    final locale = Localizations.localeOf(context).toString();
+    final l10n = widget.l10n;
+    final cs = widget.cs;
     final today = DateTime.now();
+    final forecast =
+        SrsService().dueForecast(max(30, forecastDays(_range, today)));
+    final data = forecastBuckets(forecast, _range, today);
     int sum(int from, int to) =>
         forecast.sublist(from, to).fold(0, (a, b) => a + b);
-    final labelStyle =
-        TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.7));
 
     return Card(
       elevation: 0,
@@ -557,37 +736,26 @@ class _ForecastCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n.statsForecastTitle,
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: cs.onSurface)),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 110,
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _BarChartPainter(
-                  data: chart,
-                  barColor: cs.primary,
-                  todayColor: cs.primary,
-                  labelColor: cs.onSurface,
-                  highlightIndex: 0,
-                ),
-              ),
+            _chartHeader(
+              title: l10n.statsForecastTitle,
+              color: cs.onSurface,
+              value: _range,
+              options: const [
+                ChartRange.week,
+                ChartRange.quarter,
+                ChartRange.year,
+              ],
+              onChanged: (r) => setState(() => _range = r),
+              l10n: l10n,
             ),
-            const SizedBox(height: 6),
-            Row(
-              children: List.generate(_chartDays, (i) {
-                final day = DateTime(today.year, today.month, today.day + i);
-                return Expanded(
-                  child: Text(
-                    DateFormat.d(locale).format(day),
-                    textAlign: TextAlign.center,
-                    style: labelStyle,
-                  ),
-                );
-              }),
+            const SizedBox(height: 16),
+            _BucketChart(
+              data: data,
+              range: _range,
+              barColor: cs.primary,
+              todayColor: cs.primary,
+              labelColor: cs.onSurface,
+              highlightIndex: 0,
             ),
             const SizedBox(height: 12),
             Text(

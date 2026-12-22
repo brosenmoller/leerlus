@@ -265,15 +265,15 @@ class StatisticsService {
     return out;
   }
 
-  // Always returns exactly 7 entries, oldest first.
-  List<Map<String, int>> getLast7DaysData() {
-    final result = <Map<String, int>>[];
-    final today = DateTime.now();
-    for (int i = 6; i >= 0; i--) {
-      final dt = today.subtract(Duration(days: i));
-      result.add(_readDay(_dateKey(dt)));
+  /// Questions answered per calendar day (date-only keys), every day with data.
+  Map<DateTime, int> answeredPerDay() {
+    final out = <DateTime, int>{};
+    for (final k in _allDayKeysSorted()) {
+      final dt = DateTime.tryParse(k.substring('stats_day_'.length));
+      if (dt == null) continue;
+      out[DateTime(dt.year, dt.month, dt.day)] = _readDay(k)[_kAnswered] ?? 0;
     }
-    return result;
+    return out;
   }
 
   Map<String, Map<String, int>> getAnswerTypeCounts() {

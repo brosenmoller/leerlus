@@ -2906,11 +2906,53 @@ abstract class AppLocalizations {
   /// **'Best day'**
   String get statsBestDay;
 
-  /// No description provided for @statsActivity7Days.
+  /// No description provided for @statsActivity.
   ///
   /// In en, this message translates to:
-  /// **'7-Day Activity'**
-  String get statsActivity7Days;
+  /// **'Activity'**
+  String get statsActivity;
+
+  /// No description provided for @statsLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get statsLibrary;
+
+  /// No description provided for @statsEnrolledQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions in SRS'**
+  String get statsEnrolledQuestions;
+
+  /// No description provided for @statsTotalQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Total questions'**
+  String get statsTotalQuestions;
+
+  /// No description provided for @statsRange7Days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get statsRange7Days;
+
+  /// No description provided for @statsRange3Months.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get statsRange3Months;
+
+  /// No description provided for @statsRange1Year.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get statsRange1Year;
+
+  /// No description provided for @statsRangeAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get statsRangeAllTime;
 
   /// No description provided for @statsAnswerTypes.
   ///

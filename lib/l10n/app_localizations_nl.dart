@@ -1900,7 +1900,28 @@ class AppLocalizationsNl extends AppLocalizations {
   String get statsBestDay => 'Beste dag';
 
   @override
-  String get statsActivity7Days => 'Activiteit (7 dagen)';
+  String get statsActivity => 'Activiteit';
+
+  @override
+  String get statsLibrary => 'Bibliotheek';
+
+  @override
+  String get statsEnrolledQuestions => 'Vragen in SRS';
+
+  @override
+  String get statsTotalQuestions => 'Totaal aantal vragen';
+
+  @override
+  String get statsRange7Days => '7 dagen';
+
+  @override
+  String get statsRange3Months => '3 maanden';
+
+  @override
+  String get statsRange1Year => '1 jaar';
+
+  @override
+  String get statsRangeAllTime => 'Alles';
 
   @override
   String get statsAnswerTypes => 'Per antwoordtype';

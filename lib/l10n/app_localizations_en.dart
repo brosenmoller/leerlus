@@ -1890,7 +1890,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statsBestDay => 'Best day';
 
   @override
-  String get statsActivity7Days => '7-Day Activity';
+  String get statsActivity => 'Activity';
+
+  @override
+  String get statsLibrary => 'Library';
+
+  @override
+  String get statsEnrolledQuestions => 'Questions in SRS';
+
+  @override
+  String get statsTotalQuestions => 'Total questions';
+
+  @override
+  String get statsRange7Days => '7 days';
+
+  @override
+  String get statsRange3Months => '3 months';
+
+  @override
+  String get statsRange1Year => '1 year';
+
+  @override
+  String get statsRangeAllTime => 'All time';
 
   @override
   String get statsAnswerTypes => 'By Answer Type';

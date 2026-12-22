@@ -455,6 +455,13 @@ class SrsService {
     return counts;
   }
 
+  /// Enrolled questions that still exist, queued and suspended ones included.
+  int enrolledCount() => _box.values
+      .where((d) =>
+          d.spacedRepetitionEnabled &&
+          _questionService.getQuestion(d.questionId) != null)
+      .length;
+
   /// Shortest wait after grading an external quiz. Again would otherwise
   /// come back in minutes, which makes no sense for a whole round.
   static const Duration externalMinInterval = Duration(days: 1);
