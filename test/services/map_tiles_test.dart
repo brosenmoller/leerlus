@@ -11,6 +11,9 @@ import 'package:leerlus/services/map_tiles.dart';
 /// Tile maths for the online map background, checked against the standard
 /// slippy-map formulas (OpenStreetMap wiki).
 void main() {
+  // watch() registers an app lifecycle listener.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   // Mercator as `.lmap` files store it: radians, y pointing down.
   (double, double) mercator(double lon, double lat) {
     final phi = lat * math.pi / 180;
@@ -58,16 +61,16 @@ void main() {
   group('connection state', () {
     final tiles = MapTiles();
     late Directory dir;
-    late http.Client original;
+    late http.Client Function() original;
 
     setUpAll(() async {
       dir = await Directory.systemTemp.createTemp('map_tiles_test');
       tiles.cacheDir = dir;
-      original = tiles.client;
+      original = tiles.clientFactory;
     });
 
     tearDownAll(() async {
-      tiles.client = original;
+      tiles.clientFactory = original;
       await dir.delete(recursive: true);
     });
 
@@ -76,7 +79,7 @@ void main() {
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
 
     Future<void> answer(Future<http.Response> Function() respond) {
-      tiles.client = MockClient((_) => respond());
+      tiles.clientFactory = () => MockClient((_) => respond());
       return tiles.probe();
     }
 
@@ -94,6 +97,41 @@ void main() {
       expect(tiles.reachable.value, isTrue);
       await answer(() => throw const SocketException('no route'));
       await answer(() async => http.Response.bytes(png, 200));
+      expect(tiles.reachable.value, isTrue);
+    });
+
+    test('a network failure replaces the client', () async {
+      var built = 0;
+      var fail = true;
+      tiles.clientFactory = () {
+        built++;
+        return MockClient((_) async {
+          if (fail) throw const SocketException('stale connection');
+          return http.Response.bytes(png, 200);
+        });
+      };
+      await tiles.probe();
+      expect(tiles.reachable.value, isFalse);
+      expect(built, 1);
+      fail = false;
+      await tiles.probe();
+      expect(built, 2, reason: 'the failed client is not reused');
+      expect(tiles.reachable.value, isTrue);
+    });
+
+    test('opening a map while offline checks at once', () async {
+      await answer(() => throw const SocketException('no route'));
+      expect(tiles.reachable.value, isFalse);
+      var requests = 0;
+      tiles.clientFactory = () => MockClient((_) async {
+            requests++;
+            return http.Response.bytes(png, 200);
+          });
+      tiles.watch();
+      addTearDown(tiles.unwatch);
+      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
+      expect(requests, 1);
       expect(tiles.reachable.value, isTrue);
     });
   });

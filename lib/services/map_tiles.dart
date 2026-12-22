@@ -4,7 +4,9 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -70,7 +72,13 @@ abstract final class TileMath {
 ///
 /// [reachable] turns false when a download fails for lack of a connection, and
 /// the map then draws its offline style. While a map is open ([watch]), one
-/// tile is tried again every [_retryAfter] until the server answers.
+/// tile is tried again every [_retryAfter] until the server answers, and at
+/// once when a map opens or the app returns to the foreground.
+///
+/// A network failure also throws the HTTP client away: on Android its pooled
+/// connections go stale after the app is suspended or the phone switches
+/// networks, and a request on such a client can keep failing until the app
+/// restarts. The next request builds a new one.
 ///
 /// (CARTO's basemaps, used before, now need an API key and answer without one
 /// with a 200 "API key required" watermark image. Such placeholders are
@@ -89,9 +97,33 @@ class MapTiles extends ChangeNotifier {
   // Earlier tile caches to delete: 'voyager' holds CARTO watermark tiles.
   static const _oldCacheFolders = ['voyager'];
 
-  /// Swapped in tests.
+  http.Client Function() _clientFactory = _defaultClient;
+  http.Client? _client;
+
+  http.Client get _http => _client ??= _clientFactory();
+
+  /// Short connect and idle timeouts, so a dead connection fails fast and an
+  /// idle one is not reused after a long suspend.
+  static http.Client _defaultClient() => IOClient(HttpClient()
+    ..connectionTimeout = const Duration(seconds: 10)
+    ..idleTimeout = const Duration(seconds: 10));
+
+  /// Builds the HTTP client (tests). Setting it drops the current client.
   @visibleForTesting
-  http.Client client = http.Client();
+  http.Client Function() get clientFactory => _clientFactory;
+  @visibleForTesting
+  set clientFactory(http.Client Function() factory) {
+    _clientFactory = factory;
+    _dropClient(_client);
+  }
+
+  /// Closes [client] (aborting its connections) and, if it is still the
+  /// current one, lets the next request build a new one.
+  void _dropClient(http.Client? client) {
+    if (client == null) return;
+    if (identical(_client, client)) _client = null;
+    client.close();
+  }
 
   // Insertion order is recency order: a hit is moved to the end.
   final _memory = <TileKey, ui.Image>{};
@@ -110,6 +142,7 @@ class MapTiles extends ChangeNotifier {
   int _watchers = 0;
   Timer? _probeTimer;
   bool _probing = false;
+  AppLifecycleListener? _lifecycle;
 
   /// Points the disk cache at [dir] (tests).
   @visibleForTesting
@@ -119,7 +152,16 @@ class MapTiles extends ChangeNotifier {
   /// checking whether the connection is back. Pair with [unwatch].
   void watch() {
     _watchers++;
+    _lifecycle ??= AppLifecycleListener(onResume: _onResume);
     _updateProbe();
+    if (!reachable.value) unawaited(probe());
+  }
+
+  /// Back from the background: the old connections may be dead, so start
+  /// with a new client, and check at once if the map was offline.
+  void _onResume() {
+    if (_inFlight.isEmpty) _dropClient(_client);
+    if (!reachable.value && _watchers > 0) unawaited(probe());
   }
 
   void unwatch() {
@@ -246,22 +288,20 @@ class MapTiles extends ChangeNotifier {
   Future<Uint8List?> _download(TileKey key) async {
     final url = Uri.parse(
         'https://tile.openstreetmap.org/${key.z}/${key.x}/${key.y}.png');
+    final client = _http;
     final http.Response res;
     try {
       res = await client.get(url, headers: const {
         'User-Agent': 'leerlus/1.0 (personal study app; map quizzes)',
       }).timeout(const Duration(seconds: 15));
-    } on SocketException {
-      _setReachable(false);
-      rethrow;
-    } on TimeoutException {
-      _setReachable(false);
-      rethrow;
-    } on http.ClientException {
-      _setReachable(false);
-      rethrow;
-    } on TlsException {
-      _setReachable(false);
+    } catch (e) {
+      if (e is SocketException ||
+          e is TimeoutException ||
+          e is http.ClientException ||
+          e is TlsException) {
+        _dropClient(client);
+        _setReachable(false);
+      }
       rethrow;
     }
     // Any answer at all means the server is reachable; a 404 is about the tile.
