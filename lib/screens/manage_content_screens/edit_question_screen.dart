@@ -79,6 +79,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   final List<String> _flashcardBackMedia = [];
   // Flashcard picks still at their source path, copied in on save.
   final Set<String> _flashcardPendingSources = {};
+  // No longer editable here (the reversed copy covers that need), only kept
+  // so saving a card that has it set does not silently drop it.
   bool _flashcardRandomizeSides = false;
 
   /// A side's first attachment: the one its `'front'`/`'back'` occlusion
@@ -633,11 +635,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
                   if (_answerType == 'flashcard')
                     FlashcardSection(
-                      randomizeSides: _flashcardRandomizeSides,
-                      onRandomizeChanged: (v) => setState(() {
-                        _flashcardRandomizeSides = v;
-                        _isDirty = true;
-                      }),
+                      onSwapSides: _swapFlashcardSides,
                       frontTextController: _flashcardFrontTextController,
                       backTextController: _flashcardBackTextController,
                       frontFocusNode: _flashcardFrontFocusNode,
@@ -781,6 +779,34 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       ),
     ),
   );
+  }
+
+  /// Swaps a flashcard's front and back: text, attachments and the
+  /// occlusion, which is keyed by side. Pending sources are paths, so they
+  /// stay valid on either side.
+  void _swapFlashcardSides() {
+    setState(() {
+      final frontText = _flashcardFrontTextController.text;
+      _flashcardFrontTextController.text = _flashcardBackTextController.text;
+      _flashcardBackTextController.text = frontText;
+
+      final frontMedia = List.of(_flashcardFrontMedia);
+      _flashcardFrontMedia
+        ..clear()
+        ..addAll(_flashcardBackMedia);
+      _flashcardBackMedia
+        ..clear()
+        ..addAll(frontMedia);
+
+      final occlusion = Map.of(_occlusionDataByImage);
+      final front = occlusion.remove('front');
+      final back = occlusion.remove('back');
+      if (back != null) occlusion['front'] = back;
+      if (front != null) occlusion['back'] = front;
+      _occlusionDataByImage = occlusion;
+
+      _isDirty = true;
+    });
   }
 
   // ── Attachment handling ────────────────────────────────────────────────────

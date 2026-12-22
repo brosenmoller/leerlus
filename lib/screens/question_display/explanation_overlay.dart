@@ -6,7 +6,8 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// Wraps a question screen with a right-edge "?" tab that slides an
+/// Wraps a question screen with a "?" tab low on the right edge (above the
+/// answer controls, so it does not cover the question) that slides an
 /// explanation panel in over everything, the SRS rating panel included.
 ///
 /// The tab rides on the panel's left edge, so it stays visible (and closes the
@@ -38,6 +39,10 @@ class ExplanationOverlay extends StatefulWidget {
   static const double maxPanelWidth = 800;
   static const double tabWidth = 40;
   static const double tabHeight = 56;
+
+  /// Room left below the tab for the tallest bottom control, the SRS rating
+  /// panel (about 160 at normal text size).
+  static const double tabBottomClearance = 180;
 
   @override
   State<ExplanationOverlay> createState() => _ExplanationOverlayState();
@@ -135,6 +140,25 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
       ExplanationOverlay.maxPanelWidth,
     );
 
+    // The tab sits low on the right edge, above the answer controls (the
+    // continue arrow, the flashcard and SRS buttons, the rating panel), so it
+    // does not cover the question. The gap grows with the text size, as those
+    // controls do, but never pushes the tab up behind the app bar.
+    final padding = MediaQuery.paddingOf(context);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final tabBottom = max(
+      0.0,
+      min(
+        padding.bottom +
+            MediaQuery.textScalerOf(context)
+                .scale(ExplanationOverlay.tabBottomClearance),
+        screenHeight -
+            padding.top -
+            kToolbarHeight -
+            ExplanationOverlay.tabHeight,
+      ),
+    );
+
     final dragEnabled = widget.enabled;
 
     return PopScope(
@@ -184,13 +208,16 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
                         width: _panelWidth + ExplanationOverlay.tabWidth,
                         child: Row(
                           children: [
-                            Align(
-                              alignment: const Alignment(0, -0.2),
-                              child: _ExplanationTab(
-                                tooltip: _isOpen
-                                    ? l10n.closeExplanation
-                                    : l10n.showExplanation,
-                                onPressed: _isOpen ? _close : _open,
+                            Padding(
+                              padding: EdgeInsets.only(bottom: tabBottom),
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: _ExplanationTab(
+                                  tooltip: _isOpen
+                                      ? l10n.closeExplanation
+                                      : l10n.showExplanation,
+                                  onPressed: _isOpen ? _close : _open,
+                                ),
                               ),
                             ),
                             Expanded(

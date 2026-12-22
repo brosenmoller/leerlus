@@ -1129,11 +1129,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pleaseDefineClickArea => 'Please define at least one click area';
 
   @override
-  String get flashcardRandomize => 'Randomize front/back sides';
-
-  @override
-  String get flashcardRandomizeSubtitle =>
-      'Each attempt randomly picks which side to show first';
+  String get flashcardSwapSides => 'Swap front and back';
 
   @override
   String get flashcardFrontSide => 'Front side';

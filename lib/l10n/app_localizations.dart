@@ -1766,17 +1766,11 @@ abstract class AppLocalizations {
   /// **'Please define at least one click area'**
   String get pleaseDefineClickArea;
 
-  /// No description provided for @flashcardRandomize.
+  /// No description provided for @flashcardSwapSides.
   ///
   /// In en, this message translates to:
-  /// **'Randomize front/back sides'**
-  String get flashcardRandomize;
-
-  /// No description provided for @flashcardRandomizeSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Each attempt randomly picks which side to show first'**
-  String get flashcardRandomizeSubtitle;
+  /// **'Swap front and back'**
+  String get flashcardSwapSides;
 
   /// No description provided for @flashcardFrontSide.
   ///

@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/question_data.dart';
-import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_question_screen.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
+import 'package:leerlus/utils/edit_question_from_session.dart';
 
 /// Leeches (cards that keep lapsing) and suspended cards, with actions to
 /// fix, park or release them. Opened from the SRS overview.
@@ -40,14 +40,6 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// The quiz [questionId] belongs to (the first, if it is in several).
-  QuizData? _quizOf(String questionId) {
-    for (final quiz in QuestionService().getAllQuizzes()) {
-      if (quiz.questionIds.contains(questionId)) return quiz;
-    }
-    return null;
-  }
-
   static String _promptOf(QuestionData q) {
     final text = q.questionVariants.isNotEmpty ? q.questionVariants.first : '';
     if (text.trim().isNotEmpty) return text;
@@ -59,7 +51,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     switch (action) {
       case _CardAction.edit:
-        final quiz = _quizOf(data.questionId);
+        final quiz = quizOfQuestion(data.questionId);
         final row = await widget.db.getQuestionById(data.questionId);
         if (quiz == null || row == null || !mounted) return;
         await Navigator.push(
@@ -136,7 +128,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
   Widget _buildTile(UserQuestionData data, AppLocalizations l10n) {
     final question = QuestionService().getQuestion(data.questionId);
     if (question == null) return const SizedBox.shrink();
-    final quiz = _quizOf(data.questionId);
+    final quiz = quizOfQuestion(data.questionId);
     final leech = SrsService.isLeech(data);
     final cs = Theme.of(context).colorScheme;
 

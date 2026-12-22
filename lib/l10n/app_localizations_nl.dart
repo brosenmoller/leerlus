@@ -1134,11 +1134,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get pleaseDefineClickArea => 'Definieer minstens één klikgebied';
 
   @override
-  String get flashcardRandomize => 'Voor-/achterkant willekeurig';
-
-  @override
-  String get flashcardRandomizeSubtitle =>
-      'Elke poging kiest willekeurig welke kant als eerste wordt getoond';
+  String get flashcardSwapSides => 'Voor- en achterkant omwisselen';
 
   @override
   String get flashcardFrontSide => 'Voorkant';

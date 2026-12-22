@@ -3,6 +3,7 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart' show SrsAlgorithm;
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
+import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
@@ -10,6 +11,7 @@ import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/screens/question_display/question_display_screen.dart';
 import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/screens/srs_completion_screen.dart';
+import 'package:leerlus/utils/edit_question_from_session.dart';
 import 'package:leerlus/utils/question_scramble.dart';
 
 /// One undoable step of a session: an answer ([answer] set) or a suspend.
@@ -131,6 +133,25 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
+  /// Bumped when the current question is edited, so its display screen is
+  /// rebuilt fresh (unanswered) with the saved version.
+  int _editRevision = 0;
+
+  /// Opens the current question in the editor. After a save it is shown
+  /// again, updated and unanswered; closing the editor changes nothing. Any
+  /// grade is still applied once, but an answer given before the edit has
+  /// already counted in the daily statistics, so answering again counts twice.
+  Future<void> _editCurrent() async {
+    final index = currentIndex;
+    final updated =
+        await editQuestionFromSession(context, _questions[index].id);
+    if (updated == null || !mounted || currentIndex != index) return;
+    setState(() {
+      _questions[index] = updated;
+      _editRevision++;
+    });
+  }
+
   Future<void> _suspendCurrent() async {
     if (!_claimAnswer()) return;
     final question = _questions[currentIndex];
@@ -197,7 +218,12 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
 
       // Lapses first, then whatever else in this scope is still due. Ordering
       // here is only for the pool — takeMostOverdue re-sorts by nextReview.
-      final pool = widget.scopePool ?? widget.questions;
+      // Read back through the cache so a card edited this session continues
+      // in its saved form, not the copy this session was started with.
+      final pool = [
+        for (final q in widget.scopePool ?? widget.questions)
+          QuestionService().getQuestion(q.id) ?? q,
+      ];
       final lapsed =
           _questions.where((q) => _againIds.contains(q.id)).toList();
       final stillDue = _srsService
@@ -232,13 +258,14 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     final question = _questions[currentIndex];
 
     return QuestionDisplayScreen(
-      key: ValueKey(currentIndex),
+      key: ValueKey((currentIndex, _editRevision)),
       question: question,
       spacedRepetitionMode: true,
       questionNumber: currentIndex + 1,
       totalQuestions: _questions.length,
       onUndo: _undoStack.isEmpty ? null : _undo,
       onSuspend: _suspendCurrent,
+      onEdit: _editCurrent,
       onContinue: (wasCorrect, quality) async {
         if (!_claimAnswer()) return;
         final effective =

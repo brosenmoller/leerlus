@@ -47,6 +47,11 @@ class QuestionDisplayScreen extends StatefulWidget {
   /// hides the menu.
   final VoidCallback? onSuspend;
 
+  /// Opens this question in the editor, offered in the app bar's menu. The
+  /// session rebuilds the screen with the updated question after a save.
+  /// Null leaves the item out.
+  final VoidCallback? onEdit;
+
   const QuestionDisplayScreen({
     super.key,
     required this.question,
@@ -55,6 +60,7 @@ class QuestionDisplayScreen extends StatefulWidget {
     this.onSkip,
     this.onUndo,
     this.onSuspend,
+    this.onEdit,
     this.spacedRepetitionMode = false,
     this.questionNumber,
     this.totalQuestions,
@@ -362,23 +368,38 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
         ),
         title: _buildProgress(context),
         actions: [
-          if (widget.onUndo != null)
-            IconButton(
-              icon: const Icon(Icons.undo),
-              tooltip: AppLocalizations.of(context).srsUndo,
-              onPressed: widget.onUndo,
-            ),
-          if (widget.onSuspend != null)
+          if (widget.onUndo != null ||
+              widget.onSuspend != null ||
+              widget.onEdit != null)
             PopupMenuButton<void>(
               itemBuilder: (context) => [
-                PopupMenuItem(
-                  onTap: widget.onSuspend,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.pause_circle_outline),
-                    title: Text(AppLocalizations.of(context).srsSuspendCard),
+                if (widget.onUndo != null)
+                  PopupMenuItem(
+                    onTap: widget.onUndo,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.undo),
+                      title: Text(AppLocalizations.of(context).srsUndo),
+                    ),
                   ),
-                ),
+                if (widget.onEdit != null)
+                  PopupMenuItem(
+                    onTap: widget.onEdit,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.edit),
+                      title: Text(AppLocalizations.of(context).edit),
+                    ),
+                  ),
+                if (widget.onSuspend != null)
+                  PopupMenuItem(
+                    onTap: widget.onSuspend,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.pause_circle_outline),
+                      title: Text(AppLocalizations.of(context).srsSuspendCard),
+                    ),
+                  ),
               ],
             ),
         ],

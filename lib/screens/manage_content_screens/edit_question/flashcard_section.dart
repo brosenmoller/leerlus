@@ -4,8 +4,8 @@ import 'package:leerlus/models/media_kind.dart';
 import 'flashcard_side_editor.dart';
 
 class FlashcardSection extends StatelessWidget {
-  final bool randomizeSides;
-  final ValueChanged<bool> onRandomizeChanged;
+  /// Swaps the front and back (text, attachments and occlusion).
+  final VoidCallback onSwapSides;
   final TextEditingController frontTextController;
   final TextEditingController backTextController;
   final FocusNode? frontFocusNode;
@@ -19,8 +19,7 @@ class FlashcardSection extends StatelessWidget {
 
   const FlashcardSection({
     super.key,
-    required this.randomizeSides,
-    required this.onRandomizeChanged,
+    required this.onSwapSides,
     required this.frontTextController,
     required this.backTextController,
     this.frontFocusNode,
@@ -48,7 +47,23 @@ class FlashcardSection extends StatelessWidget {
           onAttach: onAttachFront,
           onRemove: onRemoveFront,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
+        // A row of its own between the sides. Same width as the clip buttons
+        // and right-aligned like them, so it sits between the two in their
+        // column.
+        Align(
+          alignment: Alignment.centerRight,
+          child: IconButton(
+            onPressed: onSwapSides,
+            tooltip: l10n.flashcardSwapSides,
+            icon: const Icon(Icons.swap_vert),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(
+                minWidth: 48, maxWidth: 48, minHeight: 32, maxHeight: 32),
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+        const SizedBox(height: 4),
         FlashcardSideEditor(
           headerLabel: l10n.flashcardBackSide,
           textOptionalLabel: l10n.flashcardBackTextOptional,
@@ -57,14 +72,6 @@ class FlashcardSection extends StatelessWidget {
           media: backMedia,
           onAttach: onAttachBack,
           onRemove: onRemoveBack,
-        ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.flashcardRandomize),
-          subtitle: Text(l10n.flashcardRandomizeSubtitle),
-          value: randomizeSides,
-          onChanged: onRandomizeChanged,
         ),
         const SizedBox(height: 8),
       ],

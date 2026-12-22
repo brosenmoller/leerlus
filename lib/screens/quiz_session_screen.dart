@@ -10,6 +10,7 @@ import 'package:leerlus/screens/question_display/question_display_screen.dart';
 import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/screens/quiz_completion_screen.dart';
+import 'package:leerlus/utils/edit_question_from_session.dart';
 
 class QuizSessionScreen extends StatefulWidget {
   final QuizData? quizData;
@@ -39,6 +40,26 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   int correctAnswers = 0;
   int totalQuestions = 0;
   int skipped = 0;
+
+  /// Bumped when the current question is edited, so its display screen is
+  /// rebuilt fresh (unanswered) with the saved version.
+  int _editRevision = 0;
+
+  /// Opens the current question in the editor. After a save it is shown
+  /// again, updated and unanswered; closing the editor changes nothing. An
+  /// answer given before the edit has already counted in the daily
+  /// statistics, so answering again counts it twice.
+  Future<void> _editCurrent() async {
+    final index = currentIndex;
+    final updated = await editQuestionFromSession(
+        context, questions[index].id,
+        quizId: widget.quizData?.id);
+    if (updated == null || !mounted || currentIndex != index) return;
+    setState(() {
+      questions[index] = updated;
+      _editRevision++;
+    });
+  }
 
   @override
   void initState() {
@@ -101,11 +122,12 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
     }
 
     return QuestionDisplayScreen(
-      key: ValueKey(currentIndex),
+      key: ValueKey((currentIndex, _editRevision)),
       question: questions[currentIndex],
       spacedRepetitionMode: false,
       questionNumber: currentIndex + 1,
       totalQuestions: totalQuestions,
+      onEdit: _editCurrent,
       onContinue: (wasCorrect, _) {
         _nextQuestion(wasCorrect);
       },
