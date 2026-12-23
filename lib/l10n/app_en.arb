@@ -871,8 +871,6 @@
       "count": { "type": "int" }
     }
   },
-  "settingsAnimations": "Animations",
-  "settingsAnimationsSubtitle": "Show confetti and other visual effects",
   "settingsSessionProgress": "Session progress",
   "settingsSessionProgressSubtitle": "How progress through a session is shown",
   "settingsSessionProgressBar": "Bar",
@@ -1285,5 +1283,100 @@
   "statsForecastWeek": "Next 7 days: {count}",
   "@statsForecastWeek": {"placeholders": {"count": {"type": "int"}}},
   "statsForecastMonth": "Next 30 days: {count}",
-  "@statsForecastMonth": {"placeholders": {"count": {"type": "int"}}}
+  "@statsForecastMonth": {"placeholders": {"count": {"type": "int"}}},
+  "settingsEffects": "Effects",
+  "effectsOff": "Off",
+  "effectsSubtle": "Subtle",
+  "effectsLively": "Lively",
+  "effectsFull": "Full",
+  "effectsOffDesc": "No animations; screens switch instantly",
+  "effectsSubtleDesc": "Confetti on a correct answer and smooth transitions",
+  "effectsLivelyDesc": "Adds a combo meter and highlights after a session",
+  "effectsFullDesc": "Adds lightning at big combos, encouraging messages and vibration",
+  "effectsInfoTitle": "Effect levels",
+  "effectsInfoCumulative": "Each level includes everything from the one above it.",
+  "comboSemantics": "{count} correct in a row",
+  "@comboSemantics": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageCombo1": "{count} in a row!",
+  "@encourageCombo1": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageCombo2": "On fire! {count} correct in a row",
+  "@encourageCombo2": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageCombo3": "Combo x{count}, keep it going!",
+  "@encourageCombo3": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageCombo4": "Unstoppable: {count} straight!",
+  "@encourageCombo4": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageComeback1": "Nice recovery!",
+  "encourageComeback2": "Back on track!",
+  "encourageComeback3": "That's the spirit!",
+  "encourageHalfway1": "Halfway there!",
+  "encourageHalfway2": "Half done, you've got this!",
+  "encourageSteady1": "{count} done, keep going!",
+  "@encourageSteady1": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageSteady2": "{count} answered. Great focus!",
+  "@encourageSteady2": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "encourageOneMore1": "One more to go!",
+  "encourageOneMore2": "Last one coming up!",
+  "sessionHighlightsTitle": "Highlights",
+  "highlightPerfect": "No mistakes",
+  "highlightNewBestCombo": "New best combo: {count}",
+  "@highlightNewBestCombo": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "highlightCombo": "Combo x{count}",
+  "@highlightCombo": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "highlightNewLearned": "{count, plural, =1{1 new card learned} other{{count} new cards learned}}",
+  "@highlightNewLearned": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "highlightPromoted": "{count, plural, =1{1 card promoted} other{{count} cards promoted}}",
+  "@highlightPromoted": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "highlightRestingLong": "{count, plural, =1{1 card resting for a month or more} other{{count} cards resting for a month or more}}",
+  "@highlightRestingLong": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "highlightComeback": "Comeback",
+  "highlightSpeedy": "Quick thinker",
+  "highlightMarathon": "Marathon: {count} answers",
+  "@highlightMarathon": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "funFactFastest": "Your fastest answer took {seconds} s",
+  "@funFactFastest": {
+    "placeholders": { "seconds": { "type": "String" } }
+  },
+  "funFactAllTime": "That makes {count} answers all time",
+  "@funFactAllTime": {
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "funFactAboveAverage": "{mine}% correct, above your recent average of {average}%",
+  "@funFactAboveAverage": {
+    "placeholders": { "mine": { "type": "int" }, "average": { "type": "int" } }
+  },
+  "funFactStudyTime": "{count, plural, =1{You studied for 1 minute} other{You studied for {count} minutes}}",
+  "@funFactStudyTime": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "funFactBestComboEver": "Best combo this session: {session}. Your record: {best}",
+  "@funFactBestComboEver": {
+    "placeholders": { "session": { "type": "int" }, "best": { "type": "int" } }
+  },
+  "statsBestCombo": "Best combo"
 }

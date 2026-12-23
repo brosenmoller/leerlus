@@ -1733,13 +1733,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsAnimations => 'Animations';
-
-  @override
-  String get settingsAnimationsSubtitle =>
-      'Show confetti and other visual effects';
-
-  @override
   String get settingsSessionProgress => 'Session progress';
 
   @override
@@ -2716,4 +2709,191 @@ class AppLocalizationsEn extends AppLocalizations {
   String statsForecastMonth(int count) {
     return 'Next 30 days: $count';
   }
+
+  @override
+  String get settingsEffects => 'Effects';
+
+  @override
+  String get effectsOff => 'Off';
+
+  @override
+  String get effectsSubtle => 'Subtle';
+
+  @override
+  String get effectsLively => 'Lively';
+
+  @override
+  String get effectsFull => 'Full';
+
+  @override
+  String get effectsOffDesc => 'No animations; screens switch instantly';
+
+  @override
+  String get effectsSubtleDesc =>
+      'Confetti on a correct answer and smooth transitions';
+
+  @override
+  String get effectsLivelyDesc =>
+      'Adds a combo meter and highlights after a session';
+
+  @override
+  String get effectsFullDesc =>
+      'Adds lightning at big combos, encouraging messages and vibration';
+
+  @override
+  String get effectsInfoTitle => 'Effect levels';
+
+  @override
+  String get effectsInfoCumulative =>
+      'Each level includes everything from the one above it.';
+
+  @override
+  String comboSemantics(int count) {
+    return '$count correct in a row';
+  }
+
+  @override
+  String encourageCombo1(int count) {
+    return '$count in a row!';
+  }
+
+  @override
+  String encourageCombo2(int count) {
+    return 'On fire! $count correct in a row';
+  }
+
+  @override
+  String encourageCombo3(int count) {
+    return 'Combo x$count, keep it going!';
+  }
+
+  @override
+  String encourageCombo4(int count) {
+    return 'Unstoppable: $count straight!';
+  }
+
+  @override
+  String get encourageComeback1 => 'Nice recovery!';
+
+  @override
+  String get encourageComeback2 => 'Back on track!';
+
+  @override
+  String get encourageComeback3 => 'That\'s the spirit!';
+
+  @override
+  String get encourageHalfway1 => 'Halfway there!';
+
+  @override
+  String get encourageHalfway2 => 'Half done, you\'ve got this!';
+
+  @override
+  String encourageSteady1(int count) {
+    return '$count done, keep going!';
+  }
+
+  @override
+  String encourageSteady2(int count) {
+    return '$count answered. Great focus!';
+  }
+
+  @override
+  String get encourageOneMore1 => 'One more to go!';
+
+  @override
+  String get encourageOneMore2 => 'Last one coming up!';
+
+  @override
+  String get sessionHighlightsTitle => 'Highlights';
+
+  @override
+  String get highlightPerfect => 'No mistakes';
+
+  @override
+  String highlightNewBestCombo(int count) {
+    return 'New best combo: $count';
+  }
+
+  @override
+  String highlightCombo(int count) {
+    return 'Combo x$count';
+  }
+
+  @override
+  String highlightNewLearned(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new cards learned',
+      one: '1 new card learned',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String highlightPromoted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards promoted',
+      one: '1 card promoted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String highlightRestingLong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards resting for a month or more',
+      one: '1 card resting for a month or more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get highlightComeback => 'Comeback';
+
+  @override
+  String get highlightSpeedy => 'Quick thinker';
+
+  @override
+  String highlightMarathon(int count) {
+    return 'Marathon: $count answers';
+  }
+
+  @override
+  String funFactFastest(String seconds) {
+    return 'Your fastest answer took $seconds s';
+  }
+
+  @override
+  String funFactAllTime(String count) {
+    return 'That makes $count answers all time';
+  }
+
+  @override
+  String funFactAboveAverage(int mine, int average) {
+    return '$mine% correct, above your recent average of $average%';
+  }
+
+  @override
+  String funFactStudyTime(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You studied for $count minutes',
+      one: 'You studied for 1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String funFactBestComboEver(int session, int best) {
+    return 'Best combo this session: $session. Your record: $best';
+  }
+
+  @override
+  String get statsBestCombo => 'Best combo';
 }

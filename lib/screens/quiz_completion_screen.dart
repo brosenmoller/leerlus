@@ -6,6 +6,8 @@ import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/screens/home_screen.dart';
 import 'package:leerlus/screens/quiz_session_screen.dart';
 import 'package:leerlus/services/streak_service.dart';
+import 'package:leerlus/utils/session_highlights.dart';
+import 'package:leerlus/widgets/session_highlights_card.dart';
 import 'package:leerlus/widgets/streak_banner.dart';
 
 class QuizCompletionScreen extends StatelessWidget {
@@ -16,6 +18,9 @@ class QuizCompletionScreen extends StatelessWidget {
   final QuizData? quizData;
   final StreakEvent? streakEvent;
 
+  /// What the session achieved, for the highlights. Null shows none.
+  final SessionSummary? summary;
+
   const QuizCompletionScreen({
     super.key,
     required this.quizName,
@@ -23,17 +28,17 @@ class QuizCompletionScreen extends StatelessWidget {
     required this.totalQuestions,
     this.quizData,
     this.streakEvent,
+    this.summary,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // Zero when every question was skipped.
-    final percentage = totalQuestions == 0
-        ? '0.0'
-        : ((correctAnswers / totalQuestions) * 100).toStringAsFixed(1);
+    final percentage =
+        totalQuestions == 0 ? 0.0 : (correctAnswers / totalQuestions) * 100;
 
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         title: Text(l10n.quizCompleted),
         centerTitle: true,
@@ -67,8 +72,9 @@ class QuizCompletionScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  Text(
-                    '$correctAnswers / $totalQuestions',
+                  CountUpText(
+                    value: correctAnswers,
+                    format: (n) => '$n / $totalQuestions',
                     style: const TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.bold,
@@ -76,12 +82,17 @@ class QuizCompletionScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    '$percentage%',
+                  // Counted in tenths of a percent, so the count-up keeps
+                  // the one decimal.
+                  CountUpText(
+                    value: (percentage * 10).round(),
+                    format: (n) => '${(n / 10).toStringAsFixed(1)}%',
                     style: const TextStyle(fontSize: 22),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 24),
+                  if (summary != null) SessionHighlightsCard(summary: summary!),
+                  const SizedBox(height: 16),
                   // The buttons share one narrow width rather than the
                   // full column, which looks stretched on wide screens.
                   Center(
@@ -133,5 +144,6 @@ class QuizCompletionScreen extends StatelessWidget {
         ),
       ),
     );
+    return Stack(children: [page, SessionCelebration(summary: summary)]);
   }
 }

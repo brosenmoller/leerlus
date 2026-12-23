@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
+import 'package:leerlus/models/effects_level.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/session_progress_style.dart';
@@ -17,6 +18,7 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 import 'package:leerlus/utils/language_data.dart';
+import 'package:leerlus/widgets/effects/effects.dart';
 import 'package:leerlus/widgets/settings_slider_row.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -42,7 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TimeOfDay _notifTime;
   late bool _notifsSound;
   late bool _notifsVibration;
-  late bool _animationsEnabled;
+  late EffectsLevel _effectsLevel;
   late bool _mapOnline;
   late MapBorderMode _mapBorderMode;
   late int _mapBorderMisses;
@@ -72,7 +74,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _notifTime = TimeOfDay(hour: _streak.notifsHour, minute: _streak.notifsMinute);
     _notifsSound = _streak.notifsSound;
     _notifsVibration = _streak.notifsVibration;
-    _animationsEnabled = _settings.animationsEnabled;
+    _effectsLevel = _settings.effectsLevel;
     _mapOnline = _settings.mapOnline;
     _mapBorderMode = _settings.mapBorderMode;
     _mapBorderMisses = _settings.mapBorderMisses;
@@ -162,6 +164,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await _settings.setSrsAlgorithm(algorithm);
     if (mounted) setState(() => _algorithm = algorithm);
+  }
+
+  /// Lists every effects level by name with what it adds.
+  void _showEffectsInfo(AppLocalizations l10n) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.effectsInfoTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final level in EffectsLevel.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text.rich(TextSpan(children: [
+                    TextSpan(
+                      text: '${effectsLevelName(level, l10n)}: ',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    TextSpan(text: effectsLevelDescription(level, l10n)),
+                  ])),
+                ),
+              Text(l10n.effectsInfoCumulative,
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(MaterialLocalizations.of(context).okButtonLabel),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _algorithmPicker(AppLocalizations l10n) {
@@ -737,18 +776,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Animations ───────────────────────────────────────
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.settingsAnimations),
-                  subtitle: Text(l10n.settingsAnimationsSubtitle),
-                  value: _animationsEnabled,
-                  onChanged: (v) async {
-                    await _settings.setAnimationsEnabled(v);
-                    setState(() => _animationsEnabled = v);
+                // ── Effects ──────────────────────────────────────────
+                DropdownButtonFormField<EffectsLevel>(
+                  initialValue: _effectsLevel,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsEffects,
+                    helperText: effectsLevelDescription(_effectsLevel, l10n),
+                    helperMaxLines: 2,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.info_outline, size: 20),
+                      tooltip: l10n.effectsInfoTitle,
+                      onPressed: () => _showEffectsInfo(l10n),
+                    ),
+                  ),
+                  items: [
+                    for (final level in EffectsLevel.values)
+                      DropdownMenuItem(
+                        value: level,
+                        child: Text(effectsLevelName(level, l10n)),
+                      ),
+                  ],
+                  onChanged: (level) async {
+                    if (level == null) return;
+                    await _settings.setEffectsLevel(level);
+                    if (mounted) setState(() => _effectsLevel = level);
                   },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
 
                 // ── Session progress indicator ────────────────────────
                 DropdownButtonFormField<SessionProgressStyle>(

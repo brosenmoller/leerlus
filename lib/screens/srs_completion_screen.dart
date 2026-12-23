@@ -10,6 +10,8 @@ import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/streak_service.dart';
+import 'package:leerlus/utils/session_highlights.dart';
+import 'package:leerlus/widgets/session_highlights_card.dart';
 import 'package:leerlus/widgets/streak_banner.dart';
 
 enum _SrsCompletionView { list, folder }
@@ -27,6 +29,9 @@ class SrsCompletionScreen extends StatefulWidget {
   /// [SrsSessionScreen.scopePool] so batches chain indefinitely.
   final List<QuestionData> continueScope;
 
+  /// What the session achieved, for the highlights. Null shows none.
+  final SessionSummary? summary;
+
   const SrsCompletionScreen({
     super.key,
     required this.completedQuizTitle,
@@ -34,6 +39,7 @@ class SrsCompletionScreen extends StatefulWidget {
     this.streakEvent,
     this.continuePool = const [],
     this.continueScope = const [],
+    this.summary,
   });
 
   @override
@@ -57,7 +63,7 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final dueEntries = _dueEntries();
 
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         title: Text(l10n.srsSessionComplete),
         centerTitle: true,
@@ -82,12 +88,15 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
-              Text(
-                l10n.srsQuestionsReviewed(widget.reviewedCount),
+              CountUpText(
+                value: widget.reviewedCount,
+                format: l10n.srsQuestionsReviewed,
                 style: Theme.of(context).textTheme.bodyLarge,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
+              if (widget.summary != null)
+                SessionHighlightsCard(summary: widget.summary!),
               if (widget.streakEvent != null)
                 StreakBanner(event: widget.streakEvent!),
               const SizedBox(height: 16),
@@ -162,6 +171,9 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
           ),
         ),
       ),
+    );
+    return Stack(
+      children: [page, SessionCelebration(summary: widget.summary)],
     );
   }
 

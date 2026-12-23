@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/map_border_mode.dart';
+import 'package:leerlus/models/effects_level.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
@@ -47,6 +48,7 @@ class SettingsService {
     _kEasyStartDays,
     _kDefaultQuizLang,
     _kAnimationsEnabled,
+    _kEffectsLevel,
     _kTypoTolerance,
     _kSrsBatchSize,
     _kNewCardLimit,
@@ -364,13 +366,33 @@ class SettingsService {
 
   // ── Animations ───────────────────────────────────────────────────────────
 
+  // The on/off switch older builds have; still written beside the level so a
+  // peer on such a build keeps a matching on/off after a sync.
   static const _kAnimationsEnabled = 'animations_enabled';
+  static const _kEffectsLevel = 'effects_level';
 
-  bool get animationsEnabled =>
-      (_box.get(_kAnimationsEnabled) as bool?) ?? true;
+  /// Stored by enum name. Without one (an install from before the levels, or
+  /// a change synced from an older peer) the old switch decides: off stays
+  /// off, on is [EffectsLevel.subtle], which is what it used to show.
+  EffectsLevel get effectsLevel {
+    final name = _box.get(_kEffectsLevel) as String?;
+    final legacyOn = (_box.get(_kAnimationsEnabled) as bool?) ?? true;
+    final stored = EffectsLevel.values.where((l) => l.name == name).firstOrNull;
+    if (stored == null) return legacyOn ? EffectsLevel.subtle : EffectsLevel.off;
+    // An older peer only knows the switch: its "off" beats our level, and its
+    // "on" brings back a level it cannot see when ours was off.
+    if (!legacyOn) return EffectsLevel.off;
+    if (stored == EffectsLevel.off) return EffectsLevel.subtle;
+    return stored;
+  }
 
-  Future<void> setAnimationsEnabled(bool value) =>
-      _set(_kAnimationsEnabled, value);
+  Future<void> setEffectsLevel(EffectsLevel level) async {
+    await _set(_kEffectsLevel, level.name);
+    await _set(_kAnimationsEnabled, level != EffectsLevel.off);
+  }
+
+  /// Whether any motion is shown at all (everything but [EffectsLevel.off]).
+  bool get animationsEnabled => effectsLevel != EffectsLevel.off;
 
   // ── Typo tolerance ───────────────────────────────────────────────────────
 

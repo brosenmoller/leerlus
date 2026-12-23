@@ -2,6 +2,7 @@
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/fsrs_settings.dart' show SrsAlgorithm;
 import 'package:leerlus/models/question_data.dart';
+import 'package:leerlus/models/session_tracker.dart';
 import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -13,6 +14,8 @@ import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/screens/srs_completion_screen.dart';
 import 'package:leerlus/utils/edit_question_from_session.dart';
 import 'package:leerlus/utils/question_scramble.dart';
+import 'package:leerlus/widgets/effects/session_effects_layer.dart';
+import 'package:leerlus/widgets/session_highlights_card.dart';
 
 /// One undoable step of a session: an answer ([answer] set) or a suspend.
 class _UndoStep {
@@ -27,9 +30,13 @@ class _UndoStep {
   /// Whether the answer put the card in the lapse carry-over set.
   final bool addedAgain;
 
+  /// The session's combo and counts before this step.
+  final SessionTracker tracker;
+
   const _UndoStep({
     required this.index,
     required this.questionId,
+    required this.tracker,
     this.answer,
     this.countedCorrect = false,
     this.addedAgain = false,
@@ -62,6 +69,14 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   late final List<QuestionData> _questions;
   int currentIndex = 0;
   int correctAnswers = 0;
+
+  /// Combo, answer times and card transitions, for the effects and the end
+  /// screen's highlights.
+  late final SessionTracker _tracker;
+  final _effectsKey = GlobalKey<SessionEffectsLayerState>();
+
+  /// How long the current question took, from its reveal.
+  Duration? _answerTime;
 
   /// Questions answered "Again" this session. They are force-carried into the
   /// continue pool: a lapsed card is only due again after a short relearn step
@@ -112,6 +127,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
         await _srsService.setSuspended(step.questionId, false);
       }
       if (step.countedCorrect) correctAnswers--;
+      _tracker.restore(step.tracker);
       if (step.addedAgain) _againIds.remove(step.questionId);
       // Cards skipped after this one come round again, so they are no longer
       // skipped.
@@ -159,7 +175,10 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     final _UndoStep step;
     try {
       await _srsService.setSuspended(question.id, true);
-      step = _UndoStep(index: currentIndex, questionId: question.id);
+      step = _UndoStep(
+          index: currentIndex,
+          questionId: question.id,
+          tracker: _tracker.copy());
       _undoStack.add(step);
       _skippedIds.add(question.id);
     } finally {
@@ -200,6 +219,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     // chained flashcards (one card's answer being the next card's prompt)
     // from landing back-to-back.
     _questions = scrambleQuestions(widget.questions);
+    _tracker = SessionTracker(total: _questions.length);
   }
 
   void _nextQuestion(bool wasCorrect, {bool skipped = false}) async {
@@ -214,6 +234,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       if (answered > 0 && correctAnswers == answered) {
         await StatisticsService().recordPerfectSession();
       }
+      final summary = await finishSessionSummary(_tracker);
       if (!mounted) return;
 
       // Lapses first, then whatever else in this scope is still due. Ordering
@@ -239,6 +260,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
             streakEvent: streakEvent,
             continuePool: [...lapsed, ...stillDue],
             continueScope: pool,
+            summary: summary,
           ),
         ),
       );
@@ -257,7 +279,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
 
     final question = _questions[currentIndex];
 
-    return QuestionDisplayScreen(
+    final display = QuestionDisplayScreen(
       key: ValueKey((currentIndex, _editRevision)),
       question: question,
       spacedRepetitionMode: true,
@@ -266,12 +288,20 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       onUndo: _undoStack.isEmpty ? null : _undo,
       onSuspend: _suspendCurrent,
       onEdit: _editCurrent,
+      combo: _tracker.combo,
+      onRevealed: (correct, elapsed) {
+        _answerTime = elapsed;
+        final feedback = _tracker.preview(correct);
+        _effectsKey.currentState?.celebrate(feedback);
+        return feedback;
+      },
       onContinue: (wasCorrect, quality) async {
         if (!_claimAnswer()) return;
         final effective =
             quality ?? (wasCorrect ? null : SrsQuality.again);
         _busy = true;
         try {
+          final before = _tracker.copy();
           if (effective != null) {
             final addedAgain = effective == SrsQuality.again &&
                 SettingsService().srsAlgorithm == SrsAlgorithm.sm2 &&
@@ -279,14 +309,23 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
             await StatisticsService().recordSrsQuality(effective);
             final answer =
                 await _srsService.updateAfterAnswer(question, effective);
+            final after = _srsService.getStoredUserData(question.id);
+            _tracker.record(wasCorrect,
+                time: _answerTime,
+                transition: after == null
+                    ? CardTransition.none
+                    : CardTransition.of(
+                        answer.before, after, effective, DateTime.now()));
             _undoStack.add(_UndoStep(
               index: currentIndex,
               questionId: question.id,
+              tracker: before,
               answer: answer,
               countedCorrect: wasCorrect,
               addedAgain: addedAgain,
             ));
           } else {
+            _tracker.record(wasCorrect, time: _answerTime);
             // Nothing was scheduled, so there is nothing to take back, and
             // jumping back past it would count it twice.
             _undoStack.clear();
@@ -305,6 +344,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
           final quality = await _srsService.updateAfterExternalAnswer(
               question, correct, total);
           await StatisticsService().recordSrsQuality(quality);
+          _tracker.record(quality != SrsQuality.again, time: _answerTime);
           // A round score is not undoable; going back past it would score it
           // twice.
           _undoStack.clear();
@@ -319,5 +359,6 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
         _nextQuestion(false, skipped: true);
       },
     );
+    return SessionEffectsLayer(key: _effectsKey, child: display);
   }
 }

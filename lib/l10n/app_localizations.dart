@@ -2642,18 +2642,6 @@ abstract class AppLocalizations {
   /// **'{count} queued'**
   String srsQueuedTag(int count);
 
-  /// No description provided for @settingsAnimations.
-  ///
-  /// In en, this message translates to:
-  /// **'Animations'**
-  String get settingsAnimations;
-
-  /// No description provided for @settingsAnimationsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Show confetti and other visual effects'**
-  String get settingsAnimationsSubtitle;
-
   /// No description provided for @settingsSessionProgress.
   ///
   /// In en, this message translates to:
@@ -4213,6 +4201,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next 30 days: {count}'**
   String statsForecastMonth(int count);
+
+  /// No description provided for @settingsEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Effects'**
+  String get settingsEffects;
+
+  /// No description provided for @effectsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get effectsOff;
+
+  /// No description provided for @effectsSubtle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtle'**
+  String get effectsSubtle;
+
+  /// No description provided for @effectsLively.
+  ///
+  /// In en, this message translates to:
+  /// **'Lively'**
+  String get effectsLively;
+
+  /// No description provided for @effectsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get effectsFull;
+
+  /// No description provided for @effectsOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'No animations; screens switch instantly'**
+  String get effectsOffDesc;
+
+  /// No description provided for @effectsSubtleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Confetti on a correct answer and smooth transitions'**
+  String get effectsSubtleDesc;
+
+  /// No description provided for @effectsLivelyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds a combo meter and highlights after a session'**
+  String get effectsLivelyDesc;
+
+  /// No description provided for @effectsFullDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds lightning at big combos, encouraging messages and vibration'**
+  String get effectsFullDesc;
+
+  /// No description provided for @effectsInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Effect levels'**
+  String get effectsInfoTitle;
+
+  /// No description provided for @effectsInfoCumulative.
+  ///
+  /// In en, this message translates to:
+  /// **'Each level includes everything from the one above it.'**
+  String get effectsInfoCumulative;
+
+  /// No description provided for @comboSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} correct in a row'**
+  String comboSemantics(int count);
+
+  /// No description provided for @encourageCombo1.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in a row!'**
+  String encourageCombo1(int count);
+
+  /// No description provided for @encourageCombo2.
+  ///
+  /// In en, this message translates to:
+  /// **'On fire! {count} correct in a row'**
+  String encourageCombo2(int count);
+
+  /// No description provided for @encourageCombo3.
+  ///
+  /// In en, this message translates to:
+  /// **'Combo x{count}, keep it going!'**
+  String encourageCombo3(int count);
+
+  /// No description provided for @encourageCombo4.
+  ///
+  /// In en, this message translates to:
+  /// **'Unstoppable: {count} straight!'**
+  String encourageCombo4(int count);
+
+  /// No description provided for @encourageComeback1.
+  ///
+  /// In en, this message translates to:
+  /// **'Nice recovery!'**
+  String get encourageComeback1;
+
+  /// No description provided for @encourageComeback2.
+  ///
+  /// In en, this message translates to:
+  /// **'Back on track!'**
+  String get encourageComeback2;
+
+  /// No description provided for @encourageComeback3.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s the spirit!'**
+  String get encourageComeback3;
+
+  /// No description provided for @encourageHalfway1.
+  ///
+  /// In en, this message translates to:
+  /// **'Halfway there!'**
+  String get encourageHalfway1;
+
+  /// No description provided for @encourageHalfway2.
+  ///
+  /// In en, this message translates to:
+  /// **'Half done, you\'ve got this!'**
+  String get encourageHalfway2;
+
+  /// No description provided for @encourageSteady1.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} done, keep going!'**
+  String encourageSteady1(int count);
+
+  /// No description provided for @encourageSteady2.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} answered. Great focus!'**
+  String encourageSteady2(int count);
+
+  /// No description provided for @encourageOneMore1.
+  ///
+  /// In en, this message translates to:
+  /// **'One more to go!'**
+  String get encourageOneMore1;
+
+  /// No description provided for @encourageOneMore2.
+  ///
+  /// In en, this message translates to:
+  /// **'Last one coming up!'**
+  String get encourageOneMore2;
+
+  /// No description provided for @sessionHighlightsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights'**
+  String get sessionHighlightsTitle;
+
+  /// No description provided for @highlightPerfect.
+  ///
+  /// In en, this message translates to:
+  /// **'No mistakes'**
+  String get highlightPerfect;
+
+  /// No description provided for @highlightNewBestCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'New best combo: {count}'**
+  String highlightNewBestCombo(int count);
+
+  /// No description provided for @highlightCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'Combo x{count}'**
+  String highlightCombo(int count);
+
+  /// No description provided for @highlightNewLearned.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new card learned} other{{count} new cards learned}}'**
+  String highlightNewLearned(int count);
+
+  /// No description provided for @highlightPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card promoted} other{{count} cards promoted}}'**
+  String highlightPromoted(int count);
+
+  /// No description provided for @highlightRestingLong.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 card resting for a month or more} other{{count} cards resting for a month or more}}'**
+  String highlightRestingLong(int count);
+
+  /// No description provided for @highlightComeback.
+  ///
+  /// In en, this message translates to:
+  /// **'Comeback'**
+  String get highlightComeback;
+
+  /// No description provided for @highlightSpeedy.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick thinker'**
+  String get highlightSpeedy;
+
+  /// No description provided for @highlightMarathon.
+  ///
+  /// In en, this message translates to:
+  /// **'Marathon: {count} answers'**
+  String highlightMarathon(int count);
+
+  /// No description provided for @funFactFastest.
+  ///
+  /// In en, this message translates to:
+  /// **'Your fastest answer took {seconds} s'**
+  String funFactFastest(String seconds);
+
+  /// No description provided for @funFactAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'That makes {count} answers all time'**
+  String funFactAllTime(String count);
+
+  /// No description provided for @funFactAboveAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{mine}% correct, above your recent average of {average}%'**
+  String funFactAboveAverage(int mine, int average);
+
+  /// No description provided for @funFactStudyTime.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You studied for 1 minute} other{You studied for {count} minutes}}'**
+  String funFactStudyTime(int count);
+
+  /// No description provided for @funFactBestComboEver.
+  ///
+  /// In en, this message translates to:
+  /// **'Best combo this session: {session}. Your record: {best}'**
+  String funFactBestComboEver(int session, int best);
+
+  /// No description provided for @statsBestCombo.
+  ///
+  /// In en, this message translates to:
+  /// **'Best combo'**
+  String get statsBestCombo;
 }
 
 class _AppLocalizationsDelegate

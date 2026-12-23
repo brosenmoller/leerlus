@@ -5,6 +5,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:hive/hive.dart';
+import 'package:leerlus/models/effects_level.dart';
 import 'package:leerlus/models/fsrs_settings.dart';
 import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
@@ -57,6 +58,32 @@ void main() {
     expect(svc.mapOnline, isTrue);
   });
 
+  test('the effects level falls back to the old animations switch', () async {
+    expect(svc.effectsLevel, EffectsLevel.subtle);
+    await box.put('animations_enabled', false);
+    expect(svc.effectsLevel, EffectsLevel.off);
+    await box.put('animations_enabled', true);
+    expect(svc.effectsLevel, EffectsLevel.subtle);
+  });
+
+  test('the effects level syncs and keeps the old switch in step', () async {
+    await svc.setEffectsLevel(EffectsLevel.full);
+    expect(box.get('animations_enabled'), isTrue);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    expect(await svc.mergeFromSync(fromA, overwrite: false), isTrue);
+    expect(svc.effectsLevel, EffectsLevel.full);
+
+    // An older peer only turns the switch off: that wins, and turning it
+    // back on restores the level it could not see.
+    await box.put('animations_enabled', false);
+    expect(svc.effectsLevel, EffectsLevel.off);
+    expect(svc.animationsEnabled, isFalse);
+    await box.put('animations_enabled', true);
+    expect(svc.effectsLevel, EffectsLevel.full);
+  });
+
   test('a newer change on the peer wins', () async {
     final earlier = now;
     tick();
@@ -95,7 +122,7 @@ void main() {
   test('overwrite mirrors the peer, stamped or not, and copies its stamps',
       () async {
     await box.put('srs_batch_size', 35); // unstamped
-    await svc.setAnimationsEnabled(false); // stamped
+    await svc.setEffectsLevel(EffectsLevel.off); // stamped
     final fromA = wire(svc.exportForSync());
 
     await resetDevice();

@@ -262,4 +262,38 @@ void main() {
     expect(svc.getBestDayKey(), 'stats_day_2026-08-11');
     expect(svc.getTotalAnswered(), 13); // (4 + 2) + 7
   });
+
+  group('best combo', () {
+    test('a device keeps its own best and reports a new overall best',
+        () async {
+      expect(svc.getBestCombo(), 0);
+      expect(await svc.recordCombo(7), isTrue);
+      expect(await svc.recordCombo(5), isFalse);
+      expect(svc.getBestCombo(), 7);
+    });
+
+    test('merge takes the max per device and is idempotent', () async {
+      await svc.recordCombo(12);
+      final fromA = wire(svc.exportForSync());
+
+      await resetAs('device-b');
+      await svc.recordCombo(9);
+      expect(await svc.mergeFromSync(fromA), isTrue);
+      expect(svc.getBestCombo(), 12);
+      expect(await svc.mergeFromSync(fromA), isFalse);
+
+      // B beats its own best but not A's: no new overall best.
+      expect(await svc.recordCombo(10), isFalse);
+      expect(svc.getBestCombo(), 12);
+    });
+
+    test('hard sync mirrors the peer', () async {
+      await svc.recordCombo(4);
+      final fromA = wire(svc.exportForSync());
+      await resetAs('device-b');
+      await svc.recordCombo(20);
+      await svc.replaceFromSync(fromA);
+      expect(svc.getBestCombo(), 4);
+    });
+  });
 }

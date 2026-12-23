@@ -7,10 +7,13 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/answer_configs.dart' show ExternalConfig;
 import 'package:leerlus/models/answer_state.dart';
 import 'package:leerlus/models/answer_type.dart';
+import 'package:leerlus/models/effects_level.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/session_progress_style.dart';
+import 'package:leerlus/models/session_tracker.dart' show AnswerFeedback;
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/screens/question_display/answer_area.dart';
+import 'package:leerlus/screens/question_display/combo_meter.dart';
 import 'package:leerlus/screens/question_display/continue_button.dart';
 import 'package:leerlus/screens/question_display/explanation_overlay.dart';
 import 'package:leerlus/screens/question_display/question_layout.dart';
@@ -19,6 +22,7 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/widgets/auto_scale_text.dart';
+import 'package:leerlus/widgets/effects/effects.dart';
 
 class QuestionDisplayScreen extends StatefulWidget {
   final QuestionData question;
@@ -52,6 +56,15 @@ class QuestionDisplayScreen extends StatefulWidget {
   /// Null leaves the item out.
   final VoidCallback? onEdit;
 
+  /// The session's combo before this question, for the combo meter.
+  final int combo;
+
+  /// Called once, the moment the answer is known (before the continue button
+  /// or the SRS grade), with how long it took. The session works out what it
+  /// earns, plays its effects and returns it, so the combo meter can update at
+  /// once. The answer is only recorded later, through [onContinue].
+  final AnswerFeedback Function(bool correct, Duration elapsed)? onRevealed;
+
   const QuestionDisplayScreen({
     super.key,
     required this.question,
@@ -61,6 +74,8 @@ class QuestionDisplayScreen extends StatefulWidget {
     this.onUndo,
     this.onSuspend,
     this.onEdit,
+    this.combo = 0,
+    this.onRevealed,
     this.spacedRepetitionMode = false,
     this.questionNumber,
     this.totalQuestions,
@@ -93,6 +108,23 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   late final bool _usesQuestionLayout;
   late final bool? _mapShowBorders;
   String? _mediaPath;
+
+  /// Time from showing the question to its answer.
+  final Stopwatch _stopwatch = Stopwatch()..start();
+
+  /// What the answer earned, once it is known.
+  AnswerFeedback? _feedback;
+
+  /// Reports the answer to the session once.
+  void _reveal(bool correct) {
+    final onRevealed = widget.onRevealed;
+    if (onRevealed == null || _feedback != null) return;
+    _stopwatch.stop();
+    final feedback = onRevealed(correct, _stopwatch.elapsed);
+    if (mounted) setState(() => _feedback = feedback);
+  }
+
+  int get _combo => _feedback?.combo ?? widget.combo;
 
   @override
   void initState() {
@@ -163,6 +195,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   void _handleAnswer(bool isCorrect) {
     StatisticsService().recordAnswer(
       widget.question.answerType.name, isCorrect, widget.spacedRepetitionMode);
+    _reveal(isCorrect);
     setState(() {
       answerState = isCorrect ? AnswerState.correct : AnswerState.incorrect;
     });
@@ -188,7 +221,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
 
     if (!isCorrect) {
       _shakeController.forward(from: 0);
-    } else if (SettingsService().animationsEnabled && !autoContinue) {
+    } else if (effectsLevelOf(context).atLeast(EffectsLevel.subtle) &&
+        !autoContinue) {
       // No confetti on flashcards: they advance straight away, and pausing for
       // the burst breaks the review flow.
       _confettiController.play();
@@ -211,6 +245,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     final wasCorrect = quality != SrsQuality.again;
     StatisticsService().recordAnswer(
         widget.question.answerType.name, wasCorrect, widget.spacedRepetitionMode);
+    _reveal(wasCorrect);
     widget.onContinue(wasCorrect, quality);
   }
 
@@ -225,6 +260,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
         : ExternalConfig.passed(correct, total);
     StatisticsService().recordAnswer(
         widget.question.answerType.name, wasCorrect, widget.spacedRepetitionMode);
+    _reveal(wasCorrect);
     setState(() => answerState =
         wasCorrect ? AnswerState.correct : AnswerState.incorrect);
     final onScored = widget.onExternalScored;
@@ -292,7 +328,23 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
 
   /// The session progress readout shown in the AppBar, or null when there is
   /// no progress to show or the user turned the indicator off.
-  Widget? _buildProgress(BuildContext context) {
+  Widget? _buildProgress(BuildContext context, EffectsLevel level) {
+    final progress = _buildProgressIndicator(context, level);
+    // The combo meter sits above the progress, in a fixed height so nothing
+    // moves when it appears. Only in a session (onRevealed set).
+    if (!level.atLeast(EffectsLevel.lively) || widget.onRevealed == null) {
+      return progress;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ComboMeter(combo: _combo),
+        if (progress != null) ...[const SizedBox(height: 4), progress],
+      ],
+    );
+  }
+
+  Widget? _buildProgressIndicator(BuildContext context, EffectsLevel level) {
     final style = SettingsService().sessionProgressStyle;
     final number = widget.questionNumber;
     final total = widget.totalQuestions;
@@ -311,6 +363,12 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     }
 
     final cs = Theme.of(context).colorScheme;
+    // During a combo the fill warms toward the meter's colour.
+    final combo = _combo;
+    final fill = level.atLeast(EffectsLevel.lively) && combo >= 5
+        ? Color.lerp(cs.primary, comboColor(combo),
+            ((combo - 4) / 10).clamp(0.0, 0.8))!
+        : cs.primary;
     // Phones keep the compact width the bar already fits well at; wider
     // desktop windows let it grow to ~3/5 of the app bar, still centred and
     // well clear of the back button.
@@ -324,13 +382,13 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
               value: value,
               minHeight: 10,
               backgroundColor: cs.primary.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
+              valueColor: AlwaysStoppedAnimation<Color>(fill),
             ),
           ),
         );
 
     final fraction = number / total;
-    if (!SettingsService().animationsEnabled) return bar(fraction);
+    if (level == EffectsLevel.off) return bar(fraction);
 
     // A fresh QuestionDisplayScreen is built per question (the session screens
     // key it on the index), so tweening from the previous question's fraction
@@ -352,6 +410,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
         !(widget.spacedRepetitionMode && answerState == AnswerState.correct) &&
         widget.question.answerType != AnswerType.flashcard &&
         widget.question.answerType != AnswerType.external;
+    final level = effectsLevelOf(context);
 
     final explanation = widget.question.explanation?.trim() ?? '';
     final explanationAvailable = explanation.isNotEmpty &&
@@ -366,7 +425,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.pop(context),
         ),
-        title: _buildProgress(context),
+        title: _buildProgress(context, level),
         actions: [
           if (widget.onUndo != null ||
               widget.onSuspend != null ||
@@ -544,7 +603,9 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                   Colors.pink,
                   Colors.orange,
                 ],
-                numberOfParticles: 10,
+                // Full makes the burst grow with the combo.
+                numberOfParticles:
+                    level == EffectsLevel.full ? 10 + min(_combo, 30) : 10,
                 maxBlastForce: 20,
                 minBlastForce: 10,
               ),
