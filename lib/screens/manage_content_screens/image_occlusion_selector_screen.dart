@@ -430,7 +430,7 @@ class _ImageOcclusionSelectorScreenState
               child: Text(
                 _statusText,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey.shade600,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
               ),
             ),

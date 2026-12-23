@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:leerlus/widgets/header_palette.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/folder_data.dart';
 import 'package:leerlus/models/question_data.dart';
@@ -52,7 +53,7 @@ class FolderBrowserScreen extends StatelessWidget {
 
   /// Wide screens only, and only inside a folder (the root is one crumb).
   PreferredSizeWidget? _buildBreadcrumbs(
-      BuildContext context, AppLocalizations l10n, ColorScheme colorScheme) {
+      BuildContext context, AppLocalizations l10n, HeaderPalette header) {
     final current = folder;
     if (current == null || !showBreadcrumbs(context)) return null;
     final path = ancestorPath(
@@ -66,8 +67,8 @@ class FolderBrowserScreen extends StatelessWidget {
       child: FolderBreadcrumbs(
         rootLabel: l10n.navBrowse,
         path: path,
-        linkColor: colorScheme.onPrimary.withValues(alpha: 0.8),
-        currentColor: colorScheme.onPrimary,
+        linkColor: header.foreground.withValues(alpha: 0.8),
+        currentColor: header.foreground,
         onTap: (id) => openFolderPath(
           context,
           kind: 'browse',
@@ -83,7 +84,11 @@ class FolderBrowserScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final breadcrumbs = _buildBreadcrumbs(context, l10n, colorScheme);
+    final header = HeaderPalette.of(colorScheme,
+        start: colorScheme.primary,
+        end: colorScheme.tertiary,
+        onStart: colorScheme.onPrimary);
+    final breadcrumbs = _buildBreadcrumbs(context, l10n, header);
     final crumbHeight = breadcrumbs?.preferredSize.height ?? 0;
 
     final subfolders = folder == null
@@ -115,12 +120,12 @@ class FolderBrowserScreen extends StatelessWidget {
                 expandedHeight: 120 + crumbHeight,
                 pinned: true,
                 bottom: breadcrumbs,
-                backgroundColor: colorScheme.primary,
-                iconTheme: IconThemeData(color: colorScheme.onPrimary),
+                backgroundColor: header.bar,
+                iconTheme: IconThemeData(color: header.foreground),
                 actions: [
                   IconButton(
                     tooltip: l10n.searchTooltip,
-                    icon: Icon(Icons.search, color: colorScheme.onPrimary),
+                    icon: Icon(Icons.search, color: header.foreground),
                     onPressed: () => _openSearch(context, l10n),
                   ),
                 ],
@@ -132,7 +137,7 @@ class FolderBrowserScreen extends StatelessWidget {
                     child: Text(
                       folder?.title ?? l10n.navBrowse,
                       style: TextStyle(
-                        color: colorScheme.onPrimary,
+                        color: header.foreground,
                         fontWeight: FontWeight.bold,
                         fontSize: 22,
                         letterSpacing: -0.3,
@@ -140,16 +145,7 @@ class FolderBrowserScreen extends StatelessWidget {
                     ),
                   ),
                   background: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          colorScheme.primary,
-                          colorScheme.tertiary,
-                        ],
-                      ),
-                    ),
+                    decoration: header.decoration,
                     child: Align(
                       alignment: Alignment.bottomRight,
                       child: Padding(
@@ -160,7 +156,7 @@ class FolderBrowserScreen extends StatelessWidget {
                               ? Icons.folder_open_rounded
                               : Icons.folder_rounded,
                           size: 80,
-                          color: colorScheme.onPrimary.withValues(alpha: 0.12),
+                          color: header.watermark,
                         ),
                       ),
                     ),

@@ -139,6 +139,8 @@ class _SetWidgetState extends State<SetWidget> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
     final grade = _grade;
     final isSubmitted = grade != null;
     final showSubmitButton = widget.answerState == AnswerState.unanswered;
@@ -222,26 +224,23 @@ class _SetWidgetState extends State<SetWidget> {
                       children: _entered.asMap().entries.map((e) {
                         final correct = grade.matchAt(e.key) != null;
                         final typo = grade.typos[e.key];
+                        final hue = correct ? Colors.green : Colors.red;
                         return Chip(
                           avatar: Icon(
                             correct ? Icons.check : Icons.close,
                             size: 16,
-                            color: correct
-                                ? Colors.green.shade700
-                                : Colors.red.shade700,
+                            color: dark ? hue.shade300 : hue.shade700,
                           ),
                           // A typo accepted as correct still shows the
                           // right spelling.
                           label: Text(typo == null
                               ? e.value
                               : '${e.value} → ${grade.matchAt(e.key)}'),
-                          backgroundColor: correct
-                              ? Colors.green.shade50
-                              : Colors.red.shade50,
+                          backgroundColor: dark
+                              ? hue.withValues(alpha: 0.15)
+                              : hue.shade50,
                           side: BorderSide(
-                            color: correct
-                                ? Colors.green.shade300
-                                : Colors.red.shade300,
+                            color: dark ? hue.shade700 : hue.shade300,
                           ),
                         );
                       }).toList(),
@@ -252,7 +251,7 @@ class _SetWidgetState extends State<SetWidget> {
                       Text(
                         l10n.setMissed,
                         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: Colors.grey[600],
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                       ),
                       const SizedBox(height: 8),
@@ -263,8 +262,13 @@ class _SetWidgetState extends State<SetWidget> {
                             .map(
                               (answer) => Chip(
                                 label: Text(answer),
-                                backgroundColor: Colors.grey.shade100,
-                                side: BorderSide(color: Colors.grey.shade400),
+                                backgroundColor: dark
+                                    ? scheme.surfaceContainerHighest
+                                    : Colors.grey.shade100,
+                                side: BorderSide(
+                                    color: dark
+                                        ? scheme.outline
+                                        : Colors.grey.shade400),
                               ),
                             )
                             .toList(),

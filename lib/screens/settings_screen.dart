@@ -426,9 +426,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     if (mounted) setState(() {});
                   },
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 16),
 
-                const SizedBox(height: 8),
+                // ── Theme ─────────────────────────────────────────────
+                DropdownButtonFormField<ThemeMode>(
+                  initialValue: _settings.themeMode,
+                  decoration: InputDecoration(
+                    labelText: l10n.settingsTheme,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: ThemeMode.system,
+                      child: Text(l10n.settingsThemeSystem),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.light,
+                      child: Text(l10n.settingsThemeLight),
+                    ),
+                    DropdownMenuItem(
+                      value: ThemeMode.dark,
+                      child: Text(l10n.settingsThemeDark),
+                    ),
+                  ],
+                  onChanged: (mode) async {
+                    if (mode == null) return;
+                    await _settings.setThemeMode(mode);
+                    if (mounted) setState(() {});
+                  },
+                ),
+                const SizedBox(height: 16),
 
                 // ── Default quiz language ─────────────────────────────
                 DropdownMenu<String>(

@@ -72,6 +72,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLanguageDutch => 'Dutch';
 
   @override
+  String get settingsTheme => 'Theme';
+
+  @override
+  String get settingsThemeSystem => 'System default';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
   String get srsAlgoSectionTitle => 'SRS Algorithm';
 
   @override

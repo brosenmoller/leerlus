@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:leerlus/screens/srs_overview/srs_accent.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/screens/srs_overview/srs_overview_data.dart';
 import 'package:leerlus/screens/srs_overview/srs_tag.dart';
@@ -148,8 +149,8 @@ class SrsFolderCard extends StatelessWidget {
       return FilledButton(
         onPressed: () => onReview(quick: false),
         style: FilledButton.styleFrom(
-          backgroundColor: colorScheme.error,
-          foregroundColor: colorScheme.onError,
+          backgroundColor: srsAccent(colorScheme).background,
+          foregroundColor: srsAccent(colorScheme).foreground,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         ),
         child: Text(l10n.start),
@@ -164,8 +165,8 @@ class SrsFolderCard extends StatelessWidget {
           child: FilledButton(
             onPressed: () => onReview(quick: true),
             style: FilledButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
+              backgroundColor: srsAccent(colorScheme).background,
+              foregroundColor: srsAccent(colorScheme).foreground,
               // Left padding is trimmed to offset the bolt glyph's own side
               // bearing, so the gap reads equal on both sides of the pill.
               padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),

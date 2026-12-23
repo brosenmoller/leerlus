@@ -28,8 +28,11 @@ class SettingsService {
   static const _kLanguageCode = 'languageCode';
   static const _kUpdatedAt = 'settings_updated_at';
 
+  static const _kThemeMode = 'theme_mode';
+
   static const syncedKeys = {
     _kLanguageCode,
+    _kThemeMode,
     _kLapseMult,
     _kEaseAgain,
     _kEaseHard,
@@ -150,6 +153,7 @@ class SettingsService {
     if (language != oldLanguage) {
       localeNotifier.value = language == null ? null : Locale(language);
     }
+    themeModeNotifier.value = themeMode;
     return changed;
   }
 
@@ -169,6 +173,24 @@ class SettingsService {
     if (code != null) {
       localeNotifier.value = Locale(code);
     }
+    themeModeNotifier.value = themeMode;
+  }
+
+  // ── Theme ─────────────────────────────────────────────────────────────────
+
+  /// Drives [MaterialApp.themeMode]. System (the default) is stored as absent.
+  final ValueNotifier<ThemeMode> themeModeNotifier =
+      ValueNotifier(ThemeMode.system);
+
+  ThemeMode get themeMode => switch (_box.get(_kThemeMode)) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    await _set(_kThemeMode, mode == ThemeMode.system ? null : mode.name);
+    themeModeNotifier.value = mode;
   }
 
   // ── Language ──────────────────────────────────────────────────────────────

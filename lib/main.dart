@@ -20,7 +20,7 @@ import 'package:leerlus/utils/app_storage.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/media_migration.dart';
-import 'package:leerlus/utils/page_transitions.dart';
+import 'package:leerlus/utils/app_theme.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 
@@ -91,11 +91,15 @@ class Leerlus extends StatefulWidget {
 class _LeerlusState extends State<Leerlus> {
   final SettingsService _settings = SettingsService();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  // Built once so a rebuild (locale or theme change) does not recreate them.
+  final ThemeData _lightTheme = buildLightTheme();
+  final ThemeData _darkTheme = buildDarkTheme();
 
   @override
   void initState() {
     super.initState();
     _settings.localeNotifier.addListener(_onLocaleChanged);
+    _settings.themeModeNotifier.addListener(_onThemeModeChanged);
     HardwareKeyboard.instance.addHandler(_handleKeyEvent);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowStreakLapse());
   }
@@ -127,6 +131,7 @@ class _LeerlusState extends State<Leerlus> {
   @override
   void dispose() {
     _settings.localeNotifier.removeListener(_onLocaleChanged);
+    _settings.themeModeNotifier.removeListener(_onThemeModeChanged);
     HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     super.dispose();
   }
@@ -140,6 +145,8 @@ class _LeerlusState extends State<Leerlus> {
   }
 
   void _onLocaleChanged() => setState(() {});
+
+  void _onThemeModeChanged() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
@@ -155,16 +162,9 @@ class _LeerlusState extends State<Leerlus> {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.blue,
-        useMaterial3: true,
-        pageTransitionsTheme: PageTransitionsTheme(builders: {
-          for (final platform in TargetPlatform.values)
-            platform: const SubtlePageTransitionsBuilder(),
-          // Keeps the system back-swipe peek; the subtle fade covers the rest.
-          TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(),
-        }),
-      ),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      themeMode: _settings.themeModeNotifier.value,
       home: HomeScreen(db: widget.db),
     );
   }

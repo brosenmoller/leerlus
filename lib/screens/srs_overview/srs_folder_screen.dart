@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:leerlus/screens/srs_overview/srs_accent.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/quiz_data.dart';
@@ -63,8 +64,8 @@ class _SrsFolderScreenState extends State<SrsFolderScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(title),
-        backgroundColor: colorScheme.error,
-        foregroundColor: colorScheme.onError,
+        backgroundColor: srsAccent(colorScheme).background,
+        foregroundColor: srsAccent(colorScheme).foreground,
       ),
       floatingActionButton: due.isNotEmpty
           ? SrsReviewFab(

@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:leerlus/widgets/header_palette.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/services/favorites_service.dart';
@@ -48,6 +49,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final header = HeaderPalette.of(colorScheme,
+        start: colorScheme.secondary,
+        end: colorScheme.primary,
+        onStart: colorScheme.onSecondary);
 
     return Scaffold(
       body: LayoutBuilder(
@@ -61,15 +66,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
               SliverAppBar(
                 expandedHeight: 120,
                 pinned: true,
-                backgroundColor: colorScheme.secondary,
-                iconTheme: IconThemeData(color: colorScheme.onSecondary),
+                backgroundColor: header.bar,
+                iconTheme: IconThemeData(color: header.foreground),
                 flexibleSpace: FlexibleSpaceBar(
                   titlePadding: const EdgeInsets.fromLTRB(0, 0, 20, 16),
                   title: CollapsibleAppBarTitle(
                     child: Text(
                       l10n.favoritesTitle,
                       style: TextStyle(
-                        color: colorScheme.onSecondary,
+                        color: header.foreground,
                         fontWeight: FontWeight.bold,
                         fontSize: 22,
                         letterSpacing: -0.3,
@@ -77,16 +82,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                     ),
                   ),
                   background: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          colorScheme.secondary,
-                          colorScheme.primary,
-                        ],
-                      ),
-                    ),
+                    decoration: header.decoration,
                     child: Align(
                       alignment: Alignment.centerRight,
                       child: Padding(
@@ -94,7 +90,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         child: Icon(
                           Icons.star_rounded,
                           size: 80,
-                          color: colorScheme.onSecondary.withValues(alpha: 0.12),
+                          color: header.watermark,
                         ),
                       ),
                     ),

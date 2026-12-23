@@ -221,7 +221,7 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall
-                    ?.copyWith(color: Colors.grey.shade600),
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
             Expanded(

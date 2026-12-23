@@ -72,6 +72,18 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsLanguageDutch => 'Nederlands';
 
   @override
+  String get settingsTheme => 'Thema';
+
+  @override
+  String get settingsThemeSystem => 'Systeemstandaard';
+
+  @override
+  String get settingsThemeLight => 'Licht';
+
+  @override
+  String get settingsThemeDark => 'Donker';
+
+  @override
   String get srsAlgoSectionTitle => 'SRS-algoritme';
 
   @override

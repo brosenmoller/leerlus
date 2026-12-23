@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fsrs/fsrs.dart' as fsrs;
 import 'package:hive/hive.dart';
@@ -37,6 +38,7 @@ void main() {
   Future<void> resetDevice() async {
     await box.clear();
     svc.localeNotifier.value = null;
+    svc.themeModeNotifier.value = ThemeMode.system;
   }
 
   setUp(resetDevice);
@@ -148,6 +150,34 @@ void main() {
     expect(svc.languageCode, 'nl');
     expect(svc.localeNotifier.value?.languageCode, 'nl');
     expect(svc.sessionProgressStyle, SessionProgressStyle.values.last);
+  });
+
+  test('the theme mode defaults to system, syncs and updates the notifier',
+      () async {
+    expect(svc.themeMode, ThemeMode.system);
+    await svc.setThemeMode(ThemeMode.dark);
+    final fromA = wire(svc.exportForSync());
+
+    await resetDevice();
+    expect(svc.themeMode, ThemeMode.system);
+    await svc.mergeFromSync(fromA, overwrite: false);
+    expect(svc.themeMode, ThemeMode.dark);
+    expect(svc.themeModeNotifier.value, ThemeMode.dark);
+
+    // Back to system is a stamped reset, so a newer one propagates too.
+    await resetDevice();
+    await svc.setThemeMode(ThemeMode.light);
+    final olderLight = wire(svc.exportForSync());
+    tick();
+    await svc.setThemeMode(ThemeMode.system);
+    final newerReset = wire(svc.exportForSync());
+
+    await resetDevice();
+    await svc.mergeFromSync(olderLight, overwrite: false);
+    expect(svc.themeMode, ThemeMode.light);
+    await svc.mergeFromSync(newerReset, overwrite: false);
+    expect(svc.themeMode, ThemeMode.system);
+    expect(svc.themeModeNotifier.value, ThemeMode.system);
   });
 
   test('the algorithm and FSRS settings sync, and a reset keeps the weights',

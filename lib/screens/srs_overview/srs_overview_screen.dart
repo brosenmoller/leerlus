@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:leerlus/widgets/header_palette.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/screens/srs_overview/problem_cards_screen.dart';
@@ -68,6 +69,10 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final header = HeaderPalette.of(colorScheme,
+        start: colorScheme.error,
+        end: colorScheme.tertiary,
+        onStart: colorScheme.onError);
 
     final entries = computeSrsEntries(questionService, srsService);
     final (leechCount, suspendedCount) = _problemCounts();
@@ -100,8 +105,8 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
           SliverAppBar(
             expandedHeight: 120,
             pinned: true,
-            backgroundColor: colorScheme.error,
-            iconTheme: IconThemeData(color: colorScheme.onError),
+            backgroundColor: header.bar,
+            iconTheme: IconThemeData(color: header.foreground),
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsets.fromLTRB(0, 0, 20, 16),
               title: CollapsibleAppBarTitle(
@@ -111,7 +116,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
                   child: Text(
                     l10n.srsTitle,
                     style: TextStyle(
-                      color: colorScheme.onError,
+                      color: header.foreground,
                       fontWeight: FontWeight.bold,
                       fontSize: 22,
                       letterSpacing: -0.3,
@@ -120,16 +125,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
                 ),
               ),
               background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colorScheme.error,
-                      colorScheme.tertiary,
-                    ],
-                  ),
-                ),
+                decoration: header.decoration,
                 child: Align(
                   alignment: Alignment.centerRight,
                   child: Padding(
@@ -137,7 +133,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
                     child: Icon(
                       Icons.auto_awesome_rounded,
                       size: 80,
-                      color: colorScheme.onError.withValues(alpha: 0.12),
+                      color: header.watermark,
                     ),
                   ),
                 ),

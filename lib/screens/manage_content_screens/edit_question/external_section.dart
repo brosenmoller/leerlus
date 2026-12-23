@@ -38,7 +38,7 @@ class ExternalSection extends StatelessWidget {
       children: [
         Text(
           l10n.externalSectionHelp,
-          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
         TextFormField(
@@ -115,7 +115,7 @@ class ExternalSection extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           l10n.externalGradingInfo(pct(0), pct(0.1), pct(0.2)),
-          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
         if (questionId != null) ...[
           const SizedBox(height: 16),

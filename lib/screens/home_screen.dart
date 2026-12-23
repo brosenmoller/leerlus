@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:leerlus/widgets/header_palette.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/screens/folder_browser_screen.dart';
@@ -107,6 +108,10 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    final header = HeaderPalette.of(colorScheme,
+        start: colorScheme.primary,
+        end: colorScheme.tertiary,
+        onStart: colorScheme.onPrimary);
 
     return Scaffold(
       body: CustomScrollView(
@@ -114,7 +119,7 @@ class HomeScreen extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 180,
             pinned: true,
-            backgroundColor: colorScheme.primary,
+            backgroundColor: header.bar,
             leadingWidth: 80,
             leading: ValueListenableBuilder<StreakState>(
               valueListenable: StreakService().streakNotifier,
@@ -150,7 +155,7 @@ class HomeScreen extends StatelessWidget {
                             Text(
                               '${state.streakCount}',
                               style: TextStyle(
-                                color: colorScheme.onPrimary,
+                                color: header.foreground,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
                               ),
@@ -165,7 +170,7 @@ class HomeScreen extends StatelessWidget {
             ),
             actions: [
               IconButton(
-                icon: Icon(Icons.bar_chart_rounded, color: colorScheme.onPrimary),
+                icon: Icon(Icons.bar_chart_rounded, color: header.foreground),
                 tooltip: l10n.statsTitle,
                 onPressed: () => Navigator.push(
                   context,
@@ -173,7 +178,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               IconButton(
-                icon: Icon(Icons.settings, color: colorScheme.onPrimary),
+                icon: Icon(Icons.settings, color: header.foreground),
                 tooltip: l10n.settingsTooltip,
                 onPressed: () => Navigator.push(
                   context,
@@ -186,23 +191,14 @@ class HomeScreen extends StatelessWidget {
               title: Text(
                 l10n.appTitle,
                 style: TextStyle(
-                  color: colorScheme.onPrimary,
+                  color: header.foreground,
                   fontWeight: FontWeight.bold,
                   fontSize: 26,
                   letterSpacing: -0.5,
                 ),
               ),
               background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      colorScheme.primary,
-                      colorScheme.tertiary,
-                    ],
-                  ),
-                ),
+                decoration: header.decoration,
                 child: Align(
                   alignment: Alignment.bottomRight,
                   child: Padding(
@@ -210,7 +206,7 @@ class HomeScreen extends StatelessWidget {
                     child: Icon(
                       Icons.biotech_rounded,
                       size: 100,
-                      color: colorScheme.onPrimary.withValues(alpha: 0.12),
+                      color: header.watermark,
                     ),
                   ),
                 ),

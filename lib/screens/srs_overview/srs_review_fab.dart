@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:leerlus/screens/srs_overview/srs_accent.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/settings_service.dart';
 
@@ -49,8 +50,8 @@ class SrsReviewFab extends StatelessWidget {
         onPressed: () => onReview(quick: false),
         icon: const Icon(Icons.play_arrow_rounded),
         label: Text(l10n.srsReviewAll),
-        backgroundColor: colorScheme.error,
-        foregroundColor: colorScheme.onError,
+        backgroundColor: srsAccent(colorScheme).background,
+        foregroundColor: srsAccent(colorScheme).foreground,
       );
     }
 
@@ -72,8 +73,8 @@ class SrsReviewFab extends StatelessWidget {
           onPressed: () => onReview(quick: true),
           icon: const Icon(Icons.bolt),
           label: Text(l10n.srsQuickReviewLabel(batchSize)),
-          backgroundColor: colorScheme.error,
-          foregroundColor: colorScheme.onError,
+          backgroundColor: srsAccent(colorScheme).background,
+          foregroundColor: srsAccent(colorScheme).foreground,
         ),
       ],
     );
