@@ -2826,11 +2826,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get highlightPerfect => 'Foutloos';
 
   @override
-  String highlightNewBestCombo(int count) {
-    return 'Nieuw record: $count op rij';
-  }
-
-  @override
   String highlightCombo(int count) {
     return 'Combo x$count';
   }
@@ -2904,12 +2899,4 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String funFactBestComboEver(int session, int best) {
-    return 'Beste combo deze sessie: $session. Je record: $best';
-  }
-
-  @override
-  String get statsBestCombo => 'Beste combo';
 }

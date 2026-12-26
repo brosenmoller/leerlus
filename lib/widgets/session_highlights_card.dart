@@ -10,18 +10,14 @@ import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/utils/session_highlights.dart';
 import 'package:leerlus/widgets/effects/effects.dart';
 
-/// Records the session's best combo and gathers what the end screen shows.
-/// Call once, when the session is complete.
+/// Gathers what the end screen shows. Call once, when the session is
+/// complete.
 Future<SessionSummary> finishSessionSummary(SessionTracker tracker) async {
   final stats = StatisticsService();
-  final bestBefore = stats.getBestCombo();
-  final newBest = await stats.recordCombo(tracker.bestCombo);
   final recent =
       stats.totalsSince(DateTime.now().subtract(const Duration(days: 30)));
   return SessionSummary.fromTracker(
     tracker,
-    newBestCombo: newBest,
-    bestComboEver: max(bestBefore, tracker.bestCombo),
     allTimeAnswered: stats.getTotalAnswered(),
     // This session's answers are already in the daily counts; compare with
     // what came before it.
@@ -50,10 +46,6 @@ class _SessionHighlightsCardState extends State<SessionHighlightsCard> {
   (IconData, String) _chip(Highlight h, AppLocalizations l10n) =>
       switch (h.kind) {
         HighlightKind.perfect => (Icons.verified_rounded, l10n.highlightPerfect),
-        HighlightKind.newBestCombo => (
-            Icons.emoji_events_rounded,
-            l10n.highlightNewBestCombo(h.value)
-          ),
         HighlightKind.combo => (
             Icons.local_fire_department_rounded,
             l10n.highlightCombo(h.value)
@@ -86,7 +78,6 @@ class _SessionHighlightsCardState extends State<SessionHighlightsCard> {
           l10n.funFactAllTime(NumberFormat.decimalPattern(locale).format(f.value)),
         FunFactKind.aboveAverage => l10n.funFactAboveAverage(f.value, f.other),
         FunFactKind.studyTime => l10n.funFactStudyTime(f.value),
-        FunFactKind.bestComboEver => l10n.funFactBestComboEver(f.other, f.value),
       };
 
   @override
@@ -128,8 +119,7 @@ class _SessionHighlightsCardState extends State<SessionHighlightsCard> {
                       child: _HighlightChip(
                         icon: _chip(h, l10n).$1,
                         label: _chip(h, l10n).$2,
-                        color: h.kind == HighlightKind.combo ||
-                                h.kind == HighlightKind.newBestCombo
+                        color: h.kind == HighlightKind.combo
                             ? comboColor(h.value)
                             : scheme.primary,
                       ),
@@ -226,16 +216,14 @@ class _PopIn extends StatelessWidget {
   }
 }
 
-/// A full-screen confetti burst for a perfect session or a new best combo, at
+/// A full-screen confetti burst for a perfect session, at
 /// [EffectsLevel.full] only. Put it on top of the end screen's Stack.
 class SessionCelebration extends StatefulWidget {
   final SessionSummary? summary;
 
   const SessionCelebration({super.key, required this.summary});
 
-  static bool worthCelebrating(SessionSummary? s) =>
-      s != null &&
-      (s.perfect || (s.newBestCombo && s.bestCombo >= comboHighlightMin));
+  static bool worthCelebrating(SessionSummary? s) => s != null && s.perfect;
 
   @override
   State<SessionCelebration> createState() => _SessionCelebrationState();

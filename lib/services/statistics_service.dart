@@ -35,11 +35,8 @@ class StatisticsService {
   static const _kSrsQuality = 'stats_srs_quality';
   static const _kTotalPerfectSessions = 'stats_total_perfect_sessions';
 
-  /// The longest run of correct answers in one session, as `{origin: best}`.
-  /// Not a G-counter: a device raises only its own entry, reads take the max
-  /// across origins and a merge takes the max per origin, which is just as
-  /// idempotent.
-  static const _kBestCombo = 'stats_best_combo';
+  /// Held an all-time best combo in older builds; deleted on init.
+  static const _kLegacyBestCombo = 'stats_best_combo';
 
   /// This device's counter origin. Never exported — a hard sync mirrors a
   /// peer's counts but this device keeps its own identity for future counts.
@@ -57,6 +54,7 @@ class StatisticsService {
     _box = await openBoxSafely<dynamic>(boxName);
     _initialized = true;
     _originId ??= _resolveOriginId();
+    if (_box.containsKey(_kLegacyBestCombo)) await _box.delete(_kLegacyBestCombo);
   }
 
   /// This device's origin id, generated once on first use.
@@ -117,9 +115,6 @@ class StatisticsService {
     out[_originKey] = (out[_originKey] ?? 0) + 1;
     return out;
   }
-
-  static bool _sameCounter(Map<String, int> a, Map<String, int> b) =>
-      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
   // ── Stored-shape readers ─────────────────────────────────────
 
@@ -192,20 +187,6 @@ class StatisticsService {
     await _box.put(
         _kTotalPerfectSessions, _bump(_readPerfectSessionCounter()));
   }
-
-  /// Raises this device's best combo to [combo] if it is higher. Returns
-  /// whether it beat the best across all devices (a new personal best).
-  Future<bool> recordCombo(int combo) async {
-    final best = _counter(_box.get(_kBestCombo));
-    final overall = best.values.fold(0, max);
-    if (combo <= (best[_originKey] ?? 0)) return false;
-    best[_originKey] = combo;
-    await _box.put(_kBestCombo, best);
-    return combo > overall;
-  }
-
-  /// The longest combo across all devices, 0 when none was recorded.
-  int getBestCombo() => _counter(_box.get(_kBestCombo)).values.fold(0, max);
 
   // ── Computed getters ─────────────────────────────────────────
 
@@ -356,7 +337,6 @@ class StatisticsService {
       'answerTypeCountsV2': atV2,
       'srsQualityV2': srsV2,
       'totalPerfectSessionsV2': perfectV2,
-      'bestCombo': _counter(_box.get(_kBestCombo)),
     };
   }
 
@@ -456,14 +436,6 @@ class StatisticsService {
       changed = true;
     }
 
-    // 5. Best combo: per-origin max, read as the max across origins.
-    final localCombo = _counter(_box.get(_kBestCombo));
-    final mergedCombo = _mergeCounters(localCombo, _counter(remote['bestCombo']));
-    if (!_sameCounter(mergedCombo, localCombo)) {
-      await _box.put(_kBestCombo, mergedCombo);
-      changed = true;
-    }
-
     return changed;
   }
 
@@ -503,9 +475,6 @@ class StatisticsService {
       next[_kTotalPerfectSessions] = _counter(rawPerfect);
     }
 
-    final rawCombo = remote['bestCombo'];
-    if (rawCombo != null) next[_kBestCombo] = _counter(rawCombo);
-
     await _box.putAll(next);
 
     // Then drop everything exportForSync would have produced that the remote
@@ -516,8 +485,7 @@ class StatisticsService {
             (k.startsWith('stats_day_') ||
                 k == _kAnswerTypeCounts ||
                 k == _kSrsQuality ||
-                k == _kTotalPerfectSessions ||
-                k == _kBestCombo) &&
+                k == _kTotalPerfectSessions) &&
             !next.containsKey(k))
         .toList();
     await _box.deleteAll(stale);

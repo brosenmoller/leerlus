@@ -2810,11 +2810,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highlightPerfect => 'No mistakes';
 
   @override
-  String highlightNewBestCombo(int count) {
-    return 'New best combo: $count';
-  }
-
-  @override
   String highlightCombo(int count) {
     return 'Combo x$count';
   }
@@ -2888,12 +2883,4 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String funFactBestComboEver(int session, int best) {
-    return 'Best combo this session: $session. Your record: $best';
-  }
-
-  @override
-  String get statsBestCombo => 'Best combo';
 }

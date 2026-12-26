@@ -21,6 +21,7 @@ import 'package:leerlus/screens/question_display/srs_buttons.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
+import 'package:leerlus/utils/app_theme.dart';
 import 'package:leerlus/widgets/auto_scale_text.dart';
 import 'package:leerlus/widgets/effects/effects.dart';
 
@@ -401,6 +402,12 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     );
   }
 
+  /// The map stays light in dark mode, so what is drawn over it does too.
+  Widget _onLightMap(Widget child) =>
+      widget.question.answerType == AnswerType.mapRegion
+          ? Theme(data: mapLightTheme, child: child)
+          : child;
+
   @override
   Widget build(BuildContext context) {
     // Flashcards never show the continue button: in SRS mode the quality
@@ -583,7 +590,9 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                 duration: const Duration(milliseconds: 300),
                 child: IgnorePointer(
                   ignoring: !showContinue,
-                  child: ContinueButton(onContinue: _handleContinue, focusNode: _continueFocusNode),
+                  child: _onLightMap(ContinueButton(
+                      onContinue: _handleContinue,
+                      focusNode: _continueFocusNode)),
                 ),
               ),
             ),

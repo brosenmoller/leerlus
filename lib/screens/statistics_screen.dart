@@ -860,7 +860,6 @@ class _FunFactsCard extends StatelessWidget {
     final bestDayCount = svc.getBestDayCount();
     final mostActiveWeekday = svc.getMostActiveWeekday();
     final perfectSessions = svc.getTotalPerfectSessions();
-    final bestCombo = svc.getBestCombo();
     final uniqueQuestions = SrsService().getAllUserData().length;
 
     final locale = Localizations.localeOf(context).toString();
@@ -889,9 +888,6 @@ class _FunFactsCard extends StatelessWidget {
         (Icons.calendar_today_rounded, l10n.statsMostActiveDay, mostActiveDayStr),
       (Icons.school_rounded, l10n.statsUniqueQuestions, '$uniqueQuestions'),
       (Icons.star_rounded, l10n.statsPerfectSessions, '$perfectSessions'),
-      if (bestCombo > 0)
-        (Icons.local_fire_department_rounded, l10n.statsBestCombo,
-            '$bestCombo'),
     ];
 
     return Card(

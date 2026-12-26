@@ -7,13 +7,6 @@ class SessionSummary {
   final int answered;
   final int correct;
   final int bestCombo;
-
-  /// Whether [bestCombo] beat the best ever recorded before this session.
-  final bool newBestCombo;
-
-  /// The best combo ever, this session included.
-  final int bestComboEver;
-
   final int newLearned;
   final int promoted;
   final int restingLong;
@@ -33,8 +26,6 @@ class SessionSummary {
     required this.answered,
     required this.correct,
     this.bestCombo = 0,
-    this.newBestCombo = false,
-    this.bestComboEver = 0,
     this.newLearned = 0,
     this.promoted = 0,
     this.restingLong = 0,
@@ -48,8 +39,6 @@ class SessionSummary {
 
   factory SessionSummary.fromTracker(
     SessionTracker t, {
-    required bool newBestCombo,
-    required int bestComboEver,
     required int allTimeAnswered,
     ({int answered, int correct})? recent,
     DateTime? now,
@@ -58,8 +47,6 @@ class SessionSummary {
         answered: t.answered,
         correct: t.correct,
         bestCombo: t.bestCombo,
-        newBestCombo: newBestCombo,
-        bestComboEver: bestComboEver,
         newLearned: t.newLearned,
         promoted: t.promoted,
         restingLong: t.restingLong,
@@ -87,7 +74,6 @@ class SessionSummary {
 
 enum HighlightKind {
   perfect,
-  newBestCombo,
   combo,
   newLearned,
   promoted,
@@ -124,9 +110,7 @@ List<Highlight> sessionHighlights(SessionSummary s) {
   final median = s.medianAnswer;
   return [
     if (s.perfect) const Highlight(HighlightKind.perfect),
-    if (s.newBestCombo && s.bestCombo >= comboHighlightMin)
-      Highlight(HighlightKind.newBestCombo, s.bestCombo)
-    else if (s.bestCombo >= comboHighlightMin)
+    if (s.bestCombo >= comboHighlightMin)
       Highlight(HighlightKind.combo, s.bestCombo),
     if (s.newLearned > 0) Highlight(HighlightKind.newLearned, s.newLearned),
     if (s.promoted > 0) Highlight(HighlightKind.promoted, s.promoted),
@@ -144,7 +128,6 @@ enum FunFactKind {
   allTimeAnswers,
   aboveAverage,
   studyTime,
-  bestComboEver,
 }
 
 /// One line of trivia about the session. [value] is a count, a percentage
@@ -170,8 +153,6 @@ List<FunFact> funFactsFor(SessionSummary s) {
       FunFact(FunFactKind.allTimeAnswers, s.allTimeAnswered),
     if (s.duration.inMinutes >= 1)
       FunFact(FunFactKind.studyTime, s.duration.inMinutes),
-    if (s.bestComboEver > s.bestCombo && s.bestComboEver >= comboHighlightMin)
-      FunFact(FunFactKind.bestComboEver, s.bestComboEver, s.bestCombo),
   ];
   if (recent != null && recent.answered >= 20 && s.answered >= 5) {
     final mine = (s.accuracy * 100).round();

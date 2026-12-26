@@ -1009,7 +1009,6 @@
   "encourageOneMore2": "Nog één vraag!",
   "sessionHighlightsTitle": "Hoogtepunten",
   "highlightPerfect": "Foutloos",
-  "highlightNewBestCombo": "Nieuw record: {count} op rij",
   "highlightCombo": "Combo x{count}",
   "highlightNewLearned": "{count, plural, =1{1 nieuwe kaart geleerd} other{{count} nieuwe kaarten geleerd}}",
   "highlightPromoted": "{count, plural, =1{1 kaart gepromoveerd} other{{count} kaarten gepromoveerd}}",
@@ -1020,7 +1019,5 @@
   "funFactFastest": "Je snelste antwoord duurde {seconds} s",
   "funFactAllTime": "Daarmee sta je op {count} antwoorden in totaal",
   "funFactAboveAverage": "{mine}% goed, boven je recente gemiddelde van {average}%",
-  "funFactStudyTime": "{count, plural, =1{Je hebt 1 minuut gestudeerd} other{Je hebt {count} minuten gestudeerd}}",
-  "funFactBestComboEver": "Beste combo deze sessie: {session}. Je record: {best}",
-  "statsBestCombo": "Beste combo"
+  "funFactStudyTime": "{count, plural, =1{Je hebt 1 minuut gestudeerd} other{Je hebt {count} minuten gestudeerd}}"
 }

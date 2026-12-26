@@ -4364,12 +4364,6 @@ abstract class AppLocalizations {
   /// **'No mistakes'**
   String get highlightPerfect;
 
-  /// No description provided for @highlightNewBestCombo.
-  ///
-  /// In en, this message translates to:
-  /// **'New best combo: {count}'**
-  String highlightNewBestCombo(int count);
-
   /// No description provided for @highlightCombo.
   ///
   /// In en, this message translates to:
@@ -4435,18 +4429,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{You studied for 1 minute} other{You studied for {count} minutes}}'**
   String funFactStudyTime(int count);
-
-  /// No description provided for @funFactBestComboEver.
-  ///
-  /// In en, this message translates to:
-  /// **'Best combo this session: {session}. Your record: {best}'**
-  String funFactBestComboEver(int session, int best);
-
-  /// No description provided for @statsBestCombo.
-  ///
-  /// In en, this message translates to:
-  /// **'Best combo'**
-  String get statsBestCombo;
 }
 
 class _AppLocalizationsDelegate

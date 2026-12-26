@@ -10,6 +10,7 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/services/map_tiles.dart';
 import 'package:leerlus/services/settings_service.dart';
+import 'package:leerlus/utils/app_theme.dart';
 
 /// Screen distances the map's tap handling and drawing work in, in logical
 /// pixels at any zoom.
@@ -353,31 +354,32 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     _watchTiles(_online && geo != null);
     final noConnection = _online && !MapTiles().reachable.value;
     final online = _online && geo != null && !noConnection;
-    final cs = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final colors = _MapColors(
-      sea: dark ? const Color(0xFF16222E) : const Color(0xFFDCEAF4),
-      context: dark ? const Color(0xFF3A3F44) : const Color(0xFFD9D9D6),
-      land: dark ? const Color(0xFF5B6168) : const Color(0xFFF6F1E4),
-      border: dark ? const Color(0xFF1B1E22) : const Color(0xFF6E6A60),
-      road: dark ? const Color(0xFF8A7F6A) : const Color(0xFFE0B989),
-      river: dark ? const Color(0xFF4F7FA6) : const Color(0xFF9CC3E4),
-      water: dark ? const Color(0xFF5E9BD0) : const Color(0xFF5A9BD8),
-      relief: dark ? const Color(0xFF8A7556) : const Color(0xFFD2B48C),
-      label: dark ? const Color(0xFFE6E6E6) : const Color(0xFF3B3B3B),
-      halo: dark ? const Color(0xFF16222E) : Colors.white,
+    // Always light, in dark mode too: the online tiles are light, and a dark
+    // offline style would change the look with the connection.
+    final cs = mapLightTheme.colorScheme;
+    const colors = _MapColors(
+      sea: Color(0xFFDCEAF4),
+      context: Color(0xFFD9D9D6),
+      land: Color(0xFFF6F1E4),
+      border: Color(0xFF6E6A60),
+      road: Color(0xFFE0B989),
+      river: Color(0xFF9CC3E4),
+      water: Color(0xFF5A9BD8),
+      relief: Color(0xFFD2B48C),
+      label: Color(0xFF3B3B3B),
+      halo: Colors.white,
       // Saturated, so it never reads as OSM's pale forest and park greens.
-      correct: const Color(0xFF00C853),
-      wrong: Colors.red.shade400,
-      picked: cs.primary,
+      correct: Color(0xFF00C853),
+      wrong: Color(0xFFEF5350),
     );
+    final picked = cs.primary;
 
     // Wrong: tapped red and target green. Right: target green. Picking: the
     // picked region (before any tap, the question's current one) in the
     // primary colour.
     final pickedId = _tapped?.id ?? _targetId;
     final highlights = <String, Color>{
-      if (_picking && pickedId.isNotEmpty) pickedId: colors.picked,
+      if (_picking && pickedId.isNotEmpty) pickedId: picked,
       if (!_picking && _answered) _targetId: colors.correct,
       if (!_picking && _answered && !correct && _tapped != null)
         _tapped!.id: colors.wrong,
@@ -389,7 +391,9 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
             ? l10n.mapRegionYouTapped(_tapped!.name)
             : null;
 
-    return Padding(
+    return Theme(
+      data: mapLightTheme,
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
@@ -496,7 +500,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
                     child: IgnorePointer(
                       child: Center(
                         child: Material(
-                          color: (_picking ? colors.picked : colors.wrong)
+                          color: (_picking ? picked : colors.wrong)
                               .withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(8),
                           child: Padding(
@@ -548,6 +552,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
             );
           }),
         ),
+      ),
       ),
     );
   }
@@ -616,7 +621,7 @@ class _MapButton extends StatelessWidget {
 
 class _MapColors {
   final Color sea, context, land, border, road, river, water, relief, label, halo;
-  final Color correct, wrong, picked;
+  final Color correct, wrong;
 
   const _MapColors({
     required this.sea,
@@ -631,7 +636,6 @@ class _MapColors {
     required this.halo,
     required this.correct,
     required this.wrong,
-    required this.picked,
   });
 }
 

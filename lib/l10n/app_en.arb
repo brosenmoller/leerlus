@@ -1332,10 +1332,6 @@
   "encourageOneMore2": "Last one coming up!",
   "sessionHighlightsTitle": "Highlights",
   "highlightPerfect": "No mistakes",
-  "highlightNewBestCombo": "New best combo: {count}",
-  "@highlightNewBestCombo": {
-    "placeholders": { "count": { "type": "int" } }
-  },
   "highlightCombo": "Combo x{count}",
   "@highlightCombo": {
     "placeholders": { "count": { "type": "int" } }
@@ -1373,10 +1369,5 @@
   "funFactStudyTime": "{count, plural, =1{You studied for 1 minute} other{You studied for {count} minutes}}",
   "@funFactStudyTime": {
     "placeholders": { "count": { "type": "int" } }
-  },
-  "funFactBestComboEver": "Best combo this session: {session}. Your record: {best}",
-  "@funFactBestComboEver": {
-    "placeholders": { "session": { "type": "int" }, "best": { "type": "int" } }
-  },
-  "statsBestCombo": "Best combo"
+  }
 }

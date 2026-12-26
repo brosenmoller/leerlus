@@ -7,21 +7,20 @@ void main() {
   List<HighlightKind> kinds(SessionSummary s) =>
       [for (final h in sessionHighlights(s)) h.kind];
 
-  test('a perfect session with a new best combo', () {
-    final s = SessionSummary(answered: 12, correct: 12, bestCombo: 12,
-        newBestCombo: true, bestComboEver: 12);
+  test('a perfect session with a long combo', () {
+    const s = SessionSummary(answered: 12, correct: 12, bestCombo: 12);
     expect(sessionHighlights(s), [
       const Highlight(HighlightKind.perfect),
-      const Highlight(HighlightKind.newBestCombo, 12),
+      const Highlight(HighlightKind.combo, 12),
     ]);
   });
 
-  test('a short combo earns no chip, a known best only the combo chip', () {
+  test('a short combo earns no chip', () {
     expect(kinds(const SessionSummary(answered: 6, correct: 4, bestCombo: 3)),
         isEmpty);
     expect(
-        sessionHighlights(const SessionSummary(
-            answered: 10, correct: 8, bestCombo: 7, bestComboEver: 20)),
+        sessionHighlights(
+            const SessionSummary(answered: 10, correct: 8, bestCombo: 7)),
         [const Highlight(HighlightKind.combo, 7)]);
   });
 
@@ -65,8 +64,6 @@ void main() {
       final s = SessionSummary(
         answered: 10,
         correct: 9,
-        bestCombo: 6,
-        bestComboEver: 30,
         answerTimes: const [
           Duration(milliseconds: 1500),
           Duration(milliseconds: 1200),
@@ -81,8 +78,6 @@ void main() {
       expect(facts[FunFactKind.fastestAnswer]!.value, 1200);
       expect(facts[FunFactKind.aboveAverage]!.value, 90);
       expect(facts[FunFactKind.aboveAverage]!.other, 80);
-      expect(facts[FunFactKind.bestComboEver]!.value, 30);
-      expect(facts[FunFactKind.bestComboEver]!.other, 6);
     });
 
     test('below average or too little history is not mentioned', () {

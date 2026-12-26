@@ -17,6 +17,10 @@ ThemeData buildLightTheme() => ThemeData(
       pageTransitionsTheme: _pageTransitions(),
     );
 
+/// The light theme for widgets that stay light in dark mode, such as the map
+/// (its online tiles are always light) and what sits on top of it.
+final ThemeData mapLightTheme = buildLightTheme();
+
 /// Dark theme on soft greys. Material 3's default dark surface (about
 /// #111318) is close to black and harsh to read on, so the whole surface
 /// family is lifted a few tones while keeping its steps between levels.
