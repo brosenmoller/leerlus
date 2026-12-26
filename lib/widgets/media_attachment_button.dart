@@ -245,7 +245,8 @@ class MediaAttachmentButton extends StatelessWidget {
   // ── Narrow-screen sheet ────────────────────────────────────────────────────
 
   /// The sheet only *chooses*; it pops with an intent and this button carries it
-  /// out. Running the file picker or a dialog from inside the sheet would leave
+  /// out. The one exception is a preview from the manage page, which opens on
+  /// top of the sheet so that closing it returns to the list. Running the file picker or a dialog from inside the sheet would leave
   /// them anchored to a route that is about to close, so the follow-up work is
   /// deliberately done back here, against the button's own live context.
   Future<void> _openSheet(BuildContext context) async {
@@ -332,7 +333,8 @@ class MediaAttachmentButton extends StatelessWidget {
 
 /// One row of the manage submenu: thumbnail, filename, and a remove button.
 ///
-/// The row itself opens the preview; the trailing X removes. The X is its own
+/// The row itself opens the preview and leaves the menu open beneath it, so
+/// closing the preview returns to the list; the trailing X removes. The X is its own
 /// button so it takes the tap instead of the enclosing menu item.
 class _ManageRow extends StatelessWidget {
   final String path;
@@ -361,6 +363,7 @@ class _ManageRow extends StatelessWidget {
           onRemove();
         },
       ),
+      closeOnActivate: false,
       onPressed: onView,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 220),
@@ -399,7 +402,8 @@ class _RemoveIntent extends _AttachmentIntent {
 /// with a back arrow, so nothing is ever drawn over anything else.
 class _AttachmentSheet extends StatefulWidget {
   /// Borrowed purely for its labels and its attachment list — the sheet never
-  /// calls the button's callbacks, it pops an intent instead.
+  /// calls the button's callbacks, it pops an intent instead. Previewing from
+  /// the manage page changes nothing, so that alone happens in place.
   final MediaAttachmentButton button;
 
   const _AttachmentSheet({required this.button});
@@ -531,7 +535,7 @@ class _AttachmentSheetState extends State<_AttachmentSheet> {
             icon: const Icon(Icons.close),
             onPressed: () => _pop(_RemoveIntent(path)),
           ),
-          onTap: () => _pop(_ViewIntent(path)),
+          onTap: () => MediaPreviewDialog.show(context, path),
         ),
     ];
   }
