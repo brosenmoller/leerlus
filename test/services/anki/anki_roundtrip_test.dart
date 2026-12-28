@@ -31,7 +31,7 @@ Map<String, dynamic> _content() => {
       'folders': [
         {'id': 'f1', 'parentFolderId': null, 'title': 'Lang', 'imagePath': null},
         {'id': 'f2', 'parentFolderId': 'f1', 'title': 'Dutch', 'imagePath': null},
-        // Outside the export: its quiz's deck starts at the quiz.
+        // Outside the export, so the quiz's deck starts at the quiz.
       ],
       'quizzes': [
         {
@@ -176,7 +176,7 @@ void main() {
   });
 }
 
-// ── A hand-built Anki 2.1.50+ package ────────────────────────────────────
+// A hand-built Anki 2.1.50+ package.
 
 List<int> _varint(int v) {
   final out = <int>[];
@@ -255,7 +255,7 @@ Uint8List _modernPackage() {
   final zstd = ZstdEncoder();
   final manifest = _len(1, _str(1, 'img.png'));
   final archive = Archive()
-    // The dummy legacy collection modern exports carry, which must be ignored.
+    // The dummy collection modern exports carry, which must be ignored.
     ..addFile(ArchiveFile.bytes('collection.anki2', [1, 2, 3]))
     ..addFile(ArchiveFile.bytes(
         'collection.anki21b', zstd.encodeBytes(File(path).readAsBytesSync())))

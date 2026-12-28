@@ -14,14 +14,12 @@ import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 
-/// What [SrsService.undo] needs to take back one answer.
 class SrsUndo {
   final String questionId;
 
-  /// A copy of the stored entry before the answer; null if there was none.
+  /// The stored entry before the answer; null if there was none.
   final UserQuestionData? before;
 
-  /// The review log entry the answer appended.
   final String logKey;
 
   const SrsUndo({
@@ -42,16 +40,12 @@ class SrsService {
 
   final QuestionService _questionService = QuestionService();
 
-  /// Bumped whenever a question's SRS enrollment changes, so widgets that show
-  /// aggregate enrollment state (e.g. [FolderTile]) can refresh reactively
-  /// rather than only on a fresh build.
+  /// Bumped when any question's enrollment changes.
   final ValueNotifier<int> enrollmentRevision = ValueNotifier<int>(0);
 
-  /// Initialize Hive box
   Future<void> init() async {
     if (_initialized) { return; }
     _userQuestionBox = await openBoxSafely<UserQuestionData>(boxName);
-    // Every answer is logged, so the logs open with the SRS data.
     await ReviewLogService().init();
     await ExternalScoreService().init();
     _initialized = true;
@@ -62,7 +56,6 @@ class SrsService {
     return _userQuestionBox;
   }
 
-  /// Get UserQuestionData for a specific question
   UserQuestionData getUserData(QuestionData question) {
     UserQuestionData? userData = _box.get(question.id);
     if (userData == null) {
@@ -71,20 +64,15 @@ class SrsService {
         questionId: question.id,
         easeFactor: settings.initialEase,
       );
-      // Intentionally NOT persisted. A default placeholder just means "no SRS
-      // data yet"; persisting it (with spacedRepetitionEnabled:false and
-      // lastReviewed:now) used to pollute the box with disabled entries whose
-      // fresh timestamp could win a sync last-write-wins merge and wrongly
-      // disable a question that was enrolled on another device. Callers that
-      // actually change state (enroll/answer) persist explicitly.
+      // Not persisted: a placeholder with a fresh timestamp could win a sync
+      // merge and disable a card enrolled on another device.
     }
     return userData;
   }
 
-  /// The stored entry for [questionId], or null when it has no SRS data yet.
+  /// Null when the question has no SRS data yet.
   UserQuestionData? getStoredUserData(String questionId) => _box.get(questionId);
 
-  /// Sets the User Data's spacedRepetitionEnabled for this question to 'enabled'
   Future<void> setQuestionSrs(QuestionData question, bool enabled) async {
     final userData = getUserData(question);
     userData.spacedRepetitionEnabled = enabled;
@@ -94,10 +82,7 @@ class SrsService {
     enrollmentRevision.value++;
   }
 
-  /// A freshly enrolled card waits in the new-question queue when the limit is
-  /// on and it has never been studied. Re-enrolling a studied card keeps it in
-  /// rotation. An external quiz never waits: it is a reminder the user added
-  /// on purpose, not a new fact to pace.
+  /// External quizzes and already studied cards never wait in the queue.
   bool _shouldQueue(UserQuestionData data) =>
       SettingsService().newCardLimitEnabled &&
       !data.hasProgress &&
@@ -107,9 +92,7 @@ class SrsService {
       _questionService.getQuestion(questionId)?.answerType ==
       AnswerType.external;
 
-  /// Enroll [questionId] in SRS iff its quiz already has SRS enabled (any other
-  /// question in the quiz is enrolled). Call right after inserting a new question.
-  /// A fresh card is due immediately (nextReview defaults to now).
+  /// Enrolls a new question when its quiz has any enrolled question.
   Future<void> enrollIfQuizEnabled(String quizId, String questionId) async {
     final quiz = _questionService.getQuiz(quizId);
     if (quiz == null) return;
@@ -130,10 +113,8 @@ class SrsService {
     await releaseNewCards();
   }
 
-  /// Back-fill: ensure every question in an SRS-enabled quiz is itself enrolled.
-  /// A quiz counts as SRS-enabled if any of its questions is enrolled. Idempotent
-  /// and cheap (in-memory reads; only writes questions that actually change), so it
-  /// is safe to run on every startup. Returns the number of questions newly enrolled.
+  /// Enrolls every question of a quiz that has any enrolled question.
+  /// Idempotent. Returns the number newly enrolled.
   Future<int> reconcileQuizEnrollment() async {
     int changed = 0;
     for (final quiz in _questionService.getAllQuizzes()) {
@@ -167,17 +148,14 @@ class SrsService {
       .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
       .length;
 
-  /// Moves queued never-studied cards into rotation.
+  /// Moves queued never-studied cards into rotation and returns how many.
   ///
   /// - Limit off: releases the whole queue.
-  /// - [manual]: releases the next batch of `limit` cards, ignoring the daily
-  ///   budget and leaving it untouched.
-  /// - Otherwise (the daily top-up): releases at most `limit` cards per day,
-  ///   and only enough to bring the active never-studied pool back up to
-  ///   `limit`, so unstudied new cards never pile up.
+  /// - [manual]: releases `limit` cards, leaving the daily budget untouched.
+  /// - Otherwise: at most `limit` per day, and never more than `limit` active
+  /// never-studied cards.
   ///
-  /// Idempotent within a day, so it is safe to call on every screen visit.
-  /// Returns the number of cards released.
+  /// Idempotent within a day.
   Future<int> releaseNewCards({bool manual = false}) async {
     final settings = SettingsService();
     final queue = _queueInOrder();
@@ -220,8 +198,7 @@ class SrsService {
     return released.length;
   }
 
-  /// Queued cards, oldest enrollment first. Ties (a whole quiz enrolled at
-  /// once) keep the quiz's own question order.
+  /// Oldest enrollment first; ties keep the quiz's question order.
   List<UserQuestionData> _queueInOrder() {
     final queue = _box.values
         .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
@@ -245,19 +222,16 @@ class SrsService {
     return queue;
   }
 
-  /// Puts the Updated User Data into Hive
   Future<void> updateUserData(UserQuestionData userData) async {
     await _box.put(userData.questionId, userData);
     enrollmentRevision.value++;
   }
 
-  /// The FSRS scheduler for the current settings.
   FsrsScheduler get fsrsScheduler =>
       FsrsScheduler(SettingsService().fsrsSettings);
 
-  /// Schedules [data] in place after an answer of [quality], with whichever
-  /// algorithm is selected. Pure apart from mutating [data], so the SRS
-  /// buttons run it on a copy to preview each grade.
+  /// Schedules [data] in place with the selected algorithm. Has no other side
+  /// effects, so the SRS buttons run it on a copy as a preview.
   void applyAnswer(UserQuestionData data, SrsQuality quality) {
     final settings = SettingsService();
     switch (settings.srsAlgorithm) {
@@ -272,7 +246,6 @@ class SrsService {
     }
   }
 
-  /// Whether an SRS map card with [data] shows its borders under [mode].
   static bool showsMapBorders(UserQuestionData? data, MapBorderMode mode) =>
       switch (mode) {
         MapBorderMode.always => true,
@@ -280,19 +253,12 @@ class SrsService {
         MapBorderMode.mixed => (data?.mapStage ?? 0) == 0,
       };
 
-  /// The border stage of a map card, applied after scheduling [quality].
+  /// Updates a map card's border stage, after scheduling [quality].
   ///
-  /// In [MapBorderMode.mixed]: with borders (stage 0), the card moves to
-  /// stage 1 as soon as it is in review (graduated, or already mature from
-  /// before stages existed), and its schedule starts over: learning it
-  /// without borders is a new task. Without borders, [maxMisses] Again
-  /// answers in a row send it back to stage 0, keeping the schedule the
-  /// answer gave it.
-  ///
-  /// In [MapBorderMode.always] the stage is left alone, so switching back to
-  /// mixed promotes the card as mixed would have. In [MapBorderMode.never]
-  /// the card is learned without borders, so it moves to stage 1 without a
-  /// restart: switching back to mixed must not start it over.
+  /// Mixed: a card in review moves from stage 0 (borders) to 1 (none) and
+  /// restarts its schedule; [maxMisses] Again answers in a row move it back.
+  /// Always: the stage is left alone.
+  /// Never: moves to stage 1 without a restart.
   @visibleForTesting
   static void applyMapStage(
       UserQuestionData data, SrsQuality quality, double initialEase,
@@ -332,8 +298,7 @@ class SrsService {
       _questionService.getQuestion(questionId)?.answerType ==
       AnswerType.mapRegion;
 
-  /// Update user data after answering a question, and log the answer.
-  /// Returns what [undo] needs to take the answer back.
+  /// Schedules and logs an answer.
   Future<SrsUndo> updateAfterAnswer(
       QuestionData question, SrsQuality quality) async {
     final before = _box.get(question.id)?.copy();
@@ -354,10 +319,8 @@ class SrsService {
     return SrsUndo(questionId: question.id, before: before, logKey: entry.key);
   }
 
-  /// Takes back an answer recorded by [updateAfterAnswer]: the card returns
-  /// to exactly its earlier state (or has no SRS data again, if it had none)
-  /// and the answer leaves the review log. Statistics counters are not
-  /// reverted: they only grow, and sync merges them by maximum.
+  /// Restores the card and removes the review log entry. Statistics counters
+  /// stay: they only grow, and sync merges them by maximum.
   Future<void> undo(SrsUndo step) async {
     final before = step.before;
     if (before == null) {
@@ -371,12 +334,11 @@ class SrsService {
 
   // ── Suspend and leeches ───────────────────────────────────────────────────
 
-  /// Suspends or unsuspends [questionId]. A suspended card is never due and
-  /// keeps its schedule, so unsuspending makes it due on its old date.
+  /// A suspended card is never due and keeps its schedule.
   Future<void> setSuspended(String questionId, bool value) =>
       setSuspendedAll([questionId], value);
 
-  /// [setSuspended] for several cards in one write and one notification.
+  /// Batch version of [setSuspended], with a single write and notification.
   Future<void> setSuspendedAll(Iterable<String> questionIds, bool value) async {
     final now = DateTime.now();
     final changed = <String, UserQuestionData>{};
@@ -395,8 +357,7 @@ class SrsService {
     enrollmentRevision.value++;
   }
 
-  /// Enrolled, suspended cards whose question still exists, most recently
-  /// suspended first.
+  /// Most recently suspended first.
   List<UserQuestionData> suspendedCards() {
     final epoch = DateTime.fromMillisecondsSinceEpoch(0);
     return _box.values
@@ -409,8 +370,7 @@ class SrsService {
           .compareTo(a.suspendedChangedAt ?? epoch));
   }
 
-  /// Enrolled cards with at least [SettingsService.leechThreshold] lapses,
-  /// most lapses first. Empty when leech detection is off.
+  /// Most lapses first. Empty when leech detection is off.
   List<UserQuestionData> leeches() {
     final threshold = SettingsService().leechThreshold;
     if (threshold <= 0) return [];
@@ -423,20 +383,16 @@ class SrsService {
       ..sort((a, b) => b.lapses.compareTo(a.lapses));
   }
 
-  /// Whether [data] counts as a leech under the current threshold.
   static bool isLeech(UserQuestionData data) {
     final threshold = SettingsService().leechThreshold;
     return threshold > 0 && data.lapses >= threshold;
   }
 
-  /// Clears the lapse count, e.g. after the card was rewritten. Does not touch
-  /// the schedule or [UserQuestionData.lastReviewed], so a sync merge can
-  /// bring the old count back from a peer whose schedule wins.
+  /// Leaves the schedule alone, so a sync merge can bring the count back from a
+  /// peer whose schedule wins.
   Future<void> resetLapses(String questionId) => resetLapsesAll([questionId]);
 
-  /// [resetLapses] for several cards in one write and one notification.
-  /// Returns the counts it cleared, for [restoreLapses]; cards that had none
-  /// are left out.
+  /// Batch version of [resetLapses]. Returns the counts it cleared.
   Future<Map<String, int>> resetLapsesAll(Iterable<String> questionIds) async {
     final cleared = <String, int>{};
     final changed = <String, UserQuestionData>{};
@@ -453,8 +409,7 @@ class SrsService {
     return cleared;
   }
 
-  /// Takes back a [resetLapsesAll]. Adds to the current count, so a lapse
-  /// made since the reset is kept.
+  /// Adds to the current counts, keeping lapses made since the reset.
   Future<void> restoreLapses(Map<String, int> counts) async {
     final changed = <String, UserQuestionData>{};
     counts.forEach((id, count) {
@@ -470,9 +425,8 @@ class SrsService {
 
   // ── Forecast ──────────────────────────────────────────────────────────────
 
-  /// Cards coming due on each of the next [days] calendar days, today first.
-  /// Overdue cards count for today. Only enrolled cards in rotation (not
-  /// queued, not suspended) whose question still exists are counted.
+  /// Cards due on each of the next [days] calendar days, today first. Overdue
+  /// cards count as today; queued and suspended cards are left out.
   List<int> dueForecast(int days, {DateTime? now}) {
     final counts = List<int>.filled(days, 0);
     if (days <= 0) return counts;
@@ -493,20 +447,17 @@ class SrsService {
     return counts;
   }
 
-  /// Enrolled questions that still exist, queued and suspended ones included.
+  /// Includes queued and suspended cards.
   int enrolledCount() => _box.values
       .where((d) =>
           d.spacedRepetitionEnabled &&
           _questionService.getQuestion(d.questionId) != null)
       .length;
 
-  /// Shortest wait after grading an external quiz. Again would otherwise
-  /// come back in minutes, which makes no sense for a whole round.
+  /// Again would otherwise bring a whole round back within minutes.
   static const Duration externalMinInterval = Duration(days: 1);
 
-  /// The share of a round that counts as well remembered when grading an
-  /// external quiz ([ExternalConfig.gradeFor]): FSRS's desired retention, or
-  /// [ExternalConfig.defaultTarget] under SM-2.
+  /// Target passed to [ExternalConfig.gradeFor].
   double get externalGradeTarget {
     final settings = SettingsService();
     return switch (settings.srsAlgorithm) {
@@ -515,10 +466,9 @@ class SrsService {
     };
   }
 
-  /// Schedules an external quiz after a round scored [correct] out of
-  /// [total], and records the score. Deliberately not in the review log: a
-  /// whole-quiz score is not one recall, and must not reach the optimizer or
-  /// the retention statistics.
+  /// Schedules an external quiz and records its score. Not in the review log: a
+  /// round score is not one recall, and would distort the optimizer and
+  /// retention.
   Future<SrsQuality> updateAfterExternalAnswer(
       QuestionData question, int correct, int total) async {
     final quality =
@@ -535,20 +485,14 @@ class SrsService {
     return quality;
   }
 
-  /// Return all questions due for review from a given list
   List<QuestionData> getDueQuestions(List<QuestionData> allQuestions) {
     return allQuestions
         .where((question) => getUserData(question).isDue)
         .toList();
   }
 
-  /// The [limit] most-overdue questions from [questions] — soonest [nextReview]
-  /// first. Returns a copy of everything when [limit] is <= 0 (unlimited) or
-  /// >= the list length.
-  ///
-  /// Deliberately does not shuffle: [SrsSessionScreen] runs the result through
-  /// `scrambleQuestions`, which also keeps chained flashcards apart. Sort here,
-  /// slice, and let the session randomise presentation order.
+  /// The [limit] questions with the earliest [nextReview], or all of them when
+  /// [limit] <= 0. The session shuffles the presentation order.
   List<QuestionData> takeMostOverdue(List<QuestionData> questions, int limit) {
     final sorted = [...questions]..sort(
         (a, b) => getUserData(a).nextReview.compareTo(getUserData(b).nextReview));
@@ -556,7 +500,6 @@ class SrsService {
     return sorted.sublist(0, limit);
   }
 
-  /// Get all questions in a specific quiz
   List<QuestionData> getQuestionsForQuiz({String? quizId, QuizData? quiz}) {
     QuizData? q = quiz ?? (quizId != null ? _questionService.getQuiz(quizId) : null);
     if (q == null) return [];
@@ -567,41 +510,28 @@ class SrsService {
         .toList();
   }
 
-  /// Return all UserQuestionData
   List<UserQuestionData> getAllUserData() {
     return _box.values.toList();
   }
 
-  /// All UserQuestionData except external quizzes, whose schedule follows a
-  /// whole round's score rather than a single recall. For memory statistics.
+  /// Leaves out external quizzes, whose schedule does not follow single
+  /// recalls.
   List<UserQuestionData> getRecallUserData() =>
       _box.values.where((d) => !_isExternal(d.questionId)).toList();
 
-  /// Remove SRS data for a deleted question.
   Future<void> deleteUserData(String questionId) async {
     await _box.delete(questionId);
   }
 
-  /// Reset all user SRS data
   Future<void> resetAll() async {
     await _box.clear();
   }
 
-  /// Upsert SRS data from sync, merging it against any local entry.
+  /// Merges an entry from sync. Returns whether the stored entry changed.
   ///
-  /// Resolves the two orthogonal concerns separately:
-  ///  - **Review progress** (streak / ease / interval / schedule / FSRS
-  ///    state): an entry that has actually been reviewed always wins over a
-  ///    never-reviewed one; if both
-  ///    (or neither) carry progress, the more recently reviewed wins. This stops a
-  ///    freshly-enrolled placeholder (lastReviewed = enrollment time, streak 0,
-  ///    interval 0) from clobbering a peer's real review history just because its
-  ///    enrollment timestamp happens to be newer.
-  ///  - **Enrollment** (spacedRepetitionEnabled): plain last-write-wins by
-  ///    lastReviewed, preserving the previous enable/disable sync behaviour.
-  /// Returns true when the stored entry was created or actually changed, false
-  /// when the incoming entry brought nothing new (used by sync to report only
-  /// real changes).
+  /// The schedule comes from the reviewed side over a never-reviewed one, else
+  /// from the most recent review. Enrollment and suspension are last-write-wins
+  /// by their own timestamps.
   Future<bool> upsertUserData(UserQuestionData incoming) async {
     final existing = _box.get(incoming.questionId);
     if (existing == null) {
@@ -616,8 +546,7 @@ class SrsService {
     return false;
   }
 
-  /// Returns the merged entry, or [existing] unchanged when [incoming] adds
-  /// nothing. See [upsertUserData] for the resolution rules.
+  /// Returns [existing] itself when [incoming] adds nothing.
   UserQuestionData _mergeSrs(
       UserQuestionData existing, UserQuestionData incoming) {
     bool hasProgress(UserQuestionData d) => d.hasProgress;
@@ -625,15 +554,14 @@ class SrsService {
 
     final bool scheduleFromIncoming;
     if (hasProgress(incoming) != hasProgress(existing)) {
-      scheduleFromIncoming = hasProgress(incoming); // the reviewed entry wins
+      scheduleFromIncoming = hasProgress(incoming);
     } else {
-      scheduleFromIncoming = incomingNewer; // tie/both → last-write-wins
+      scheduleFromIncoming = incomingNewer;
     }
 
-    // Enrollment is resolved by its own timestamp so a disable (which never
-    // advances lastReviewed) still propagates. When only one side carries the
-    // timestamp, that side wins (an explicit toggle beats a legacy write); when
-    // neither does, fall back to lastReviewed last-write-wins.
+    // Disabling does not advance lastReviewed, so enrollment has its own
+    // timestamp. A side with one beats a side without; with neither,
+    // lastReviewed decides.
     final DateTime? existingEnroll = existing.enrollmentChangedAt;
     final DateTime? incomingEnroll = incoming.enrollmentChangedAt;
     final bool enrollFromIncoming;
@@ -658,8 +586,7 @@ class SrsService {
     final bool queued =
         existing.queued && incoming.queued && !hasProgress(schedule);
 
-    // Suspension: last-write-wins by its own timestamp, with the same rules
-    // as enrollment above.
+    // Same rules as enrollment.
     final DateTime? existingSusp = existing.suspendedChangedAt;
     final DateTime? incomingSusp = incoming.suspendedChangedAt;
     final bool suspFromIncoming;
@@ -682,7 +609,7 @@ class SrsService {
         queued == existing.queued &&
         suspended == existing.suspended &&
         suspendedChangedAt == existingSusp) {
-      return existing; // nothing the incoming entry brings changes our copy
+      return existing;
     }
 
     return UserQuestionData(
@@ -692,17 +619,15 @@ class SrsService {
       intervalSeconds: schedule.intervalSeconds,
       lastReviewed: schedule.lastReviewed,
       nextReview: schedule.nextReview,
-      // The FSRS state belongs to the schedule it was computed with. An entry
-      // from an older build carries none, which converts again from its SM-2
-      // fields on the next FSRS review.
+      // These fields belong to the winning schedule. An older build sends no
+      // FSRS state; it is then converted from the SM-2 fields at the next
+      // review.
       stability: schedule.stability,
       difficulty: schedule.difficulty,
       fsrsState: schedule.fsrsState,
       fsrsStep: schedule.fsrsStep,
-      // The border stage of a map card belongs to its schedule too.
       mapStage: schedule.mapStage,
       mapStageMisses: schedule.mapStageMisses,
-      // Lapses are counted by the answers that built this schedule.
       lapses: schedule.lapses,
       suspended: suspended,
       suspendedChangedAt: suspendedChangedAt,
@@ -712,11 +637,8 @@ class SrsService {
     );
   }
 
-  /// Replaces all SRS data with [entries] exactly (hard sync overwrite).
-  /// Unlike [upsertUserData] this drops any local entries not present in
-  /// [entries], so this device mirrors the initiator.
-  /// Writes the new entries before removing the old ones, so an interruption
-  /// can never leave the box empty.
+  /// Mirrors [entries] exactly (hard sync). Writes before deleting, so an
+  /// interruption never leaves the box empty.
   Future<void> replaceAllFromSync(Iterable<UserQuestionData> entries) async {
     final next = {for (final e in entries) e.questionId: e};
     await _box.putAll(next);

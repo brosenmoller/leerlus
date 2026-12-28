@@ -2,8 +2,8 @@
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/streak_service.dart';
 
-/// Displays a contextual streak result after completing a quiz or SRS session.
-/// Returns an empty widget for [StreakEvent.disabled] and [StreakEvent.sameDay].
+/// The streak result after a session. Empty for [StreakEvent.disabled] and
+/// [StreakEvent.sameDay].
 class StreakBanner extends StatelessWidget {
   final StreakEvent event;
 

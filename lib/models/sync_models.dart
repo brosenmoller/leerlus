@@ -1,7 +1,5 @@
-/// Timestamps go over the wire in UTC (`...Z`), so devices in different time
-/// zones, or either side of a DST change, compare the same instants. Older
-/// builds sent local time without an offset; those still parse (as local
-/// time) and older builds parse the `Z` form fine.
+/// UTC, so devices in different time zones compare the same instant. Older
+/// builds send local time without an offset, which still parses.
 String encodeSyncTime(DateTime t) => t.toUtc().toIso8601String();
 
 DateTime decodeSyncTime(String s) => DateTime.parse(s).toLocal();
@@ -36,8 +34,7 @@ class SyncEntry {
   final DateTime createdAt;
   final String? contentHash;
 
-  /// Last local modification time, used by sync for last-write-wins.
-  /// Nullable for backward-compat: absent when received from an older client.
+  /// For last-write-wins. Null from an older peer.
   final DateTime? updatedAt;
 
   const SyncEntry({
@@ -64,8 +61,8 @@ class SyncEntry {
       );
 }
 
-/// Records a deletion for sync propagation. [entityType] is one of
-/// 'folder' | 'quiz' | 'question' | 'favorite'.
+/// A deletion to propagate. [entityType] is 'folder', 'quiz', 'question' or
+/// 'favorite'.
 class SyncTombstone {
   final String entityId;
   final String entityType;
@@ -90,19 +87,19 @@ class SyncTombstone {
       );
 }
 
-/// Parses a tombstone list defensively — absent on older clients → empty.
+/// Empty when absent (older peer).
 List<SyncTombstone> _tombstonesFromJson(dynamic raw) =>
     (raw as List?)
         ?.map((e) => SyncTombstone.fromJson(Map<String, dynamic>.from(e as Map)))
         .toList() ??
     const [];
 
-/// Parses a review-log or external-score heads map ({origin: seq}) defensively.
+/// {origin: seq}
 Map<String, int> _headsFromJson(dynamic raw) =>
     (raw as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toInt())) ??
     const {};
 
-/// Parses a {id: isoString} map defensively.
+/// {id: ISO timestamp}
 Map<String, String> _strMapFromJson(dynamic raw) =>
     (raw as Map?)?.map((k, v) => MapEntry(k as String, v as String)) ??
     const {};
@@ -114,18 +111,17 @@ class SyncManifest {
   final List<String> srsKeys;
   final List<String> favoriteSyncIds;
 
-  /// Deletions (content + favorites) for propagation. Empty for older clients.
+  /// Content and favorites. Empty from an older peer.
   final List<SyncTombstone> tombstones;
 
-  /// favorited quizId -> addedAt ISO string. Empty for older clients.
+  /// quizId -> addedAt ISO. Empty from an older peer.
   final Map<String, String> favoriteAddedAt;
 
-  /// Review-log heads ([ReviewLogService.heads]): what the sender already
-  /// holds. Empty for older clients, which then get the whole log.
+  /// What the sender already holds ([ReviewLogService.heads]). An older peer
+  /// sends none and gets the whole log.
   final Map<String, int> reviewLogHeads;
 
-  /// External-quiz score heads ([ExternalScoreService.heads]), same scheme as
-  /// [reviewLogHeads].
+  /// Same as [reviewLogHeads], for [ExternalScoreService].
   final Map<String, int> externalScoreHeads;
 
   const SyncManifest({
@@ -179,33 +175,31 @@ class SyncPayload {
   final List<Map<String, dynamic>> srsData;
   final List<String> favoriteSyncIds;
   final List<String> imageFilenames;
-  /// Nullable for backward-compat: absent when receiving from an older client.
+  /// Null from an older peer.
   final Map<String, dynamic>? streakData;
-  /// Nullable for backward-compat: absent when receiving from an older client.
+  /// Null from an older peer.
   final Map<String, dynamic>? statisticsData;
-  /// Synced settings ([SettingsService.exportForSync] plus the streak toggle
-  /// under `streak`). Nullable for backward-compat: absent from older clients.
+  /// [SettingsService.exportForSync] plus the streak toggle under `streak`.
+  /// Null from an older peer.
   final Map<String, dynamic>? settingsData;
 
-  /// Deletions to apply on the receiver. Empty for older clients.
+  /// Empty from an older peer.
   final List<SyncTombstone> tombstones;
 
-  /// favorited quizId -> addedAt ISO string. Empty for older clients.
+  /// quizId -> addedAt ISO. Empty from an older peer.
   final Map<String, String> favoriteAddedAt;
 
-  /// Review-log entries the receiver lacks ([ReviewLogService.exportSince]).
-  /// Empty for older clients.
+  /// Entries the receiver lacks ([ReviewLogService.exportSince]). Empty from an
+  /// older peer.
   final List<Map<String, dynamic>> reviewLogs;
 
-  /// The sender's review-log heads, so the receiver can answer with only what
-  /// the sender lacks. Empty for older clients.
+  /// Lets the receiver answer with only what the sender lacks.
   final Map<String, int> reviewLogHeads;
 
-  /// External-quiz scores the receiver lacks
-  /// ([ExternalScoreService.exportSince]). Empty for older clients.
+  /// Scores the receiver lacks ([ExternalScoreService.exportSince]). Empty from
+  /// an older peer.
   final List<Map<String, dynamic>> externalScores;
 
-  /// The sender's external-score heads. Empty for older clients.
   final Map<String, int> externalScoreHeads;
 
   const SyncPayload({
@@ -299,8 +293,8 @@ class SyncResult {
   final int questionsDeleted;
   final int favoritesRemoved;
   final int imagesFailedCount;
-  /// True when this result is for the hard-sync initiator. Deletions in that
-  /// case happened on the remote device, not locally, so the UI suppresses them.
+  /// Set for the initiator of a hard sync. The deletions happened on the other
+  /// device, so the UI leaves them out.
   final bool isHardSync;
   final bool statisticsUpdated;
   final bool settingsUpdated;

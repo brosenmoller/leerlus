@@ -1,9 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/models/answer_configs.dart';
 
-/// Tests for [SortingConfig]'s new alternatives + manualAddItems support and its
-/// normalized typed-mode matching, including backward compatibility with configs
-/// stored before these fields existed.
+/// Alternatives, manualAddItems and typed-mode matching, including configs
+/// stored without these fields.
 void main() {
   group('SortingConfig', () {
     test('legacy config (items + showPreFilled only) round-trips', () {
@@ -16,10 +15,8 @@ void main() {
       expect(config.items, ['a', 'b', 'c']);
       expect(config.showPreFilled, false);
       expect(config.manualAddItems, false);
-      // alternatives are sized to match items even when absent.
       expect(config.alternatives, [[], [], []]);
 
-      // toJson stays compact: no alternatives / manualAddItems keys emitted.
       final json = config.toJson();
       expect(json.containsKey('alternatives'), false);
       expect(json.containsKey('manualAddItems'), false);
@@ -71,13 +68,9 @@ void main() {
         showPreFilled: false,
       );
 
-      // Canonical, case-insensitive.
       expect(config.matchesAt(0, 'mitochondrion'), true);
-      // Alternative accepted.
       expect(config.matchesAt(0, 'Mitochondria'), true);
-      // Punctuation/whitespace ignored.
       expect(config.matchesAt(1, 'golgi-apparatus'), true);
-      // Wrong slot / wrong answer rejected.
       expect(config.matchesAt(0, 'Nucleus'), false);
       expect(config.matchesAt(1, 'mitochondria'), false);
     });

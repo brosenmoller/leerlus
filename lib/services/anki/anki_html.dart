@@ -3,8 +3,7 @@ import 'dart:convert';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
-/// A card face reduced to what Leerlus shows: plain text plus the media it
-/// references, in order of appearance.
+/// A card face as plain text plus its media, in order of appearance.
 class AnkiFace {
   final String text;
   final List<String> media;
@@ -27,10 +26,8 @@ const _skippedTags = {
   'button', 'select', 'textarea', 'svg', 'math', 'object', 'iframe',
 };
 
-/// Converts Anki field or card HTML to plain text (Leerlus question text and
-/// flashcard faces are not rich text), collecting `<img src>` and
-/// `[sound:...]` references as [AnkiFace.media]. Line breaks come from `<br>`
-/// and block elements; other whitespace collapses the way a browser does.
+/// Converts Anki HTML to plain text, collecting `<img src>` and `[sound:...]`
+/// as [AnkiFace.media]. Whitespace collapses like in a browser.
 AnkiFace ankiHtmlToFace(String html) {
   final media = <String>[];
   final out = _TextBuilder();
@@ -79,11 +76,10 @@ AnkiFace ankiHtmlToFace(String html) {
   return AnkiFace(out.build(), media);
 }
 
-/// Plain text of [html], dropping media.
 String ankiHtmlToText(String html) => ankiHtmlToFace(html).text;
 
-/// Accumulates text with browser-like whitespace: runs of spaces collapse,
-/// block boundaries become one line break and blank lines are capped at one.
+/// Collapses spaces, turns block boundaries into one line break and allows at
+/// most one blank line.
 class _TextBuilder {
   final _lines = <String>[''];
   bool _pendingSpace = false;
@@ -127,7 +123,6 @@ class _TextBuilder {
   }
 }
 
-/// Escapes [text] for an Anki field and turns its newlines into `<br>`.
 String textToAnkiHtml(String text) => const HtmlEscape(HtmlEscapeMode.element)
     .convert(text)
     .replaceAll('\r\n', '\n')

@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/widgets/effects/effects.dart';
 
-/// The flame and count above the session progress bar. Hidden below
-/// [minShown]; pops when the combo grows and shakes away when it breaks.
-/// Always takes [height], so the progress bar never moves.
+/// The combo above the progress bar, hidden below [minShown]. Always takes
+/// [height], so the progress bar never moves.
 class ComboMeter extends StatefulWidget {
   final int combo;
 
@@ -29,10 +28,8 @@ class _ComboMeterState extends State<ComboMeter> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    // Not lazily in the field: a meter that never animated would then first
-    // create them in dispose(), which throws in debug and cuts the cleanup of
-    // the whole question screen short. Its Scaffold stays registered for
-    // snackbars, and the next showSnackBar throws.
+    // Not lazy: a first use in dispose() throws, which cuts the cleanup of the
+    // whole question screen short.
     _pop = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 380));
     _break = AnimationController(
@@ -106,7 +103,7 @@ class _ComboMeterState extends State<ComboMeter> with TickerProviderStateMixin {
         child: _pill(context, combo, color),
       );
     } else if (_broken > 0) {
-      // Fades to nothing; stays built (invisible) once the shake is done.
+      // Stays built but invisible after the shake.
       child = AnimatedBuilder(
         animation: _break,
         builder: (context, child) {

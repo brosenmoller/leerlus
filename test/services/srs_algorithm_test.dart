@@ -11,9 +11,6 @@ import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// [SrsService] with the algorithm setting: answers go to the selected
-/// scheduler and are logged, sync merges carry the FSRS state with the
-/// schedule it belongs to.
 void main() {
   late Directory tempDir;
   final srs = SrsService();
@@ -83,7 +80,7 @@ void main() {
     final preview = srs.getUserData(question('q1')).copy();
     srs.applyAnswer(preview, SrsQuality.easy);
     await srs.updateAfterAnswer(question('q1'), SrsQuality.easy);
-    // Same day, so the elapsed whole days and thus the interval agree.
+    // Same day, so the elapsed days and the interval agree.
     expect(stored('q1').nextReview.difference(stored('q1').lastReviewed),
         preview.nextReview.difference(preview.lastReviewed));
   });
@@ -97,8 +94,8 @@ void main() {
     await srs.updateUserData(local);
     expect(local.hasFsrsState, isTrue);
 
-    // An older peer (no FSRS fields) reviewed it later with SM-2: its
-    // schedule wins, and so does its lack of FSRS state.
+    // An older peer (no FSRS fields) reviewed later: its schedule wins, without
+    // FSRS state.
     expect(
         await srs.upsertUserData(reviewed('q1',
             lastReviewed: local.lastReviewed.add(const Duration(hours: 1)),
@@ -107,7 +104,7 @@ void main() {
     expect(stored('q1').streak, 7);
     expect(stored('q1').hasFsrsState, isFalse);
 
-    // A peer that reviewed it under FSRS even later brings its state along.
+    // A later FSRS review on a peer brings its state along.
     final peer = reviewed('q1',
         lastReviewed: local.lastReviewed.add(const Duration(hours: 2)))
       ..stability = 42

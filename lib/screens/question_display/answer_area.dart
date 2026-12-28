@@ -21,13 +21,12 @@ class AnswerArea extends StatelessWidget {
   final Function(SrsQuality)? onFlashcardSrsAnswered;
   final VoidCallback? onFlashcardFlipped;
 
-  /// External quizzes report a score instead of right/wrong.
+  /// External quizzes report a score instead of right or wrong.
   final void Function(int correct, int total)? onExternalScored;
   final VoidCallback? onSkip;
   final double? externalGradeTarget;
 
-  /// Map questions: whether region borders show before answering, or null
-  /// for the map's own practice toggle.
+  /// Null = the map's own practice toggle decides.
   final bool? mapShowBorders;
 
   const AnswerArea({

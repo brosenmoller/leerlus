@@ -1,6 +1,6 @@
 import 'package:leerlus/services/origin_log.dart';
 
-/// One round of an external quiz: [correct] out of [total].
+/// One round of an external quiz.
 class ExternalScoreEntry extends OriginLogEntry {
   @override
   final String origin;
@@ -53,10 +53,8 @@ class ExternalScoreEntry extends OriginLogEntry {
   }
 }
 
-/// Score history of external quizzes, in the Hive box [boxName]. Kept apart
-/// from the review log on purpose: a whole-quiz score is not a single recall,
-/// so it must not reach the FSRS optimizer or the retention statistics. See
-/// [OriginLog] for the keying and sync scheme.
+/// Scores of external quizzes. Separate from the review log, since a round
+/// score is not one recall. See [OriginLog] for keying and sync.
 class ExternalScoreService extends OriginLog<ExternalScoreEntry> {
   static final ExternalScoreService _instance =
       ExternalScoreService._internal();
@@ -83,7 +81,7 @@ class ExternalScoreService extends OriginLog<ExternalScoreEntry> {
             total: total,
           ));
 
-  /// Every round of [questionId], oldest first.
+  /// Oldest first.
   List<ExternalScoreEntry> entriesFor(String questionId) =>
       entries.where((e) => e.questionId == questionId).toList()
         ..sort((a, b) => a.playedAt.compareTo(b.playedAt));

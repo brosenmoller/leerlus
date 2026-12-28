@@ -12,51 +12,34 @@ import 'package:leerlus/services/map_tiles.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/utils/app_theme.dart';
 
-/// Screen distances the map's tap handling and drawing work in, in logical
-/// pixels at any zoom.
+/// In logical pixels, at any zoom.
 const double _tapTolerancePx = 12;
 const double _tinyRegionPx = 6;
 const double _markerRadiusPx = 7;
 const double _labelFontPx = 11;
 
-/// Find the named region on a map: pinch or scroll to zoom, tap to answer. A
-/// tap just off a coastline still counts for the nearest region, and regions
-/// too small to hit at the current zoom get a marker.
+/// Tap the named region on a map, offline or over online tiles (see
+/// [SettingsService.mapOnline] and [MapTiles.reachable]).
 ///
-/// The map is the offline outline map with landmarks (cities, roads, rivers),
-/// or online map tiles under the outlines (see [SettingsService.mapOnline]).
-/// Without a connection an online map shows the offline style until the tile
-/// server answers again (see [MapTiles.reachable]).
-/// Region borders can be hidden, to learn where a region is without seeing
-/// its shape: [showBorders] decides, or in practice (null) a toggle on the map.
-/// Once answered the borders always show.
+/// A tap just off an outline counts for the nearest region, and tiny regions
+/// get a marker. After a wrong tap the tapped region turns red, the correct one
+/// green, and the view moves to the correct one. With borders hidden, a tap on
+/// land that hits no region is wrong too; at sea a tap never counts.
 ///
-/// After a wrong tap the tapped region turns red (with its name shown) and the
-/// correct one green, and the view moves to the correct one. With borders
-/// hidden, a tap on land that hits no answer is wrong too (a red dot marks
-/// it); with borders shown only the answers count, so such a tap does nothing.
-/// A tap in the sea never counts.
-///
-/// On a map shared by several quizzes only the question's layer shows (see
-/// [MapData.forLayer]). The next question
-/// on the same map starts from the view this one ended with; a question on
-/// another map starts zoomed out (see [MapCache.viewFor]). The editor's
-/// picker ([onRegionPicked] set) always starts zoomed out and stores no view.
-///
-/// A mouse wheel over the map only zooms it: the widget claims the scroll
-/// event, so a page it sits in (the editor) does not scroll along.
+/// The next question on the same map continues from this view (see
+/// [MapCache.viewFor]). The editor's picker ([onRegionPicked] set) starts
+/// zoomed out and stores no view.
 class MapRegionWidget extends StatefulWidget {
   final QuestionData question;
   final Function(bool isCorrect) onAnswered;
   final bool locked;
   final AnswerState answerState;
 
-  /// Whether region borders show before answering. Null: the practice
-  /// setting decides, with a toggle on the map.
+  /// Null: the practice setting decides, with a toggle on the map.
   final bool? showBorders;
 
-  /// Called with the tapped region instead of grading, for the editor's
-  /// region picker. Overrides [onAnswered] and keeps the map unlocked.
+  /// Editor mode: reports the tapped region instead of grading, and keeps the
+  /// map unlocked.
   final void Function(MapRegion region)? onRegionPicked;
 
   const MapRegionWidget({
@@ -78,21 +61,19 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
   MapData? _map;
   Object? _error;
   MapRegion? _tapped;
-  // A tap on land that hit no answer (borders hidden), in grid units.
+  // A tap on land that hit no region, in grid units.
   Offset? _missed;
 
   final _transform = TransformationController();
-  // The zoom the painter draws at, updated in steps so panning (which leaves
-  // the scale alone) never repaints the outlines.
+  // Updated in steps, so panning never repaints the outlines.
   final _paintZoom = ValueNotifier<double>(1);
   late final AnimationController _flyController;
   Animation<Matrix4>? _fly;
   Matrix4? _flyEnd;
 
-  // The view the last question on this map ended with, until the first
-  // layout applies it to a view of another size.
+  // The previous question's view, until the first layout applies it.
   ({Matrix4 matrix, Size size})? _savedView;
-  // The size of the view at the last layout, remembered with the matrix.
+  // Remembered with the matrix.
   Size? _viewSize;
 
   late bool _practiceBorders;
@@ -121,15 +102,13 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
         final fly = _fly;
         if (fly != null) _transform.value = fly.value;
       });
-    // The editor's picker always starts zoomed out; only sessions carry a
-    // view from one question to the next.
+    // Only sessions carry a view from one question to the next.
     _savedView = _picking ? null : MapCache().viewFor(_mapName);
     if (_savedView != null) _transform.value = _savedView!.matrix;
     _paintZoom.value = _transform.value.getMaxScaleOnAxis();
     _transform.addListener(_onTransform);
     MapTiles().reachable.addListener(_onReachable);
-    // Already loaded (the usual case for the next question on a map): draw it
-    // in the first frame, with no loading frame in between.
+    // An already loaded map is drawn in the first frame.
     _map = _mapName.isEmpty ? null : MapCache().peek(_mapName)?.forLayer(_layer);
     if (_mapName.isEmpty) {
       _error = 'no map';
@@ -142,11 +121,10 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     }
   }
 
-  // Whether this map asked MapTiles to watch for the connection coming back.
+  // Whether [MapTiles.watch] is active for this map.
   bool _watching = false;
 
-  /// Watches for the connection only while online tiles are wanted, so the
-  /// offline choice never sends a request.
+  /// Only while online tiles are wanted, so offline mode sends no requests.
   void _watchTiles(bool want) {
     if (want == _watching) return;
     _watching = want;
@@ -163,13 +141,12 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     _rememberView();
   }
 
-  /// Stores the current view for the next question on this map. On every
-  /// change rather than in [dispose]: a session swaps in the next question's
-  /// widget (whose initState reads the view) before it disposes this one.
+  /// Called on every change, not in [dispose]: the next question's initState
+  /// reads the view before this widget is disposed.
   void _rememberView() {
     final size = _viewSize;
     if (_picking || _mapName.isEmpty || size == null) return;
-    // Mid-flight, remember where the reveal is going.
+    // Mid-flight, the destination counts.
     final end = _flyEnd;
     final view =
         _flyController.isAnimating && end != null ? end : _transform.value;
@@ -188,7 +165,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     super.dispose();
   }
 
-  /// Where the map sits inside the viewer's [size]: fitted and centred.
+  /// The map fitted and centred in [size].
   ({Offset origin, double scale}) _fit(MapData map, Size size) {
     final s = math.min(size.width / map.width, size.height / map.height);
     return (
@@ -198,8 +175,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     );
   }
 
-  /// [view], made for a viewer of size [from], for one of size [to]: the same
-  /// map point in the centre at the same on-screen scale.
+  /// Converts [view] from viewer size [from] to [to], keeping the centre point
+  /// and the on-screen scale.
   Matrix4 _carryView(MapData map, Matrix4 view, Size from, Size to) {
     final f0 = _fit(map, from), f1 = _fit(map, to);
     final inverse = Matrix4.tryInvert(view) ?? Matrix4.identity();
@@ -238,9 +215,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       markerRadius: _markerRadiusPx / pxPerUnit,
     );
     if (hit == null) {
-      // With borders shown every answer is in sight, so a tap beside them is
-      // no answer. Hidden, a tap on land that hits none is a miss. The sea
-      // never counts.
+      // With borders shown every region is visible, so a tap beside them is
+      // ignored. Hidden, a tap on land is a miss.
       final hidden = !(widget.showBorders ?? _practiceBorders);
       if (_picking || !hidden || !map.onLand(point)) return;
       setState(() => _missed = point);
@@ -261,9 +237,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     widget.onAnswered(correct);
   }
 
-  /// Moves the view so the correct region is on screen and big enough to see,
-  /// unless it already is. It favours the overview: it zooms out rather than
-  /// in, and zooms in only as far as a region too small to make out needs.
+  /// Brings the correct region into view, unless it already is. Prefers zooming
+  /// out, and zooms in only when the region is too small to see.
   void _revealTarget(MapData map, Size size) {
     final target = map.region(_targetId);
     if (target == null) return;
@@ -283,12 +258,12 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     if (visible && onScreen.longestSide >= _revealMinPx) return;
 
     final sceneSide = math.max(sceneRect.longestSide, 1e-6);
-    // Just big enough to make out.
+    // Just big enough to see.
     final legible = _revealMinPx / sceneSide;
-    // A wide view: the region about a tenth of it.
+    // The region takes about a tenth of the view.
     final overview = size.shortestSide / 10 / sceneSide;
-    // Off screen: keep the zoom unless it is closer than the overview. Only
-    // ever zoom in to make a tiny region legible. Never past the whole map.
+    // Keeps the zoom unless it is closer than the overview or the region is
+    // illegible, and never zooms out past the whole map.
     final scale = math
         .max(visible ? zoom : math.min(zoom, overview), legible)
         .clamp(1.0, _maxScale)
@@ -308,7 +283,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
 
   static const double _maxScale = 60;
 
-  /// The on-screen size a revealed region gets at least.
+  /// Minimum on-screen size of a revealed region.
   static const double _revealMinPx = 24;
 
   void _toggleBorders() {
@@ -350,12 +325,11 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     final borders =
         _picking || _answered || (widget.showBorders ?? _practiceBorders);
     final geo = map.geo;
-    // Online chosen but no connection: the offline style, flagged on the button.
+    // Without a connection, the offline style.
     _watchTiles(_online && geo != null);
     final noConnection = _online && !MapTiles().reachable.value;
     final online = _online && geo != null && !noConnection;
-    // Always light, in dark mode too: the online tiles are light, and a dark
-    // offline style would change the look with the connection.
+    // Light in dark mode too, like the online tiles.
     final cs = mapLightTheme.colorScheme;
     const colors = _MapColors(
       sea: Color(0xFFDCEAF4),
@@ -368,15 +342,13 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       relief: Color(0xFFD2B48C),
       label: Color(0xFF3B3B3B),
       halo: Colors.white,
-      // Saturated, so it never reads as OSM's pale forest and park greens.
+      // Saturated, to stand out from OSM's pale greens.
       correct: Color(0xFF00C853),
       wrong: Color(0xFFEF5350),
     );
     final picked = cs.primary;
 
-    // Wrong: tapped red and target green. Right: target green. Picking: the
-    // picked region (before any tap, the question's current one) in the
-    // primary colour.
+    // Picking: the picked region, or else the question's current one.
     final pickedId = _tapped?.id ?? _targetId;
     final highlights = <String, Color>{
       if (_picking && pickedId.isNotEmpty) pickedId: picked,
@@ -433,10 +405,9 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
             return Stack(
               fit: StackFit.expand,
               children: [
-                // InteractiveViewer zooms on the wheel without going through
-                // the pointer signal resolver, so an enclosing Scrollable
-                // would scroll too. Claiming the event here (the deepest
-                // registration wins) leaves the zoom to the viewer alone.
+                // InteractiveViewer zooms without claiming the wheel event, so
+                // an enclosing Scrollable would scroll too. The deepest
+                // registration wins.
                 Listener(
                   onPointerSignal: (event) {
                     if (event is PointerScrollEvent) {
@@ -559,9 +530,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
 
   bool _revealedPicked = false;
 
-  /// In the editor, brings the question's current region into view once, in
-  /// case the view this map was left with does not show it (or shows it too
-  /// small to see). After the saved view is applied, so it starts from there.
+  /// Editor: brings the question's region into view once, after the saved view
+  /// is applied.
   void _revealPickedOnce(MapData map, Size size) {
     if (!_picking || _revealedPicked) return;
     _revealedPicked = true;
@@ -571,9 +541,8 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
     });
   }
 
-  /// Records the layout [size], and on the first layout carries the saved
-  /// view over when it was made for a view of another size. A matching size
-  /// was already applied in [initState], so the map does not move at all.
+  /// Carries the saved view over when it was made for another size. A matching
+  /// one was already applied in [initState].
   void _applySavedView(MapData map, Size size) {
     if (_viewSize == size) return;
     _viewSize = size;
@@ -584,8 +553,7 @@ class _MapRegionWidgetState extends State<MapRegionWidget>
       return;
     }
     final carried = _carryView(map, saved.matrix, saved.size, size);
-    // Not during build: the viewer listens to the controller. Its listener
-    // then remembers the carried view.
+    // Not during build, since the viewer listens to the controller.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _transform.value = carried;
     });
@@ -639,7 +607,7 @@ class _MapColors {
   });
 }
 
-/// Laid-out place labels, kept across repaints (one per place and colour).
+/// Laid-out place labels, one per place and colour.
 class _LabelCache {
   final _painters = <MapPlace, TextPainter>{};
   Color? _color;
@@ -705,25 +673,24 @@ class _MapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final pxPerUnit = fitScale * zoom.value;
-    // One logical pixel, in grid units, at the current zoom.
+    // One logical pixel in grid units.
     final px = 1 / pxPerUnit;
 
     canvas.save();
     canvas.translate(origin.dx, origin.dy);
     canvas.scale(fitScale);
 
-    // Places (cities) sit on the country's land, which is then the context:
-    // drawn as land, and the places themselves only with borders on.
+    // Places sit on the context, which is drawn as land. They show only with
+    // borders on.
     final points = map.points;
-    // Styled layers (rivers, lakes, mountain ranges of a continent) lie on
-    // the land too, and always show: the question is which one is which.
+    // Rivers, lakes and mountain ranges always show.
     final style = map.style;
     final styled = style == null
         ? null
         : (style == MapLayerOptions.water ? colors.water : colors.relief);
     if (online) {
-      // The tiles are the map: dim the land outside the quiz a little, and
-      // tint the answer regions so the tiles still show through.
+      // Dims the land outside the quiz and tints the regions, letting the tiles
+      // show through.
       if (!points && styled == null) {
         canvas.drawPath(
             map.context, Paint()..color = Colors.black.withValues(alpha: 0.12));
@@ -777,7 +744,6 @@ class _MapPainter extends CustomPainter {
         canvas.drawPath(r.path, border);
       }
 
-      // Markers for regions too small to tap at this zoom.
       final markerFill = Paint();
       final markerStroke = Paint()
         ..color = colors.border
@@ -793,10 +759,7 @@ class _MapPainter extends CustomPainter {
       }
     }
 
-    // Outline the highlighted regions on top of everything, with a white halo,
-    // so they stand out from whatever lies beneath (forest tiles, water, the
-    // tint itself). Highlights only exist after answering or while picking,
-    // so this gives nothing away when borders are hidden.
+    // Highlights go on top, with a white halo to stand out from any background.
     if (highlights.isNotEmpty) {
       final halo = Paint()
         ..color = Colors.white
@@ -825,10 +788,8 @@ class _MapPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// City dots and names at a constant screen size, most important first,
-  /// leaving out any label that would overlap one already placed.
-  /// The regions of a styled layer in [color], each also outlined 2 px wide
-  /// so a thin river or a small lake stays visible when zoomed out.
+  /// Regions of a styled layer, outlined so a thin river stays visible when
+  /// zoomed out.
   void _paintStyled(Canvas canvas, Color color, double px) {
     final fill = Paint()..color = color;
     final edge = Paint()
@@ -851,7 +812,7 @@ class _MapPainter extends CustomPainter {
     for (final place in map.places) {
       final tp = labels.get(place, colors.label, colors.halo);
       final p = place.position;
-      // The label's box in grid units, right of the dot, plus a margin.
+      // The label's box in grid units, plus a margin.
       final box = Rect.fromLTWH(
         p.dx - 3 * px,
         p.dy - tp.height / 2 * px,
@@ -890,9 +851,8 @@ class _MapPainter extends CustomPainter {
   }
 }
 
-/// Online map tiles under the outlines. Repaints on every pan and zoom (it
-/// only draws images) and when a tile arrives, and asks [MapTiles] for the
-/// tiles in view, nearest the centre first.
+/// Tiles under the outlines. Repaints on every pan and zoom, and requests the
+/// tiles in view from [MapTiles], nearest the centre first.
 class _TilePainter extends CustomPainter {
   final MapGeo geo;
   final Offset origin;
@@ -908,9 +868,9 @@ class _TilePainter extends CustomPainter {
     required this.viewport,
   }) : super(repaint: Listenable.merge([transform, MapTiles()]));
 
-  /// Most tiles drawn at once; past it a coarser zoom is used.
+  /// Past this, a coarser zoom is used.
   static const _maxTiles = 48;
-  /// Ancestor levels tried for a stand-in while a tile loads.
+  /// Zoom levels searched for a stand-in while a tile loads.
   static const _maxFallback = 5;
 
   Offset _toScene(double mx, double my) =>
@@ -943,7 +903,7 @@ class _TilePainter extends CustomPainter {
     final paint = Paint()..filterQuality = FilterQuality.medium;
     final wanted = <TileKey>[];
     final span = TileMath.tileSpan(z);
-    // A hair of overlap hides seams between neighbouring tiles.
+    // A slight overlap hides seams between tiles.
     final seam = 0.5 / zoom;
     for (var y = a.y; y <= b.y; y++) {
       for (var x = a.x; x <= b.x; x++) {
@@ -962,7 +922,7 @@ class _TilePainter extends CustomPainter {
           continue;
         }
         wanted.add(key);
-        // Meanwhile, the nearest loaded ancestor's part of it, scaled up.
+        // Meanwhile, the nearest loaded ancestor scaled up.
         for (var up = 1; up <= _maxFallback && up <= z; up++) {
           final anc = TileKey(z - up, x >> up, y >> up);
           final aimg = tiles.peek(anc);
@@ -983,8 +943,8 @@ class _TilePainter extends CustomPainter {
     int distance(TileKey k) =>
         (k.x - centre.x).abs() + (k.y - centre.y).abs();
     wanted.sort((p, q) => distance(p).compareTo(distance(q)));
-    // Requests start outside paint. Always sent, also when nothing is
-    // missing, so tiles queued for an earlier view are dropped.
+    // Outside paint. Sent even when nothing is missing, to drop tiles queued
+    // for an earlier view.
     scheduleMicrotask(() => tiles.want(wanted));
   }
 

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/utils/typo_match.dart';
 
-/// Shows every typo in an answer next to its correction and asks whether the
-/// answer counts as correct. Dismissing it (Escape, back) counts as incorrect.
-/// Neither button is focused, so a hasty Enter cannot decide it.
+/// Shows each typo next to its correction and asks whether the answer counts.
+/// Dismissing means incorrect. No button is focused, so a hasty Enter cannot
+/// decide.
 Future<bool> confirmTypos(BuildContext context, List<TypoMatch> typos) async {
   final result = await showDialog<bool>(
     context: context,
@@ -44,9 +44,7 @@ class _TypoDialogState extends State<_TypoDialog> {
       title: Text(l10n.typoDialogTitle),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        // Always show the thumb when the list overflows (a set answer can have
-        // many typos), so it is clear there is more; it paints nothing when
-        // everything fits.
+        // The thumb shows only when the list overflows.
         child: Scrollbar(
           controller: _scrollController,
           thumbVisibility: true,
@@ -73,7 +71,7 @@ class _TypoDialogState extends State<_TypoDialog> {
           ),
         ),
       ),
-      // On narrow screens the buttons stack: center them with some room.
+      // On narrow screens the buttons stack.
       actionsOverflowAlignment: OverflowBarAlignment.center,
       actionsOverflowButtonSpacing: 8,
       actions: [

@@ -21,15 +21,14 @@ class SrsCompletionScreen extends StatefulWidget {
   final int reviewedCount;
   final StreakEvent? streakEvent;
 
-  /// Questions from the just-finished session's scope that still need work —
-  /// lapses plus anything still due. Drives the one-tap Continue button.
+  /// Lapses and still-due questions from the session's scope, for the Continue
+  /// button.
   final List<QuestionData> continuePool;
 
-  /// The scope those leftovers came from, forwarded as the next session's
-  /// [SrsSessionScreen.scopePool] so batches chain indefinitely.
+  /// Becomes the next session's [SrsSessionScreen.scopePool].
   final List<QuestionData> continueScope;
 
-  /// What the session achieved, for the highlights. Null shows none.
+  /// Null shows no highlights.
   final SessionSummary? summary;
 
   const SrsCompletionScreen({
@@ -51,8 +50,7 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
   final SrsService srsService = SrsService();
   _SrsCompletionView _viewMode = _SrsCompletionView.folder;
 
-  /// SRS entries that still have due questions right now. The folder view is
-  /// built from these, so folders without any due question never appear.
+  /// Entries with due questions right now.
   List<SrsQuizEntry> _dueEntries() => computeSrsEntries(questionService, srsService)
       .where((e) => e.dueQuestions.isNotEmpty)
       .toList();
@@ -75,7 +73,6 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
           child: ListView(
             padding: const EdgeInsets.all(24),
             children: [
-              // ── Summary ──────────────────────────────────────────────
               const Icon(Icons.check_circle_outline,
                   size: 64, color: Colors.green),
               const SizedBox(height: 16),
@@ -116,7 +113,6 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
                 const SizedBox(height: 16),
               ],
 
-              // ── Due quizzes / all-caught-up ───────────────────────────
               if (dueEntries.isEmpty) ...[
                 const Divider(),
                 const SizedBox(height: 16),
@@ -231,14 +227,14 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
   List<Widget> _buildFolderView(List<SrsQuizEntry> dueEntries) {
     final entryByQuizId = {for (final e in dueEntries) e.quiz.id: e};
 
-    // Root level: only folders containing a due quiz somewhere below them.
+    // Only folders with a due quiz somewhere below them.
     final nodes = <SrsFolderNode>[];
     for (final folder in questionService.getRootFolders()) {
       final node = buildSrsFolderNode(questionService, folder, entryByQuizId);
       if (node != null) nodes.add(node);
     }
 
-    // Due quizzes not assigned to any folder show as loose tiles below.
+    // Due quizzes without a folder.
     final looseEntries =
         dueEntries.where((e) => e.quiz.parentFolderId == null).toList();
 
@@ -265,7 +261,7 @@ class _SrsCompletionScreenState extends State<SrsCompletionScreen> {
     ];
   }
 
-  /// Chains into the next batch from [widget.continuePool].
+  /// Starts the next batch from [widget.continuePool].
   void _continue() {
     _startSession(
       srsService.takeMostOverdue(
@@ -321,7 +317,7 @@ class _DueQuizTile extends StatelessWidget {
       child: ListTile(
         title: Text(quizTitle),
         subtitle: Text(l10n.srsQuestionsDue(dueCount)),
-        // Red like the folder cards' Start (SrsFolderCard).
+        // Same red as SrsFolderCard's Start.
         trailing: FilledButton(
           onPressed: onStart,
           style: FilledButton.styleFrom(

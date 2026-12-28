@@ -5,7 +5,7 @@ import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/screens/manage_content_screens/edit_question_screen.dart';
 import 'package:leerlus/services/question_service.dart';
 
-/// The quiz [questionId] belongs to (the first, if it is in several).
+/// The first quiz [questionId] belongs to.
 QuizData? quizOfQuestion(String questionId) {
   for (final quiz in QuestionService().getAllQuizzes()) {
     if (quiz.questionIds.contains(questionId)) return quiz;
@@ -13,11 +13,9 @@ QuizData? quizOfQuestion(String questionId) {
   return null;
 }
 
-/// Opens [questionId] in the editor from a study session and returns the
-/// updated question once it is saved, or null when the editor was closed
-/// without saving (or the question could not be found). [quizId] is the quiz
-/// the session is studying; without it the question's first quiz is used,
-/// which only matters for "Save & add reversed copy".
+/// Opens [questionId] in the editor. Returns the updated question after a save,
+/// else null. [quizId] is where a reversed copy is added; defaults to the
+/// question's first quiz.
 Future<QuestionData?> editQuestionFromSession(
   BuildContext context,
   String questionId, {
@@ -40,8 +38,7 @@ Future<QuestionData?> editQuestionFromSession(
   );
   if (result == null) return null;
 
-  // The editor already refreshed after its write; this keeps the cache
-  // certain to match before the session reads the question back.
+  // Ensures the cache matches the save before it is read back.
   await QuestionService().refresh();
   return QuestionService().getQuestion(questionId);
 }

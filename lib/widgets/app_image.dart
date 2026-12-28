@@ -9,10 +9,8 @@ Future<double> resolveImageAspectRatio(String path) {
 }
 
 /// Calls [onRatio] once with the image's aspect ratio (16:9 if it cannot be
-/// loaded). Unlike [resolveImageAspectRatio] the call is synchronous when the
-/// image is already in the image cache, so a widget can have the ratio in
-/// `initState`, before its first frame, instead of laying out without it and
-/// jumping a frame later.
+/// loaded). Synchronous for a cached image, so `initState` can have the ratio
+/// before the first frame.
 void listenImageAspectRatio(String path, void Function(double ratio) onRatio) {
   final stream = imageProviderFor(path).resolve(ImageConfiguration.empty);
   late ImageStreamListener listener;
@@ -55,9 +53,7 @@ class AppImage extends StatelessWidget {
     final fallback = errorBuilder ??
             (_, _, _) => const Icon(Icons.broken_image);
 
-    // Built through imageProviderFor so the widget and evictImageCache derive
-    // the exact same cache key — otherwise an eviction can miss the entry the
-    // widget is actually holding.
+    // Shares its cache key with evictImageCache.
     return Image(
       image: imageProviderFor(path!),
       fit: fit,

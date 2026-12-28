@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 
-/// Folder screens push one route per folder. Naming those routes
-/// `<kind>:<folderId>` (root: `<kind>:`) lets a breadcrumb tap find the
-/// target, or its nearest ancestor, on the navigator stack.
+/// Names the route `<kind>:<folderId>` (root: `<kind>:`), so a breadcrumb tap
+/// can find it on the navigator stack.
 MaterialPageRoute<T> folderRoute<T>(
         String kind, String? folderId, WidgetBuilder builder) =>
     MaterialPageRoute<T>(
@@ -11,9 +10,7 @@ MaterialPageRoute<T> folderRoute<T>(
       builder: builder,
     );
 
-/// A folder route that appears without an entry transition. Used for the
-/// ancestors [openFolderPath] slides in beneath the target, so only the target
-/// animates. Popping it later still animates normally.
+/// Appears without a transition, for ancestors pushed beneath a target.
 class _InstantFolderRoute<T> extends MaterialPageRoute<T> {
   _InstantFolderRoute({required super.builder, required super.settings});
 
@@ -21,21 +18,16 @@ class _InstantFolderRoute<T> extends MaterialPageRoute<T> {
   Duration get transitionDuration => Duration.zero;
 }
 
-/// The folder ids from the root down to [targetId] (root excluded, target
-/// last), cut from a breadcrumb [path]. Empty for the root.
+/// Folder ids from below the root down to [targetId]. Empty for the root.
 List<String> crumbIdsTo(List<Crumb> path, String? targetId) => targetId == null
     ? const []
     : [...path.takeWhile((c) => c.id != targetId).map((c) => c.id), targetId];
 
-/// Opens the folder at the end of [path] (folder ids from the root down, root
-/// excluded; empty = the root itself) so that the stack beneath it is exactly
-/// its ancestors. Back then always goes one level up, no matter how the user
-/// got there (a breadcrumb jump, a search hit).
+/// Opens the last folder of [path] (ids below the root; empty = root) with
+/// exactly its ancestors beneath it, so back always goes one level up.
 ///
-/// Pops folder routes until it reaches one on the path or any non-folder
-/// route (home, a search page), which is never popped. Everything on the path
-/// above that is pushed: the ancestors instantly, the target with its normal
-/// transition.
+/// Pops folder routes down to one on the path, never past a non-folder route,
+/// then pushes what is missing.
 void openFolderPath(
   BuildContext context, {
   required String kind,
@@ -45,7 +37,7 @@ void openFolderPath(
   final prefix = '$kind:';
   final ids = <String?>[null, ...path];
   final names = [for (final id in ids) '$prefix${id ?? ''}'];
-  // Grab the navigator first: [context] belongs to a route that may be popped.
+  // [context] belongs to a route that may be popped.
   final navigator = Navigator.of(context);
   String? reached;
   navigator.popUntil((route) {

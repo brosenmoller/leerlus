@@ -73,8 +73,7 @@ class GlobalSearchDelegate extends SearchDelegate<void> {
                     : null,
                 onTap: () {
                   close(context, null);
-                  // With breadcrumbs showing the path, back should walk up
-                  // it, so the folder opens on top of its ancestors.
+                  // Back walks up the breadcrumb path.
                   if (showBreadcrumbs(context)) {
                     openFolderPath(
                       context,

@@ -6,20 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/models/answer_configs.dart';
 
-/// Round-trip tests for `exportToJsonMap` / `importFromJson`.
-///
-///  - Every answer type must survive the trip. `set` and `sorting` used to be
-///    dropped by both switches: the config was never written on export and was
-///    replaced by `{}` on import, so the questions came back unanswerable.
-///  - `updateExisting` is how a corrected pack is delivered: ids stay the same
-///    (so SRS history keyed by question id survives) while the content is
-///    overwritten, and the counts distinguish inserts from updates.
+/// Round-trip tests for `exportToJsonMap` / `importFromJson`: every answer type
+/// survives, and `updateExisting` overwrites content while keeping the ids.
 void main() {
   late AppDatabase source;
   late AppDatabase target;
 
-  // Two independent in-memory databases (an "export from" and an "import into")
-  // are the point here, so the multiple-instance warning is just noise.
+  // Two databases (source and target) are intended here.
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
 
   setUp(() {
@@ -81,8 +74,7 @@ void main() {
 
       final exported = await source.exportToJsonMap();
 
-      // The configs must actually be in the export — losing them there is
-      // unrecoverable no matter what the importer does.
+      // Checked in the export itself: data lost there cannot be recovered.
       final exportedQuestions =
           (exported['questions'] as List).cast<Map<String, dynamic>>();
       expect(
@@ -235,8 +227,7 @@ void main() {
     await target.importFromJson(json);
     expect((await target.getQuizById(quizId))!.typoTolerance, isFalse);
 
-    // A pack without the key (the default) means typos are allowed, also
-    // when it updates a quiz that had them off.
+    // A missing key means typos are allowed, also when updating a quiz.
     quizzes.single.remove('typoTolerance');
     await target.importFromJson(json, updateExisting: true);
     expect((await target.getQuizById(quizId))!.typoTolerance, isTrue);
@@ -256,7 +247,6 @@ void main() {
       expect(first.inserted, 3); // folder + quiz + question
       expect(first.updated, 0);
 
-      // Correct the question, then re-import without the update flag.
       await source.updateQuestion(QuestionsCompanion(
         id: const Value('q-1'),
         questionText: const Value('Corrected'),
@@ -473,8 +463,8 @@ void main() {
         {'sel', 'child'});
     expect((await target.getAllQuizzes()).map((q) => q.id).toSet(),
         {'in-child', 'loose'});
-    // The parent outside the export is dropped, so the selection lands at
-    // the root while its own nesting survives.
+    // The parent outside the export is dropped; the selection's own nesting
+    // stays.
     expect((await target.getFolderById('sel'))!.parentFolderId, isNull);
     expect((await target.getFolderById('child'))!.parentFolderId, 'sel');
   });

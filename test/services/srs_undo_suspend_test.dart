@@ -13,8 +13,6 @@ import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// Undo of an SRS answer, lapse counting and leeches, suspending (including
-/// its sync merge), and the due forecast.
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -98,7 +96,7 @@ void main() {
       expect(after.lapses, 0);
       expect(log.length, lengthBefore);
 
-      // The head is not rewound: the next answer gets a fresh seq.
+      // The head is not rewound, so the next answer gets a fresh seq.
       final origin = headsBefore.keys.single;
       expect(log.heads[origin], headsBefore[origin]! + 1);
       await srs.updateAfterAnswer(q, SrsQuality.good);
@@ -217,7 +215,7 @@ void main() {
           isTrue);
       expect(box().get('c1')!.suspended, isFalse);
 
-      // A peer that never touched the flag does not override a stamped one.
+      // An unstamped entry does not override a stamped one.
       await box().put('c1', entry(true, DateTime(2026, 1, 3)));
       await srs.upsertUserData(entry(false, null));
       expect(box().get('c1')!.suspended, isTrue);

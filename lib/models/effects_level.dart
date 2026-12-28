@@ -1,18 +1,15 @@
-/// How much celebration the app shows while studying. Ordered: each level
-/// adds to the one before it. Shown to the user by name only.
+/// How much celebration the app shows. Each level includes the ones before it.
 enum EffectsLevel {
-  /// No decorative motion; functional motion (page transitions, the map
-  /// flying to an answer) jumps instead.
+  /// Functional motion (page transitions, the map flying to an answer) jumps.
   off,
 
-  /// Confetti on a correct answer, transitions, the progress bar sliding.
+  /// Confetti, transitions, progress bar slide.
   subtle,
 
-  /// Adds the combo meter and the end-of-session highlights.
+  /// + combo meter, end-of-session highlights.
   lively,
 
-  /// Adds lightning at combo milestones, encouraging messages, count-ups and
-  /// haptics.
+  /// + lightning, encouraging messages, count-ups, haptics.
   full;
 
   bool atLeast(EffectsLevel other) => index >= other.index;

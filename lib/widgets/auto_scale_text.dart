@@ -1,23 +1,17 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 
-/// Text that shrinks its font to fit the available height (down to
-/// [minFontSize]). If it still overflows at the minimum size, it becomes
-/// vertically scrollable instead of being clipped.
+/// Text that shrinks to fit the available height, and scrolls once it reaches
+/// [minFontSize].
 ///
-/// With [expand] true (the default) the text is centered and fills the
-/// available height — useful inside a bounded box like an [Expanded]. With
-/// [expand] false it shrink-wraps to the text's own height, only shrinking once
-/// it would exceed the maximum height imposed by the parent (e.g. a
-/// [ConstrainedBox]); use this when the text should stay compact for short
-/// content but scale down when space is tight.
+/// With [expand] it is centered and fills the height; without, it takes only
+/// the height it needs.
 class AutoScaleText extends StatelessWidget {
   final String text;
   final TextStyle? style;
   final TextAlign textAlign;
   final bool expand;
 
-  /// Font won't shrink below this before falling back to scrolling.
   static const double minFontSize = 16;
 
   const AutoScaleText({
@@ -47,7 +41,6 @@ class AutoScaleText extends StatelessWidget {
           return tp.height;
         }
 
-        // Shrink one step at a time until it fits or we hit the floor.
         double fontSize = baseFontSize;
         while (fontSize > minFontSize &&
             measuredHeight(fontSize) > constraints.maxHeight) {
@@ -60,8 +53,7 @@ class AutoScaleText extends StatelessWidget {
           textAlign: textAlign,
         );
 
-        // Still too tall even at the smallest size → let the user scroll, with
-        // an always-visible scrollbar so it's clear the text continues below.
+        // The scrollbar is always visible, to show that the text continues.
         if (measuredHeight(fontSize) > constraints.maxHeight) {
           return _ScrollableText(child: textWidget);
         }
@@ -71,9 +63,7 @@ class AutoScaleText extends StatelessWidget {
   }
 }
 
-/// Scrollable text with a permanently visible scrollbar, used as the overflow
-/// fallback for [AutoScaleText]. Owns a [ScrollController] because a
-/// [Scrollbar] with `thumbVisibility: true` requires an attached controller.
+/// [Scrollbar.thumbVisibility] requires an attached [ScrollController].
 class _ScrollableText extends StatefulWidget {
   final Widget child;
 
@@ -99,7 +89,7 @@ class _ScrollableTextState extends State<_ScrollableText> {
       thumbVisibility: true,
       child: SingleChildScrollView(
         controller: _controller,
-        // Keep the text clear of the scrollbar thumb.
+        // Keeps the text clear of the scrollbar.
         child: Padding(
           padding: const EdgeInsets.only(right: 8),
           child: widget.child,

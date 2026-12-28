@@ -1,6 +1,6 @@
 """Train FSRS parameters on a Leerlus review history export.
 
-Leerlus has no optimizer of its own. Export the history in the app
+Export the history in the app
 (Settings > Backups and review history > Export review history), then run
 this on a desktop and paste the printed line into
 Settings > SRS Algorithm > FSRS > Model parameters.
@@ -11,8 +11,8 @@ Setup (once, in a virtual environment):
     .venv/Scripts/pip install fsrs-rs-python==0.9.3   (Windows)
     .venv/bin/pip install fsrs-rs-python==0.9.3       (Linux/macOS)
 
-Version 0.9.3 is pinned on purpose: it trains the 21-weight FSRS-6 model the
-app's `fsrs` package runs. Later releases may train a different model.
+Version 0.9.3 trains the 21-weight FSRS-6 model of the app's `fsrs` package.
+Later releases may train a different model.
 
 Usage:
 
@@ -29,14 +29,12 @@ import datetime
 import sys
 from collections import defaultdict
 
-# Bounds the app accepts (`lowerBoundsParameters` / `upperBoundsParameters`
-# in the `fsrs` Dart package); a value outside them is rejected on paste.
+# `lowerBoundsParameters` / `upperBoundsParameters` in the `fsrs` Dart package.
 LOWER = [0.001, 0.001, 0.001, 0.001, 1.0, 0.001, 0.001, 0.001, 0.0, 0.0,
          0.001, 0.001, 0.001, 0.001, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.1]
 UPPER = [100.0, 100.0, 100.0, 100.0, 10.0, 4.0, 4.0, 0.75, 4.5, 0.8,
          3.5, 5.0, 0.25, 0.9, 4.0, 1.0, 6.0, 2.0, 2.0, 0.8, 0.8]
-# The app's defaults (`defaultParameters` in the Dart package), the baseline
-# the trained weights are compared against.
+# `defaultParameters` in the Dart package, the baseline for comparison.
 APP_DEFAULTS = [0.2172, 1.1771, 3.2602, 16.1507, 7.0114, 0.57, 2.0966, 0.0069,
                 1.5261, 0.112, 1.0178, 1.849, 0.1133, 0.3127, 2.2934, 0.2191,
                 3.0004, 0.7536, 0.3332, 0.1437, 0.2]
@@ -56,11 +54,9 @@ def load_histories(path):
 
 
 def to_items(fsrs, histories):
-    """One FSRSItem per review that came a day or more after the previous one,
-    as fsrs-rs expects: the card's history up to and including that review,
-    whose outcome is what the model learns to predict. Same-day repeats
-    (learning steps) stay in the history but are not predicted themselves.
-    delta_t is in whole days between the local dates of consecutive reviews."""
+    """One FSRSItem (the history up to and including that review) per review at
+    least a day after the previous one. Same-day repeats stay in the history but
+    are not predicted. delta_t is in whole days between local dates."""
     items = []
     used = skipped = 0
     for reviews in histories.values():

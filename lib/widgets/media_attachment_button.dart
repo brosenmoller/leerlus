@@ -8,20 +8,14 @@ import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/widgets/media_browser_dialog.dart';
 import 'package:leerlus/widgets/media_preview.dart';
 
-/// Where a newly attached file comes from.
 enum MediaSource {
-  /// The OS file picker.
   newFile,
 
-  /// The app's own media library ([MediaBrowserDialog]).
   existing,
 }
 
-/// Big attachments are allowed, but not silently: they slow sync down and
-/// bloat `.lus` exports, and the user should know that before committing.
-///
-/// Shared by the clip button and the content library, which both accept a
-/// freshly picked file of any kind.
+/// Warns before attaching a large file, which slows down sync and bloats `.lus`
+/// exports.
 Future<bool> confirmIfLargeMedia(BuildContext context, String path) async {
   final size = await mediaFileSize(path);
   if (size == null || size <= largeMediaWarningBytes) return true;
@@ -51,43 +45,24 @@ Future<bool> confirmIfLargeMedia(BuildContext context, String path) async {
 
 
 
-/// The clip button: one compact icon that opens a cascading menu for attaching
-/// images, audio clips and video to a question.
+/// The clip button: a cascading menu for attaching images, audio and video.
 ///
-/// Replaces the pair of full-width "New image" / "Existing image" buttons that
-/// used to sit under every field, so the attachment affordance costs one icon
-/// on the field's own row instead of a row of its own.
+/// Below [_cascadeMinWidth] a submenu would cover its parent, so the same tree
+/// is shown as a drill-down bottom sheet.
 ///
-/// Built on [MenuAnchor] rather than [PopupMenuButton] because the design needs
-/// real cascading submenus (kind then source, plus the manage list), which
-/// PopupMenuButton has no support for.
-///
-/// On a narrow screen the cascade is dropped entirely: a submenu needs room
-/// *beside* its parent, and with none to be had Flutter flips it back on top,
-/// so the two levels sit stacked and unreadable. Below [_cascadeMinWidth] the
-/// same tree is shown as a drill-down modal bottom sheet instead — one level
-/// visible at a time, full-width rows, no overlay possible by construction.
-///
-/// Two shapes, chosen by [multi]:
-///  * **multi** (the randomized attachments list) — "Add ..." entries append,
-///    and a separate "Manage attachments (N)" submenu lists what is already
-///    there so it can be viewed or removed. This is the add-vs-edit split.
-///  * **single** (one flashcard side) — when empty it offers the same "Add ..."
-///    entries; once filled they become "Replace with ...", joined by
-///    View/Remove.
+/// With [multi], new files are appended and a "Manage attachments" submenu
+/// lists the current ones. Without it, a filled slot offers replace, view and
+/// remove.
 class MediaAttachmentButton extends StatelessWidget {
-  /// Paths currently attached to this slot. Single mode holds 0 or 1.
+  /// Holds at most one item without [multi].
   final List<String> attachments;
 
-  /// Whether this slot holds a list (append + manage) or exactly one item.
   final bool multi;
 
-  /// Which kinds this slot accepts. Kinds outside this set are not offered —
-  /// imageClick, for instance, is image-only.
+  /// Other kinds are not offered.
   final Set<MediaKind> allowedKinds;
 
-  /// Invoked once the user has picked a file. The parent owns the list, so it
-  /// decides whether to append or replace.
+  /// The parent decides whether to append or replace.
   final Future<void> Function(MediaKind kind, String path) onAttach;
 
   final void Function(String path) onRemove;
@@ -129,9 +104,8 @@ class MediaAttachmentButton extends StatelessWidget {
       if (!await confirmIfLargeMedia(context, path)) return;
     }
 
-    // The bytes behind this path may have changed since it was last shown here.
-    // The image cache keys on the path alone and would otherwise serve the stale
-    // decode, in the preview and in the occlusion editor alike.
+    // The image cache is keyed on the path alone, and the file may have
+    // changed.
     await evictImageCache(path);
     await onAttach(kind, path);
   }
@@ -139,7 +113,6 @@ class MediaAttachmentButton extends StatelessWidget {
   // ── Labels ─────────────────────────────────────────────────────────────────
 
   String _kindLabel(AppLocalizations l10n, MediaKind kind) {
-    // A single slot that already holds something replaces rather than adds.
     final replacing = !multi && attachments.isNotEmpty;
     return switch (kind) {
       MediaKind.image =>
@@ -169,10 +142,7 @@ class MediaAttachmentButton extends StatelessWidget {
 
   // ── Menu ───────────────────────────────────────────────────────────────────
 
-  /// Narrowest window that still fits a menu and its submenu side by side.
-  /// A root menu row runs to roughly 280dp and a source submenu to roughly
-  /// 230dp; below their sum plus screen padding the submenu has nowhere to go
-  /// but back over its parent.
+  /// Fits a menu (about 280dp) and its submenu (about 230dp) side by side.
   static const _cascadeMinWidth = 560.0;
 
   @override
@@ -206,8 +176,7 @@ class MediaAttachmentButton extends StatelessWidget {
     );
   }
 
-  /// Wraps the button in a small count badge, so an attached-but-collapsed slot
-  /// still reads as occupied without opening anything.
+  /// A count badge, so a filled slot shows without opening the menu.
   Widget _withBadge(BuildContext context, Widget button) {
     final count = attachments.length;
     if (count == 0) return button;
@@ -244,11 +213,9 @@ class MediaAttachmentButton extends StatelessWidget {
 
   // ── Narrow-screen sheet ────────────────────────────────────────────────────
 
-  /// The sheet only *chooses*; it pops with an intent and this button carries it
-  /// out. The one exception is a preview from the manage page, which opens on
-  /// top of the sheet so that closing it returns to the list. Running the file picker or a dialog from inside the sheet would leave
-  /// them anchored to a route that is about to close, so the follow-up work is
-  /// deliberately done back here, against the button's own live context.
+  /// The sheet pops with an intent that is carried out here, since a file
+  /// picker or dialog must not be anchored to a closing route. Previews are the
+  /// exception: they open on top of the sheet.
   Future<void> _openSheet(BuildContext context) async {
     final intent = await showModalBottomSheet<_AttachmentIntent>(
       context: context,
@@ -331,11 +298,8 @@ class MediaAttachmentButton extends StatelessWidget {
   }
 }
 
-/// One row of the manage submenu: thumbnail, filename, and a remove button.
-///
-/// The row itself opens the preview and leaves the menu open beneath it, so
-/// closing the preview returns to the list; the trailing X removes. The X is its own
-/// button so it takes the tap instead of the enclosing menu item.
+/// A row of the manage submenu. The row opens a preview over the open menu; the
+/// X is its own button, so it takes the tap.
 class _ManageRow extends StatelessWidget {
   final String path;
   final VoidCallback onView;
@@ -357,8 +321,8 @@ class _ManageRow extends StatelessWidget {
         icon: const Icon(Icons.close, size: 18),
         visualDensity: VisualDensity.compact,
         onPressed: () {
-          // Close first — the list this row is built from is about to change
-          // under it, and a stale open submenu would rebuild mid-removal.
+          // Closed first, since the list behind the open menu is about to
+          // change.
           MenuController.maybeOf(context)?.close();
           onRemove();
         },
@@ -375,8 +339,7 @@ class _ManageRow extends StatelessWidget {
 
 // ── Narrow-screen sheet ──────────────────────────────────────────────────────
 
-/// What the user chose in the sheet. The sheet pops one of these and
-/// [MediaAttachmentButton] performs it; see `_openSheet`.
+/// What the user chose in the sheet; see `_openSheet`.
 sealed class _AttachmentIntent {
   const _AttachmentIntent();
 }
@@ -397,13 +360,10 @@ class _RemoveIntent extends _AttachmentIntent {
   const _RemoveIntent(this.path);
 }
 
-/// The narrow-screen stand-in for the cascading menu: the same three levels
-/// (kinds → sources, and the manage list), but shown one at a time in place
-/// with a back arrow, so nothing is ever drawn over anything else.
+/// The cascading menu as a sheet, one level at a time.
 class _AttachmentSheet extends StatefulWidget {
-  /// Borrowed purely for its labels and its attachment list — the sheet never
-  /// calls the button's callbacks, it pops an intent instead. Previewing from
-  /// the manage page changes nothing, so that alone happens in place.
+  /// Used for its labels and attachments only. The sheet never calls its
+  /// callbacks.
   final MediaAttachmentButton button;
 
   const _AttachmentSheet({required this.button});
@@ -413,7 +373,7 @@ class _AttachmentSheet extends StatefulWidget {
 }
 
 class _AttachmentSheetState extends State<_AttachmentSheet> {
-  /// Which page is showing: null for the root list, a kind for its two sources.
+  /// Null shows the root list.
   MediaKind? _kind;
   bool _manage = false;
 
@@ -442,7 +402,7 @@ class _AttachmentSheetState extends State<_AttachmentSheet> {
     );
   }
 
-  /// Title row of a drilled-in page: back arrow plus where you are.
+  /// Back arrow and title of a drilled-in page.
   Widget _header(String title) {
     return Row(
       children: [

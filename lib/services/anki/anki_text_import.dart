@@ -4,7 +4,7 @@ import 'package:leerlus/services/anki/anki_html.dart';
 import 'package:leerlus/services/anki/anki_import.dart';
 import 'package:leerlus/services/anki/anki_template.dart';
 
-/// The file headers of Anki's text format (`#key:value` lines at the top).
+/// The `#key:value` lines at the top of an Anki text file.
 class AnkiTextHeaders {
   String? separator;
   bool? html;
@@ -32,19 +32,14 @@ final _looksLikeHtml = RegExp(
     caseSensitive: false);
 final _clozeTag = RegExp(r'\{\{c\d+::');
 
-/// Imports a text file in Anki's format
-/// (https://docs.ankiweb.net/importing/text-files.html): one note per row,
-/// fields split by a separator (from `#separator:`, else guessed: tab, then
-/// semicolon, then comma), `"..."` quoting with `""` escapes and quoted
-/// newlines. Lines starting with `#` are headers or comments.
+/// Imports Anki's text format
+/// (https://docs.ankiweb.net/importing/text-files.html).
 ///
-/// Column 1 is the question, column 2 the answer and column 3 (if any) the
-/// explanation; deck, guid, tags and note type columns named in the headers
-/// are taken out first. A question with `{{c1::...}}` deletions (or a note
-/// type whose name says cloze) becomes one flashcard per deletion. Other rows
-/// become flashcards, or typed questions when [typedAnswers] is set. The deck
-/// (`#deck:` or the deck column, else [fileName]) becomes the quiz; `A::B`
-/// nests it in folder `A`.
+/// Columns are question, answer and explanation, after taking out the deck,
+/// guid, tags and note type columns named in the headers. Rows become
+/// flashcards, or typed questions with [typedAnswers]; a cloze row becomes one
+/// flashcard per deletion. The deck (else [fileName]) becomes the quiz, and
+/// `A::B` nests it in folder `A`.
 Map<String, dynamic> convertAnkiText(
   String content, {
   required String fileName,
@@ -60,7 +55,7 @@ Map<String, dynamic> convertAnkiText(
   final builder = AnkiContentBuilder(
     mediaDir: '',
     fallbackTitle: fallbackTitle,
-    // A text file carries no media; references are dropped.
+    // A text file carries no media.
     mediaBytes: (_) => null,
   );
   final defaultDeck = _usableDeck(headers.deck) ?? p.basenameWithoutExtension(fileName);
@@ -136,16 +131,14 @@ Map<String, dynamic> convertAnkiText(
   return builder.build();
 }
 
-/// A deck name from a header or column; an all-digit value is a deck id from
-/// someone's collection, which means nothing here.
+/// Null for an all-digit value, which is an id from another collection.
 String? _usableDeck(String? deck) {
   final d = deck?.trim();
   if (d == null || d.isEmpty || RegExp(r'^\d+$').hasMatch(d)) return null;
   return d;
 }
 
-/// Consumes the `#` lines at the top of [content] into [headers] and returns
-/// the rest. Comment lines further down are dropped by [parseDelimited].
+/// Reads the `#` lines at the top into [headers] and returns the rest.
 String _readHeaders(String content, AnkiTextHeaders headers) {
   var offset = 0;
   while (offset < content.length && content.startsWith('#', offset)) {
@@ -192,9 +185,8 @@ String _guessSeparator(String body) {
   return '\t';
 }
 
-/// Splits [text] into rows of fields. A field that starts with `"` runs to
-/// the closing quote (`""` is a literal quote) and may hold separators and
-/// newlines. Rows starting with `#` are comments.
+/// Splits [text] into rows of fields. Quoted fields may hold separators and
+/// newlines, with `""` for a quote. Rows starting with `#` are comments.
 List<List<String>> parseDelimited(String text, String separator) {
   final rows = <List<String>>[];
   var row = <String>[];

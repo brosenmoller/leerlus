@@ -77,12 +77,12 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
     if (widget.locked) return;
 
     if (!_isMultipleCorrect) {
-      // Single-correct: auto-submit on first tap.
+      // A single correct answer submits on the first tap.
       if (_selectedIndices.isNotEmpty) return;
       setState(() => _selectedIndices = {index});
       widget.onAnswered(_correctDisplayIndices.contains(index));
     } else {
-      // Multi-correct: toggle selection, submit via check button.
+      // Several correct answers are submitted with the check button.
       setState(() {
         if (_selectedIndices.contains(index)) {
           _selectedIndices.remove(index);
@@ -98,7 +98,6 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
     widget.onAnswered(setEquals(_selectedIndices, _correctDisplayIndices));
   }
 
-  /// Background colour for an option button.
   Color? _buttonColor(int index, BuildContext context) {
     if (widget.answerState == AnswerState.unanswered) {
       if (_isMultipleCorrect && _selectedIndices.contains(index)) {
@@ -125,15 +124,13 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
       return null;
     }
 
-    // Multi-correct post-check: always reveal correct in green, wrong in red.
     if (isCorrect) return Colors.green.shade600;
     if (isSelected) return Colors.red.shade600;
     return null;
   }
 
-  /// Trailing icon shown on a button after the answer is checked.
-  /// Only appears on options the user actually selected, so green buttons
-  /// without an icon are correct answers the user missed.
+  /// Only on selected options, so a green button without an icon is a missed
+  /// answer.
   Widget? _trailingIcon(int index) {
     if (widget.answerState == AnswerState.unanswered) return null;
     if (!_selectedIndices.contains(index)) return null;
@@ -160,9 +157,8 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
     final l10n = AppLocalizations.of(context);
     final config = widget.question.multipleChoiceConfig!;
 
-    // Number-key shortcuts only map to keys 1–9. When there are more than 9
-    // options, disable them entirely (and hide the badges) so the question is
-    // purely tap-driven rather than offering shortcuts for only the first 9.
+    // With more than 9 options there are no shortcuts at all, rather than for
+    // only the first 9.
     final shortcutsEnabled = options.length <= 9;
 
     final buttonItems = List.generate(options.length, (index) {
@@ -245,8 +241,8 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
       },
     );
 
-    // Only the options: the question screen places the text and image
-    // (QuestionLayout), so this must not grow taller than its content.
+    // QuestionLayout places the text and image, so this must not grow taller
+    // than its content.
     Widget content = Padding(
       padding: const EdgeInsets.only(bottom: 32),
       child: Center(
@@ -319,7 +315,6 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
       autofocus: true,
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent && !widget.locked) {
-          // Number keys: toggle option (disabled when there are > 9 options).
           if (shortcutsEnabled) {
             for (int i = 0; i < options.length && i < 9; i++) {
               if (event.logicalKey == topRowKeys[i] ||
@@ -329,7 +324,6 @@ class _MultipleChoiceWidgetState extends State<MultipleChoiceWidget> {
               }
             }
           }
-          // Enter/Space: submit multi-select answer.
           if (_isMultipleCorrect &&
               (event.logicalKey == LogicalKeyboardKey.enter ||
                   event.logicalKey == LogicalKeyboardKey.space)) {

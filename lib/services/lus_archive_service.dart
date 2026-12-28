@@ -17,18 +17,16 @@ class LusArchiveException implements Exception {
   String toString() => 'LusArchiveException: $message';
 }
 
-/// Thrown by [CancellableLusEncode.result] when the encode was cancelled.
+/// Thrown by [CancellableLusEncode.result] and [CancellableLusDecode.result]
+/// after a cancel.
 class LusEncodeCancelled implements Exception {
   const LusEncodeCancelled();
   @override
   String toString() => 'LusEncodeCancelled';
 }
 
-/// A ZIP encode running in a background isolate that can be hard-cancelled.
-///
-/// [result] completes with the encoded `.lus` bytes, or throws
-/// [LusEncodeCancelled] if [cancel] was called, or the underlying error if
-/// encoding failed.
+/// A cancellable ZIP encode in a background isolate. [result] gives the file's
+/// bytes.
 class CancellableLusEncode {
   final Isolate _isolate;
   final ReceivePort _port;
@@ -55,8 +53,7 @@ class CancellableLusEncode {
 
   Future<Uint8List> get result => _completer.future;
 
-  /// Immediately kills the background isolate and fails [result] with
-  /// [LusEncodeCancelled]. No-op once the encode has already finished.
+  /// Kills the isolate. No-op once finished.
   void cancel() {
     if (_done) return;
     _done = true;
@@ -65,13 +62,11 @@ class CancellableLusEncode {
     _completer.completeError(const LusEncodeCancelled());
   }
 
-  /// Spawns a background isolate that ZIP-encodes the given archive [entries]
-  /// (path → bytes) and returns a handle to await or cancel the work.
+  /// Encodes [entries] (path -> bytes).
   static Future<CancellableLusEncode> start(Map<String, Uint8List> entries) =>
       run(() => encodeZip(entries));
 
-  /// Runs [work] (which builds the file's bytes) in a background isolate.
-  /// The Anki `.apkg` export uses this.
+  /// Runs [work], which builds the file's bytes. Used by the `.apkg` export.
   static Future<CancellableLusEncode> run(Uint8List Function() work) async {
     final port = ReceivePort();
     final isolate = await Isolate.spawn(
@@ -82,8 +77,7 @@ class CancellableLusEncode {
   }
 }
 
-/// Isolate entry point: runs the encode work, sending the resulting
-/// [Uint8List] (or an error marker) back.
+/// Sends back the bytes, or an error marker.
 void _encodeIsolateEntry(List<dynamic> args) {
   final SendPort sendPort = args[0] as SendPort;
   final work = args[1] as Uint8List Function();
@@ -94,7 +88,7 @@ void _encodeIsolateEntry(List<dynamic> args) {
   }
 }
 
-/// ZIP-encodes [entries] (path → bytes). Shared by `.lus` and `.apkg`.
+/// Shared by `.lus` and `.apkg`.
 Uint8List encodeZip(Map<String, Uint8List> entries) {
   final archive = Archive();
   entries.forEach((name, bytes) {
@@ -103,17 +97,12 @@ Uint8List encodeZip(Map<String, Uint8List> entries) {
   return ZipEncoder().encodeBytes(archive);
 }
 
-/// Decodes a ZIP, throwing on damaged data (archive 4 only reports errors
-/// when asked to).
+/// Throws on damaged data; archive 4 only reports errors when asked to.
 Archive decodeZip(List<int> bytes) =>
     ZipDecoder().decodeBytes(bytes, throwOnError: true);
 
-/// A ZIP decode + image extraction running in a background isolate that can be
-/// hard-cancelled.
-///
-/// [result] completes with the localized `content.json` map (image paths
-/// rewritten to on-disk paths), or throws [LusEncodeCancelled] if [cancel] was
-/// called, or the underlying error if decoding failed.
+/// A cancellable ZIP decode in a background isolate. [result] gives the
+/// `content.json` map.
 class CancellableLusDecode {
   final Isolate _isolate;
   final ReceivePort _port;
@@ -141,8 +130,7 @@ class CancellableLusDecode {
 
   Future<Map<String, dynamic>> get result => _completer.future;
 
-  /// Immediately kills the background isolate and fails [result] with
-  /// [LusEncodeCancelled]. No-op once the decode has already finished.
+  /// Kills the isolate. No-op once finished.
   void cancel() {
     if (_done) return;
     _done = true;
@@ -151,19 +139,16 @@ class CancellableLusDecode {
     _completer.completeError(const LusEncodeCancelled());
   }
 
-  /// Spawns a background isolate that ZIP-decodes [lusBytes], extracts its
-  /// images into the app images directory, and returns a handle to await or
-  /// cancel the work. The images directory is resolved on the calling isolate
-  /// (plugin access must stay on the main isolate) and passed in.
+  /// Decodes [lusBytes] and extracts its media. The directory is resolved here,
+  /// since plugins only work on the main isolate.
   static Future<CancellableLusDecode> start(Uint8List lusBytes) {
     final imgDir = contentDir.path;
     return run(() => LusArchiveService.decodeAndLocalize(lusBytes, imgDir));
   }
 
-  /// Runs [work] in a background isolate. It must produce a content map in
-  /// the `.lus` `content.json` shape (media already in the content folder);
-  /// the Anki and text importers use this too. A thrown exception's
-  /// `toString()` (or [LusArchiveException.message]) becomes the error.
+  /// Runs [work], which returns a map in the `content.json` shape with its
+  /// media already stored. Used by the Anki and text importers. The error is
+  /// the exception's `toString()` or [LusArchiveException.message].
   static Future<CancellableLusDecode> run(
       Map<String, dynamic> Function() work) async {
     final port = ReceivePort();
@@ -175,8 +160,7 @@ class CancellableLusDecode {
   }
 }
 
-/// Isolate entry point: runs the decode work and sends the content map back
-/// (or an error marker).
+/// Sends back the content map, or an error marker.
 void _decodeIsolateEntry(List<dynamic> args) {
   final SendPort sendPort = args[0] as SendPort;
   final work = args[1] as Map<String, dynamic> Function();
@@ -189,16 +173,12 @@ void _decodeIsolateEntry(List<dynamic> args) {
   }
 }
 
-/// Handles packing/unpacking the .lus ZIP archive format.
-///
-/// A .lus file is a ZIP containing:
-///   content.json   — the standard export JSON with image paths as basenames
-///   images/        — all referenced user image files
+/// Packs and unpacks `.lus` files, which are ZIPs containing:
+/// - content.json: the export JSON, with media as basenames
+/// - images/: the media files
 class LusArchiveService {
-  /// Gathers all archive entries (path → bytes) on the calling isolate: the
-  /// `content.json` blob plus every referenced user image file. The heavy ZIP
-  /// encoding is done separately (see [CancellableLusEncode]) so it can run in
-  /// a background isolate and be cancelled.
+  /// `content.json` plus every referenced media file. Encoding is separate (see
+  /// [CancellableLusEncode]), so it can run in an isolate.
   static Future<Map<String, Uint8List>> gatherEntries(
     Map<String, dynamic> contentJson,
   ) async {
@@ -222,10 +202,8 @@ class LusArchiveService {
     return entries;
   }
 
-  /// Decodes [lusBytes], extracts its images into [imgDir] (skipping images
-  /// that already exist), and returns the localized `content.json` map (image
-  /// paths rewritten to on-disk paths). Uses synchronous file I/O so it can run
-  /// unchanged inside a background isolate (see [CancellableLusDecode]).
+  /// Extracts the media into [imgDir], skipping existing files, and returns the
+  /// `content.json` map. Synchronous, for use in an isolate.
   static Map<String, dynamic> decodeAndLocalize(
     Uint8List lusBytes,
     String imgDir,
@@ -255,20 +233,14 @@ class LusArchiveService {
       localFile.writeAsBytesSync(entry.content);
     }
 
-    // Both directions reduce to a basename now that the database stores
-    // filenames. Older archives may carry absolute paths, so import still has
-    // to normalize rather than trust what it is given.
+    // Older archives may carry absolute paths.
     return _normalizeImagePaths(contentJson);
   }
-
-  // ── Path helpers ─────────────────────────────────────────────────────────
 
   static bool _isUserPath(String? path) => path != null && path.isNotEmpty;
 
   static String? _normalizePath(String? path) =>
       _isUserPath(path) ? p.basename(path!) : path;
-
-  // ── Collect image basenames from original (un-normalized) JSON ───────────
 
   static Set<String> _collectImageBasenames(Map<String, dynamic> json) {
     final names = <String>{};
@@ -294,8 +266,6 @@ class LusArchiveService {
 
     return names;
   }
-
-  // ── Normalize: full paths → basenames ────────────────────────────────────
 
   static Map<String, dynamic> _normalizeImagePaths(Map<String, dynamic> json) {
     return {

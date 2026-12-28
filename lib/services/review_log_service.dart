@@ -1,11 +1,9 @@
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/origin_log.dart';
 
-/// One SRS answer. Kept forever: it is what the FSRS optimizer trains on and
-/// what the retention statistics are computed from.
+/// One SRS answer, used by the FSRS optimizer and the retention statistics.
 class ReviewLogEntry extends OriginLogEntry {
-  /// The device that recorded it, and its sequence number there. Together
-  /// they are the entry's identity.
+  /// Together the entry's identity.
   @override
   final String origin;
   @override
@@ -14,12 +12,11 @@ class ReviewLogEntry extends OriginLogEntry {
   final DateTime reviewedAt;
   final SrsQuality quality;
 
-  /// The card's state before this answer (`fsrs.State` numbering, plus 0 for
-  /// a card that was never studied). The optimizer only trains on cards whose
-  /// history starts at 0.
+  /// `fsrs.State` numbering, plus 0 for never studied. The optimizer needs each
+  /// card's history to start at 0.
   final int priorState;
 
-  /// The scheduler that handled the answer (`SrsAlgorithm.name`).
+  /// `SrsAlgorithm.name`.
   final String algorithm;
 
   const ReviewLogEntry({
@@ -37,7 +34,7 @@ class ReviewLogEntry extends OriginLogEntry {
   static const int stateReview = 2;
   static const int stateRelearning = 3;
 
-  /// The state of [d] before an answer, for either scheduler.
+  /// Works for either scheduler.
   static int priorStateOf(UserQuestionData d) {
     if (d.fsrsState != null) return d.fsrsState!;
     if (!d.hasProgress) return stateNew;
@@ -56,8 +53,7 @@ class ReviewLogEntry extends OriginLogEntry {
         'a': algorithm,
       };
 
-  /// Null for an entry that does not parse, so one bad row from a peer cannot
-  /// abort a sync.
+  /// Null when unparseable, so one bad row cannot abort a sync.
   static ReviewLogEntry? tryParse(Map raw) {
     try {
       final rating = (raw['r'] as num).toInt();
@@ -79,8 +75,7 @@ class ReviewLogEntry extends OriginLogEntry {
   }
 }
 
-/// Append-only log of every SRS answer, in the Hive box [boxName]. See
-/// [OriginLog] for the keying and sync scheme.
+/// Log of every SRS answer. See [OriginLog] for keying and sync.
 class ReviewLogService extends OriginLog<ReviewLogEntry> {
   static final ReviewLogService _instance = ReviewLogService._internal();
   factory ReviewLogService() => _instance;
@@ -91,8 +86,7 @@ class ReviewLogService extends OriginLog<ReviewLogEntry> {
   @override
   ReviewLogEntry? parse(Map raw) => ReviewLogEntry.tryParse(raw);
 
-  /// Records an answer to [questionId]. [priorState] is the card's state
-  /// before the answer ([ReviewLogEntry.priorStateOf]).
+  /// [priorState] comes from [ReviewLogEntry.priorStateOf].
   Future<ReviewLogEntry> record({
     required String questionId,
     required SrsQuality quality,
@@ -110,7 +104,7 @@ class ReviewLogService extends OriginLog<ReviewLogEntry> {
             algorithm: algorithm,
           ));
 
-  /// The log as CSV for `tool/fsrs_optimize.py`, oldest first.
+  /// For `tool/fsrs_optimize.py`, oldest first.
   String toCsv() {
     final rows = entries.toList()
       ..sort((a, b) => a.reviewedAt.compareTo(b.reviewedAt));

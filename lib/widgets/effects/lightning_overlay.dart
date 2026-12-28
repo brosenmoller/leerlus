@@ -2,19 +2,18 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-/// A lightning strike drawn in code: a jagged bolt from above the top edge
-/// down to [LightningPainter.reach] of the height, with a few forks, a glow
-/// and a short screen flash. [progress] runs 0 to 1 over the strike.
+/// A jagged bolt from above the top edge with forks, a glow and a short flash.
+/// [progress] runs 0 to 1.
 class LightningPainter extends CustomPainter {
   final double progress;
   final int seed;
 
-  /// How far down the screen the bolt reaches, as a fraction of the height.
+  /// As a fraction of the height.
   static const reach = 0.62;
 
   LightningPainter({required this.progress, required this.seed});
 
-  /// Brightness over time: a strike, a dip, a second flicker, then a fade.
+  /// A strike, a dip, a second flicker, then a fade.
   static double intensity(double t) {
     if (t < 0.06) return t / 0.06;
     if (t < 0.14) return 1 - (t - 0.06) / 0.08 * 0.75;
@@ -23,8 +22,8 @@ class LightningPainter extends CustomPainter {
     return max(0, 1 - (t - 0.32) / 0.68);
   }
 
-  /// Midpoint displacement: splits each segment and nudges the middle
-  /// sideways, [depth] times, for a natural jagged line.
+  /// Midpoint displacement: splits each segment [depth] times, nudging the
+  /// middle sideways.
   static List<Offset> bolt(Offset from, Offset to, Random rnd,
       {int depth = 6, double roughness = 0.22}) {
     var points = [from, to];
@@ -59,7 +58,7 @@ class LightningPainter extends CustomPainter {
     final k = intensity(progress);
     if (k <= 0) return;
 
-    // Flash: the whole screen lights up a little at the strike.
+    // Screen flash.
     final flash = progress < 0.35 ? k * 0.22 : 0.0;
     if (flash > 0) {
       canvas.drawRect(Offset.zero & size,

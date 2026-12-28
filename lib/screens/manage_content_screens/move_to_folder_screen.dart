@@ -4,16 +4,14 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// The folder chosen in [MoveToFolderScreen]. Wrapped so the root (a null
-/// [folderId]) can be told apart from cancelling (a null result).
+/// Tells the root (null [folderId]) apart from cancelling (null result).
 class MoveTarget {
   final String? folderId;
   const MoveTarget(this.folderId);
 }
 
-/// Opens the folder browser at [startFolderId] (null = root) and returns the
-/// folder the user moved into, or null on cancel. Folders in [excludeIds] are
-/// shown but can't be entered (a folder can't move into its own subtree).
+/// Opens at [startFolderId] (null = root). Folders in [excludeIds] cannot be
+/// entered, since a folder cannot move into its own subtree.
 Future<MoveTarget?> showMoveToFolderPicker(
   BuildContext context, {
   required AppDatabase db,
@@ -31,10 +29,8 @@ Future<MoveTarget?> showMoveToFolderPicker(
       ),
     );
 
-/// Browses the folder tree like the manage screens do: subfolders in the
-/// middle and "Move here" at the bottom for the folder currently open. Wide
-/// screens show the path as breadcrumbs; phones get the folder name as title
-/// and a back arrow instead. Back steps up a level; close cancels.
+/// Folder browser with "Move here" for the open folder. Back goes up a level,
+/// close cancels.
 class MoveToFolderScreen extends StatefulWidget {
   final AppDatabase db;
   final String? startFolderId;
@@ -66,7 +62,7 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
       builder: (context, snap) {
         final all = snap.data;
         final byId = {for (final f in all ?? const <Folder>[]) f.id: f};
-        // The open folder vanished (deleted by a sync, say): fall back to root.
+        // The open folder can disappear, e.g. through a sync.
         final currentId =
             all != null && _currentId != null && !byId.containsKey(_currentId)
                 ? null
@@ -104,8 +100,6 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
                             ),
                           ),
                   )
-                // Phones: the open folder is the title, the arrow goes up a
-                // level, and close stays one tap away.
                 : AppBar(
                     leading: current == null
                         ? closeButton
@@ -133,8 +127,7 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
                       child: FilledButton.icon(
                         icon: const Icon(Icons.drive_file_move_outlined),
                         label: Text(l10n.moveHereButton),
-                        // Moving into the folder the items are already in
-                        // would change nothing.
+                        // The items are already in this folder.
                         onPressed: all == null ||
                                 currentId == widget.startFolderId
                             ? null
@@ -152,7 +145,7 @@ class _MoveToFolderScreenState extends State<MoveToFolderScreen> {
     );
   }
 
-  /// Subfolders in the same (insertion) order the manage screens use.
+  /// In insertion order, like the manage screens.
   Widget _buildList(
       AppLocalizations l10n, List<Folder> all, String? currentId) {
     final subfolders =

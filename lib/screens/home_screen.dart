@@ -138,9 +138,8 @@ class HomeScreen extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              // Completed today always wins (fire); only show
-                              // ice when today isn't done but a freeze covered
-                              // yesterday.
+                              // Ice only when a freeze covered yesterday and
+                              // today is not done yet.
                               !state.completedToday && state.usedFreezeYesterday
                                   ? Icons.ac_unit_rounded
                                   : Icons.local_fire_department,

@@ -6,7 +6,7 @@ import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
 import 'package:leerlus/utils/typo_match.dart';
 
 class ImageClickConfig {
-  /// List of polygons. Each polygon is a list of normalized (0.0–1.0) points.
+  /// Polygons in normalized (0 to 1) coordinates.
   final List<List<Offset>> correctAreas;
 
   ImageClickConfig({required this.correctAreas});
@@ -17,7 +17,7 @@ class ImageClickConfig {
     );
   }
 
-  /// Ray-casting point-in-polygon test (normalized coordinates).
+  /// Ray casting.
   static bool _containsPoint(List<Offset> polygon, Offset point) {
     bool inside = false;
     int j = polygon.length - 1;
@@ -36,7 +36,7 @@ class ImageClickConfig {
   }
 
   factory ImageClickConfig.fromJson(Map<String, dynamic> json) {
-    // Backward compatibility: old format stored a single rect as 'correctArea'.
+    // The old format stored a single rect as 'correctArea'.
     if (json.containsKey('correctArea') && !json.containsKey('correctAreas')) {
       final area = json['correctArea'] as Map<String, dynamic>;
       final l = (area['left'] as num).toDouble();
@@ -72,17 +72,15 @@ class ImageClickConfig {
 class FlashcardConfig {
   final String? frontText;
 
-  /// The side's attachment, or the first of several. Always kept equal to the
-  /// first item of [frontMedia], so a reader that knows nothing of variants
-  /// (an older build, the Anki export) still shows a valid attachment.
+  /// Always the first item of [frontMedia], so older builds and the Anki export
+  /// still find a valid attachment.
   final String? frontImagePath;
   final String? backText;
   final String? backImagePath;
   final bool randomizeSides;
 
-  /// Every attachment of a side when it has two or more (all of one media
-  /// kind); one is picked at random each time the card is shown. Null for zero
-  /// or one attachment, which then serializes exactly as before variants.
+  /// All attachments, set only when there are two or more. One is picked at
+  /// random per showing.
   final List<String>? frontMediaVariants;
   final List<String>? backMediaVariants;
 
@@ -96,8 +94,7 @@ class FlashcardConfig {
     this.backMediaVariants,
   });
 
-  /// Builds a config from each side's full attachment list, storing the first
-  /// as `*ImagePath` and the list only when it holds more than one.
+  /// Builds a config from each side's full attachment list.
   factory FlashcardConfig.withMedia({
     String? frontText,
     List<String> frontMedia = const [],
@@ -116,10 +113,8 @@ class FlashcardConfig {
     );
   }
 
-  /// All attachments of the front side, first one first.
   List<String> get frontMedia => _media(frontMediaVariants, frontImagePath);
 
-  /// All attachments of the back side, first one first.
   List<String> get backMedia => _media(backMediaVariants, backImagePath);
 
   static List<String> _media(List<String>? variants, String? single) {
@@ -179,7 +174,7 @@ class MultipleChoiceConfig {
     this.showCorrectCount = false,
   });
 
-  /// Backward-compat accessor for code that still reads a single index.
+  /// For code that reads a single index.
   int get correctIndex => correctIndices.isNotEmpty ? correctIndices.first : 0;
 
   factory MultipleChoiceConfig.fromJson(Map<String, dynamic> json) {
@@ -210,20 +205,17 @@ class MultipleChoiceConfig {
 }
 
 class SortingConfig {
-  /// Items in the correct order (top → bottom).
+  /// In the correct order.
   final List<String> items;
 
-  /// Extra accepted forms, parallel to [items]. `alternatives[i]` widens the
-  /// matching for `items[i]` in typed mode without surfacing to the student.
+  /// Extra accepted forms, parallel to [items]. Never shown to the user.
   final List<List<String>> alternatives;
 
-  /// When true, the quiz shows items scrambled as draggable chips.
-  /// When false, the quiz shows text fields the user must fill in.
+  /// True shows draggable chips, false shows blank text fields.
   final bool showPreFilled;
 
-  /// Typed mode only: when true the student is not shown a fixed number of
-  /// blank fields (which would leak the item count) and instead adds each
-  /// entry manually before ordering them.
+  /// Typed mode only: the user adds entries one by one, since a fixed number of
+  /// fields would give the item count away.
   final bool manualAddItems;
 
   SortingConfig({
@@ -243,19 +235,18 @@ class SortingConfig {
     ];
   }
 
-  /// All accepted spellings for slot [i] (canonical item first).
+  /// Canonical item first.
   List<String> formsAt(int i) => [items[i], ...alternatives[i]];
 
-  /// Whether [input] matches the item at position [i] (normalized, so
-  /// case- and punctuation-insensitive), taking alternatives into account.
+  /// Case- and punctuation-insensitive.
   bool matchesAt(int i, String input) {
     final norm = normalizeAnswer(input);
     return formsAt(i).any((f) => normalizeAnswer(f) == norm);
   }
 
-  /// The typo that makes [input] match position [i], or null when it matches
-  /// exactly or not at all. An input at least as close to another position's
-  /// item is an ordering mistake rather than a slip, so it never counts.
+  /// Null when [input] matches exactly or not at all. An input at least as
+  /// close to another position's item is an ordering mistake, so it never
+  /// counts as a typo.
   TypoMatch? typoAt(int i, String input, int tolerance) {
     if (tolerance <= 0 || matchesAt(i, input)) return null;
     final typo = closestTypo(input, formsAt(i), tolerance);
@@ -292,19 +283,18 @@ class SortingConfig {
       };
 }
 
-/// One required Set slot: a canonical answer plus alternative accepted forms.
+/// A required slot of a set question.
 class SetAnswerGroup {
   final String canonical;
   final List<String> alternatives;
 
   SetAnswerGroup({required this.canonical, this.alternatives = const []});
 
-  /// All accepted spellings for this slot (canonical first).
+  /// Canonical first.
   List<String> get forms => [canonical, ...alternatives];
 }
 
-/// The result of [SetConfig.grade]: per entry the slot it claimed (if any)
-/// and, when it only matched thanks to the typo tolerance, that typo.
+/// Per entry the slot it claimed and the typo it needed, if any.
 class SetGrade {
   final List<SetAnswerGroup> _groups;
   final List<int?> slots;
@@ -312,11 +302,11 @@ class SetGrade {
 
   SetGrade._(this._groups, this.slots, this.typos);
 
-  /// The canonical answer entry [i] claimed, or null when it is wrong.
+  /// Null when entry [i] is wrong.
   String? matchAt(int i) =>
       slots[i] == null ? null : _groups[slots[i]!].canonical;
 
-  /// Canonical answers no entry claimed, in slot order.
+  /// Answers no entry claimed, in slot order.
   List<String> get missed => [
         for (var g = 0; g < _groups.length; g++)
           if (!slots.contains(g)) _groups[g].canonical,
@@ -326,7 +316,7 @@ class SetGrade {
 
   bool get allCorrect => missed.isEmpty && slots.every((s) => s != null);
 
-  /// This grade with every typo match turned down.
+  /// This grade with every typo counted as wrong.
   SetGrade withoutTypos() => SetGrade._(
         _groups,
         [for (var i = 0; i < slots.length; i++) typos[i] == null ? slots[i] : null],
@@ -335,11 +325,10 @@ class SetGrade {
 }
 
 class SetConfig {
-  /// Canonical answers (one per required slot), shown as the "correct" answer.
+  /// One per required slot.
   final List<String> answers;
 
-  /// Extra accepted forms, parallel to [answers]. `alternatives[i]` widens the
-  /// matching for `answers[i]` without surfacing to the student.
+  /// Extra accepted forms, parallel to [answers]. Never shown to the user.
   final List<List<String>> alternatives;
 
   SetConfig({required this.answers, List<List<String>>? alternatives})
@@ -355,17 +344,14 @@ class SetConfig {
     ];
   }
 
-  /// Grouped view (canonical + alternatives) for grading.
   List<SetAnswerGroup> get groups => [
         for (var i = 0; i < answers.length; i++)
           SetAnswerGroup(canonical: answers[i], alternatives: alternatives[i]),
       ];
 
-  /// Grades [entries] against the slots, each slot claimable once. Exact
-  /// matches claim first; an entry left over may then claim a free slot it is
-  /// a forgivable typo of, but only when no slot at all (claimed ones
-  /// included) is closer, so a typo of an answer already given never steals
-  /// a different slot.
+  /// Grades [entries], each slot claimable once. Exact matches claim first. A
+  /// leftover entry may claim a free slot as a typo, unless a claimed slot is
+  /// nearer.
   SetGrade grade(List<String> entries, int tolerance) {
     final groups = this.groups;
     final slots = List<int?>.filled(entries.length, null);
@@ -437,8 +423,7 @@ class TypedAnswerConfig {
     return acceptedAnswers.any((a) => normalizeAnswer(a) == normalizedInput);
   }
 
-  /// The typo that makes [input] an accepted answer, or null when it is
-  /// exactly right or too far off.
+  /// Null when [input] is exactly right or too far off.
   TypoMatch? typoMatch(String input, int tolerance) =>
       tolerance <= 0 ? null : closestTypo(input, acceptedAnswers, tolerance);
 
@@ -453,13 +438,11 @@ class TypedAnswerConfig {
   };
 }
 
-/// Tap the named region on an offline vector map. The map is the question's
-/// `imagePath`, an `.lmap` file (see `MapData`), and is shared by every
-/// question of a quiz; the config only names the region to find.
+/// Tap the named region on a map. The map is the question's `imagePath`, an
+/// `.lmap` file (see `MapData`) shared by a whole quiz.
 ///
-/// A map shared by several quizzes (one map per country, with states, phone
-/// codes and cities on it) splits its regions into layers: [layer] names the
-/// one this question shows (see `MapData.forLayer`). Null: every region.
+/// On a map shared by several quizzes, [layer] names the regions this question
+/// shows (see `MapData.forLayer`). Null = every region.
 class MapRegionConfig {
   final String regionId;
   final String? layer;
@@ -474,32 +457,31 @@ class MapRegionConfig {
     );
   }
 
-  // `layer` only when set, like lus_builder writes it.
+  // Written only when set, like lus_builder does.
   Map<String, dynamic> toJson() =>
       {'regionId': regionId, if (layer != null) 'layer': layer};
 }
 
-/// A quiz practised outside Leerlus (a website, an app, or both). Studying it
-/// means doing the quiz there and entering the score, which grades the card.
+/// A quiz practised outside Leerlus. The user enters its score, which grades
+/// the card.
 class ExternalConfig {
-  /// Every platform an app can be marked as available on, in display order.
+  /// In display order.
   static const allPlatforms = ['android', 'ios', 'windows', 'macos', 'linux'];
   static const defaultAppPlatforms = {'android', 'ios'};
 
-  /// This device's platform as an [allPlatforms] name.
+  /// As an [allPlatforms] name.
   static String get currentPlatform =>
       defaultTargetPlatform.name.toLowerCase();
 
-  /// Website to open. Works on every platform, mobile included.
   final String? url;
 
-  /// Free text telling the user what to practise in which app.
+  /// What to practise in which app.
   final String? appInstructions;
 
-  /// Platforms (names from [allPlatforms]) the app exists on.
+  /// Names from [allPlatforms].
   final Set<String> appPlatforms;
 
-  /// Usual number of items in one round; prefills the score's total.
+  /// Usual number of items in a round; prefills the score's total.
   final int itemCount;
 
   ExternalConfig({
@@ -520,12 +502,11 @@ class ExternalConfig {
   bool compatibleWith(String platform) =>
       websiteAvailable || appAvailableOn(platform);
 
-  /// Grades a score of [correct] out of [total] against [target], the share
-  /// a well-remembered round should reach: at or above it is easy, each 10
-  /// points below drops one grade, and more than 20 below is again.
+  /// Easy at or above [target]; each 10 points below drops a grade, and more
+  /// than 20 below is Again.
   static SrsQuality gradeFor(int correct, int total, double target) {
     final pct = total <= 0 ? 0.0 : correct / total;
-    // Rounded so 0.9 - 0.1 compares as 0.8 instead of 0.7999...
+    // Rounded so 0.9 - 0.1 compares as 0.8, not 0.7999.
     double cut(double minus) => ((target - minus) * 1000).round() / 1000;
     if (pct >= cut(0)) return SrsQuality.easy;
     if (pct >= cut(0.1)) return SrsQuality.good;
@@ -533,10 +514,10 @@ class ExternalConfig {
     return SrsQuality.again;
   }
 
-  /// Target used outside FSRS, and for pass/fail outside SRS mode.
+  /// Used under SM-2 and outside SRS.
   static const double defaultTarget = 0.95;
 
-  /// Whether a score counts as correct in a plain (non-SRS) quiz.
+  /// Whether a score counts as correct outside SRS.
   static bool passed(int correct, int total) =>
       gradeFor(correct, total, defaultTarget) != SrsQuality.again;
 

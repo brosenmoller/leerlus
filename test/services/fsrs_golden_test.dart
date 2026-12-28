@@ -3,10 +3,9 @@ import 'package:fsrs/fsrs.dart' as fsrs;
 
 import 'fsrs_golden_vectors.dart';
 
-/// The Dart `fsrs` package against py-fsrs at the commit it was ported from
-/// (vectors in fsrs_golden_vectors.dart, made by tool/fsrs_golden_vectors.py).
-/// Proves the port schedules exactly like the reference, and catches any
-/// behaviour change when the pinned version is bumped.
+/// Checks the Dart `fsrs` package against py-fsrs, with vectors from
+/// tool/fsrs_golden_vectors.py. Catches behaviour changes when the pinned
+/// version is bumped.
 void main() {
   for (final (name, settings, reviews) in fsrsGoldenSequences) {
     test('matches py-fsrs: $name', () {

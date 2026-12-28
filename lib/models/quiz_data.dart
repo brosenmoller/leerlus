@@ -4,7 +4,7 @@ class QuizData {
   final String title;
   final String? imagePath;
   final String? languageCode;
-  /// Whether typed answers may be off by the global typo tolerance.
+  /// Whether the global typo tolerance applies.
   final bool typoTolerance;
   final List<String> questionIds;
 

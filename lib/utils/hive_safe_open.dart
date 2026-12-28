@@ -3,23 +3,16 @@ import 'dart:io';
 import 'package:hive/hive.dart';
 import 'package:path/path.dart' as p;
 
-/// The directory passed to `Hive.init`. Set it right after that call so a
-/// box that fails to open can be quarantined before it is reset.
+/// The directory passed to `Hive.init`, needed to quarantine a bad box file.
 String? hiveHomePath;
 
-/// Opens box [name] without ever silently losing its data.
+/// Opens box [name] without losing data.
 ///
-/// - A [FileSystemException] (the file is locked by a second instance of the
-///   app, or the disk is unreadable) is rethrown and the files are left alone.
-///   Resetting the box there would wipe data that is perfectly fine.
-/// - Any other error means the file itself cannot be read. It is copied to
-///   `<hive dir>/backups/corrupt/<name>_<timestamp>.hive` first, and only then
-///   is the box deleted and recreated empty, so the app can still start and
-///   the old file can be recovered by hand.
-/// - A box that is already open (opened again with another type, a
-///   programming error) is never reset either.
+/// A [FileSystemException] (e.g. locked by a second instance) is rethrown with
+/// the files untouched. An unreadable file is copied to `backups/corrupt/`
+/// before the box is reset. A box that is already open is never reset.
 ///
-/// [hive] is only for tests, which open the file as a different build would.
+/// [hive] is for tests.
 Future<Box<T>> openBoxSafely<T>(String name, {HiveInterface? hive}) async {
   final h = hive ?? Hive;
   try {
@@ -34,8 +27,7 @@ Future<Box<T>> openBoxSafely<T>(String name, {HiveInterface? hive}) async {
   }
 }
 
-/// Copies box [name]'s file into `backups/corrupt/`. Returns the copy, or null
-/// when there was nothing to copy.
+/// Returns the copy, or null when there was nothing to copy.
 Future<File?> quarantineBoxFile(String name) async {
   final home = hiveHomePath;
   if (home == null) return null;

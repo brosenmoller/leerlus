@@ -47,7 +47,7 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
   void _handleTap(TapUpDetails details, BoxConstraints constraints) {
     if (widget.locked) return;
 
-    // toScene converts viewport coords → scene (image) coords, accounting for zoom/pan
+    // Viewport to image coordinates, accounting for zoom and pan.
     final scenePoint = _transformController.toScene(details.localPosition);
 
     final size = Size(constraints.maxWidth, constraints.maxHeight);
@@ -61,7 +61,7 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
 
     setState(() {
       _tapPosition = normalizedTap;
-      // Zoom out fully to reveal the result overlay
+      // Zooms out to reveal the result.
       _transformController.value = Matrix4.identity();
     });
 
@@ -106,9 +106,6 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
                 return Stack(
                   fit: StackFit.expand,
                   children: [
-                    // InteractiveViewer handles pinch-to-zoom and scroll-wheel
-                    // zoom on desktop. clipBehavior keeps zoomed content within
-                    // the original widget bounds.
                     InteractiveViewer(
                       transformationController: _transformController,
                       clipBehavior: Clip.hardEdge,
@@ -121,9 +118,8 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
                             path: imagePath,
                             fit: BoxFit.contain,
                           ),
-                          // Overlay lives inside the viewer so it zooms and
-                          // pans with the image — polygons stay perfectly
-                          // aligned at any zoom level.
+                          // Inside the viewer, so it zooms and pans with the
+                          // image.
                           if (answered)
                             Positioned.fill(
                               child: CustomPaint(
@@ -137,8 +133,8 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
                         ],
                       ),
                     ),
-                    // Transparent tap detector on top. HitTestBehavior.translucent
-                    // lets pan/zoom events pass through to the InteractiveViewer.
+                    // Translucent, so pan and zoom still reach the
+                    // InteractiveViewer.
                     GestureDetector(
                       behavior: HitTestBehavior.translucent,
                       onTapUp: (details) => _handleTap(details, constraints),
@@ -156,8 +152,8 @@ class _ImageClickWidgetState extends State<ImageClickWidget> {
 
 
 class _ClickOverlayPainter extends CustomPainter {
-  final List<List<Offset>> correctAreas; // normalized 0.0–1.0 polygons
-  final Offset? tapPosition;             // normalized 0.0–1.0
+  final List<List<Offset>> correctAreas; // polygons, normalized to 0 to 1
+  final Offset? tapPosition; // normalized to 0 to 1
   final bool wasCorrect;
 
   _ClickOverlayPainter({
@@ -192,7 +188,6 @@ class _ClickOverlayPainter extends CustomPainter {
       );
     }
 
-    // Red cross at the tap position if the answer was wrong
     if (!wasCorrect && tapPosition != null) {
       final scaledTap = Offset(
         tapPosition!.dx * size.width,

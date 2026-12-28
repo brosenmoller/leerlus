@@ -10,7 +10,7 @@ import 'package:leerlus/widgets/screen_shortcuts.dart';
 class EditFolderScreen extends StatefulWidget {
   final AppDatabase db;
   final Folder? existing;
-  /// The parent folder to create inside; null means root level.
+  /// Null = root.
   final String? parentFolderId;
 
   const EditFolderScreen({
@@ -38,11 +38,8 @@ class _EditFolderScreenState extends State<EditFolderScreen> {
         TextEditingController(text: widget.existing?.title ?? '');
     _imagePath = widget.existing?.imagePath;
 
-    // Focus the title on open, like the question field in EditQuestionScreen.
-    // Has to be an explicit request rather than `autofocus: true`: the
-    // ScreenShortcuts wrapper autofocuses itself, and whichever autofocus is
-    // registered first wins — the ancestor. An imperative requestFocus does not
-    // race, it just takes the focus.
+    // Requested imperatively: an `autofocus` would lose to the one in
+    // [ScreenShortcuts].
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _titleFocusNode.requestFocus();
     });
@@ -106,8 +103,7 @@ class _EditFolderScreenState extends State<EditFolderScreen> {
     );
   }
 
-  /// True while [_save] runs. It awaits several writes before popping, and a
-  /// second click or Ctrl+S in that window would insert the folder again.
+  /// Blocks a second save, which would insert the folder again.
   bool _saving = false;
 
   Future<void> _save() async {

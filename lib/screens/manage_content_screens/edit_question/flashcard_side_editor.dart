@@ -4,12 +4,8 @@ import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/media_attachment_button.dart';
 
-/// One side of a flashcard: its text field with the attachment clip button on
-/// the same row.
-///
-/// A side may hold several attachments of one media kind, one of which is
-/// shown at random each time; once a side has one, the button only offers more
-/// of that kind.
+/// A flashcard side's text field and clip button. A side holds attachments of
+/// one media kind only.
 class FlashcardSideEditor extends StatelessWidget {
   final String headerLabel;
   final String textOptionalLabel;

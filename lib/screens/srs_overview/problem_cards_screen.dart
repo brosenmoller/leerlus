@@ -10,8 +10,7 @@ import 'package:leerlus/utils/edit_question_from_session.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// Leeches (cards that keep lapsing) and suspended cards, with actions to
-/// fix, park or release them. Opened from the SRS overview.
+/// Leeches and suspended cards, with actions to fix, suspend or release them.
 class ProblemCardsScreen extends StatefulWidget {
   final AppDatabase db;
 
@@ -52,8 +51,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     if (mounted) setState(() {});
   }
 
-  /// Ctrl+F and the search action. With the bar already open it puts the caret
-  /// back in the field.
+  /// Focuses the field again when the search bar is already open.
   void _startSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,13 +67,11 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     });
   }
 
-  // ── Selection ─────────────────────────────────────────────────────────────
-
   void _toggleSelection(String id) {
     setState(() {
       _selectionMode = true;
       if (!_selectedIds.remove(id)) _selectedIds.add(id);
-      // Deselecting the last card leaves selection mode, like the questions list.
+      // Deselecting the last card leaves selection mode.
       if (_selectedIds.isEmpty) _selectionMode = false;
     });
   }
@@ -88,7 +84,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     });
   }
 
-  /// Selects every card in [visible], or clears them when they already are.
+  /// Clears the selection when every visible card is already selected.
   void _toggleAll(List<UserQuestionData> visible) {
     final ids = visible.map((d) => d.questionId).toSet();
     setState(() {
@@ -100,15 +96,13 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     });
   }
 
-  // ── Actions ───────────────────────────────────────────────────────────────
-  // Shared by the tile menus and the selection bar.
+  // ── Actions, shared by the tile menus and the selection bar ───────────────
 
   void _showUndoSnackBar(
       ScaffoldMessengerState messenger, String text, VoidCallback onUndo) {
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
-      // A snackbar with an action persists by default; this one is a
-      // short-lived offer, so let it time out.
+      // A snackbar with an action persists by default.
       persist: false,
       content: Text(text),
       action: SnackBarAction(
@@ -230,8 +224,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     final suspended = allSuspended.where((d) => _matches(d, query)).toList();
     final leeches = allLeeches.where((d) => _matches(d, query)).toList();
 
-    // Drop selected cards that are no longer listed (unleeched, or changed by
-    // a sync), and the mode itself once there is nothing left to select.
+    // Drops selected cards that are no longer listed.
     final visibleIds = {
       for (final d in leeches) d.questionId,
       for (final d in suspended) d.questionId,
@@ -241,7 +234,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
 
     return ScreenShortcuts(
       onSearch: hasCards && !_selectionMode ? _startSearch : null,
-      // Selection can be started from search results, so it is left first.
+      // Selection can start from search results, so it is left first.
       onEscape: _selectionMode
           ? _exitSelection
           : _searching
@@ -299,8 +292,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
         visible.where((d) => _selectedIds.contains(d.questionId)).toList();
     List<String> idsWhere(bool Function(UserQuestionData) test) =>
         [for (final d in selected.where(test)) d.questionId];
-    // Each action only touches the cards it changes, so its undo reverts
-    // exactly those.
+    // Touches only the cards it changes, so its undo reverts exactly those.
     final toSuspend = idsWhere((d) => !d.suspended);
     final toUnsuspend = idsWhere((d) => d.suspended);
     final toReset = idsWhere((d) => d.lapses > 0);

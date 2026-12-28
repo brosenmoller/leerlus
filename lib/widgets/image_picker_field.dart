@@ -31,14 +31,11 @@ class ImagePickerFieldState extends State<ImagePickerField> {
     _currentPath = widget.initialPath;
   }
 
-  /// True while a file has been picked from the explorer but not yet copied
-  /// to app storage. The parent can read this to decide whether to carry the
-  /// image across an answer-type switch.
+  /// Whether a picked file is not yet copied into storage.
   bool get hasPendingSource => _pendingSourcePath != null;
 
-  /// Called from the parent's save method. If a file was picked from the
-  /// explorer but not yet copied, copies it to app storage now and returns
-  /// the saved path. Otherwise returns the current path unchanged.
+  /// Call on save. Copies a pending pick into storage and returns the final
+  /// path.
   Future<String?> applyAutoName(String suggestedName) async {
     if (_pendingSourcePath != null) {
       final saved = await copyImageIntoStorage(_pendingSourcePath!);
@@ -68,8 +65,7 @@ class ImagePickerFieldState extends State<ImagePickerField> {
     final result = await FilePicker.platform.pickFiles(type: FileType.image);
     if (result?.files.single.path == null) return;
     final sourcePath = result!.files.single.path!;
-    // The file behind this path may well have changed since it was last shown
-    // here — the cache keys on the path alone and would serve the old picture.
+    // The cache is keyed on the path alone, and the file may have changed.
     await evictImageCache(sourcePath);
     await Future.delayed(const Duration(milliseconds: 250));
     if (mounted) {

@@ -3,18 +3,15 @@ import 'package:leerlus/screens/srs_overview/srs_accent.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// The review FAB shared by the SRS overview and folder screens.
-///
-/// Mirrors the card rule: normally a single "Review all" button, but when the
-/// due pile is bigger than a quick session it promotes a capped quick review to
-/// the primary extended FAB and demotes review-all to a small FAB above it.
+/// "Review all", or a quick review with a small review-all above it when more
+/// is due than fits a quick session.
 class SrsReviewFab extends StatelessWidget {
   final int dueCount;
 
-  /// [quick] asks for a capped, bite-size session instead of the whole pile.
+  /// [quick] caps the session.
   final void Function({bool quick}) onReview;
 
-  /// Distinguishes the two FABs' hero animations from any other route's.
+  /// Keeps the hero tags of both FABs unique across routes.
   final String heroPrefix;
 
   const SrsReviewFab({
@@ -29,9 +26,7 @@ class SrsReviewFab extends StatelessWidget {
     return settings.quickReviewEnabled && dueCount > settings.srsBatchSize;
   }
 
-  /// Bottom padding a list needs so its last item can scroll clear of the FAB
-  /// built for [dueCount] (FAB margin + height + a 16px gap, plus the bottom
-  /// system inset). With nothing due there is no FAB, so it's the plain 24.
+  /// Bottom padding that lets a list scroll clear of the FAB.
   static double bottomClearance(BuildContext context, int dueCount) {
     if (dueCount == 0) return 24;
     final fabHeight = _isSplit(dueCount) ? 40 + 12 + 56 : 56;

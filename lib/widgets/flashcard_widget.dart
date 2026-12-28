@@ -19,7 +19,6 @@ class FlashcardWidget extends StatefulWidget {
   final Function(SrsQuality quality)? onSrsAnswered;
   final bool spacedRepetitionMode;
 
-  /// Called once, the first time the card is turned to its back.
   final VoidCallback? onFirstFlip;
 
   const FlashcardWidget({
@@ -41,18 +40,15 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
   late bool _sidesSwapped;
   late AnimationController _controller;
 
-  // True once the card has been flipped at least once. Distinct from
-  // _controller.isDismissed, which is also true after flipping back to the
-  // front — the answer buttons must stay live in that case.
+  // Unlike _controller.isDismissed, stays true after flipping back, so the
+  // answer buttons stay live.
   bool _hasFlipped = false;
 
-  // Real aspect ratios of the faces' images, by path, resolved async. They
-  // decide both how tall the card needs to be and how each face lays out its
-  // image, so they are resolved once here rather than per face.
+  // By path. They decide the card's height and each face's layout.
   final Map<String, double> _imageRatios = {};
 
-  // The attachment each side shows this time (by the config's own sides,
-  // before any swap), picked once from the side's variants.
+  // The attachment shown per side, picked once. By the config's sides, before
+  // any swap.
   String? _frontPath;
   String? _backPath;
 
@@ -69,9 +65,8 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     _sidesSwapped = config.randomizeSides && Random().nextBool();
     _frontPath = _pick(config.frontMedia);
     _backPath = _pick(config.backMedia);
-    // A cached image answers synchronously, still inside initState, so the
-    // first frame already has the final size. Otherwise the card stays
-    // invisible until the ratios are in (see _ratiosPending).
+    // A cached image answers synchronously, so the first frame has its final
+    // size. Otherwise the card stays hidden until the ratios are in.
     var inInitState = true;
     for (final path in {_frontPath, _backPath}) {
       if (path == null || !mediaKindOf(path).isImage) continue;
@@ -89,8 +84,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
       duration: const Duration(milliseconds: 400),
       vsync: this,
     );
-    // Rebuild button section on status changes (dismissed / completed).
-    // The card uses AnimatedBuilder for per-frame updates; buttons only need status.
+    // The buttons depend only on the animation status.
     _controller.addStatusListener((_) {
       if (mounted) setState(() {});
     });
@@ -102,8 +96,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     super.dispose();
   }
 
-  // Flips either way: the card can be turned back and forth freely until an
-  // answer is given (which locks it). Taps mid-animation are ignored.
+  // Ignored mid-animation and once an answer is given.
   void _flip() {
     if (widget.locked || _controller.isAnimating) return;
     if (!_hasFlipped) {
@@ -117,9 +110,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     }
   }
 
-  /// The aspect ratio a face's media takes up: the image's own once resolved,
-  /// 16:9 for a video (its real ratio is only known once the player loads,
-  /// and it is contained anyway), null for audio or no media.
+  /// 16:9 for a video, null for audio or no media.
   double? _ratioFor(String? path) {
     if (path == null) return null;
     final kind = mediaKindOf(path);
@@ -128,10 +119,8 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     return 16 / 9;
   }
 
-  /// The card height a face with both an image (or video) and text needs at
-  /// [cardWidth] to show the image at full width with the text below it.
-  /// Mirrors the chrome of [_CardFace]: the [Card]'s margin, its padding and
-  /// the label line.
+  /// Height a face with media and text needs at [cardWidth]. Must match the
+  /// margins and padding of [_CardFace].
   double _neededHeight({
     required double cardWidth,
     required String label,
@@ -179,8 +168,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     final l10n = AppLocalizations.of(context);
     final frontLabel = _sidesSwapped ? l10n.flashcardBack : l10n.flashcardFront;
     final backLabel = _sidesSwapped ? l10n.flashcardFront : l10n.flashcardBack;
-    // A side's occlusion belongs to its first attachment, so it only shows
-    // when that one was picked.
+    // Occlusion belongs to the side's first attachment.
     final frontOcclusion = frontImagePath != null &&
             frontImagePath ==
                 (_sidesSwapped ? config.backImagePath : config.frontImagePath)
@@ -190,22 +178,14 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     final frontRatio = _ratioFor(frontImagePath);
     final backRatio = _ratioFor(backImagePath);
 
-    // The answer buttons are always in the layout tree to anchor the button
-    // section height. They fade in on the first flip; the flip button is
-    // overlaid as a positioned child so it never affects layout height.
-    // This keeps the Expanded card area — and therefore card position — stable
-    // across all three states: before flip, during flip, and after flip.
+    // Always in the layout, so the card does not move when the buttons fade in.
     final answerButtons = widget.spacedRepetitionMode
         ? SrsButtons(
             question: widget.question,
-            // _hasFlipped, not isCompleted: SrsButtons claims focus on a
-            // false→true edge and has no release path, so this must only
-            // transition once — not on every flip back to the front.
+            // Not isCompleted: SrsButtons claims focus once, on false to true.
             autofocus: _hasFlipped,
-            // Branch explicitly: onSrsAnswered is a void callback, so
-            // `onSrsAnswered?.call(...) ?? onAnswered(true)` would fire BOTH
-            // (the call returns null, triggering the ?? fallback) and record
-            // the answer twice.
+            // onSrsAnswered returns void, so `?.call() ?? onAnswered()` would
+            // call both and record the answer twice.
             onAnswered: (quality) {
               final onSrs = widget.onSrsAnswered;
               if (onSrs != null) {
@@ -255,8 +235,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
       builder: (context, _) {
         final t = _controller.value;
         final showFront = t < 0.5;
-        // Normalize t to 0→1 within each half and apply a curve
-        // so the first half eases in (compress) and second eases out (expand).
+        // 0 to 1 within each half of the flip.
         final halfT = showFront ? t / 0.5 : (t - 0.5) / 0.5;
         final curvedT = showFront
             ? Curves.easeIn.transform(halfT)
@@ -295,9 +274,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        // Enter / Space flips the card while it's still on the front.
-        // Once flipped, let the event propagate so focused answer/SRS
-        // buttons handle it normally.
+        // Once flipped, the keys belong to the answer buttons.
         if (event is KeyDownEvent &&
             _controller.isDismissed &&
             !widget.locked &&
@@ -313,16 +290,14 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
         child: Center(
           child: ConstrainedBox(
-            // Same cap as the question text and options elsewhere.
+            // Same cap as the question text and options.
             constraints: const BoxConstraints(maxWidth: 800),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  // The card is the normal 5:4 shape (shrinking to fit a short
-                  // screen) and only grows taller when a face's image plus text
-                  // need more room at that width, up to the available height.
-                  // Both faces share the size, so a flip never jumps.
+                  // 5:4, growing taller only when media plus text need it. Both
+                  // faces share the size, so a flip never jumps.
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final width = min(
@@ -347,10 +322,8 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                           need(backLabel, backText, backRatio),
                         ].reduce(max),
                       );
-                      // While an image's ratio is still loading (a few ms
-                      // from disk) the card's size and the image's box are
-                      // not final yet; showing them would flash a wrong size
-                      // that snaps to the right one a frame later.
+                      // Hidden until the image ratios are known, which would
+                      // otherwise show a wrong size for a frame.
                       final pending = [frontImagePath, backImagePath].any(
                         (p) =>
                             p != null &&
@@ -373,9 +346,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                 const SizedBox(height: 20),
                 Stack(
                   children: [
-                    // Answer buttons: always in layout (height anchor).
-                    // Non-interactive and invisible until the first flip; from
-                    // then on they stay live, including on the front face.
+                    // Invisible and non-interactive until the first flip.
                     ExcludeFocus(
                       excluding: !_hasFlipped,
                       child: IgnorePointer(
@@ -387,8 +358,7 @@ class _FlashcardWidgetState extends State<FlashcardWidget>
                         ),
                       ),
                     ),
-                    // Flip button: positioned overlay, only present before the
-                    // first flip. Does not contribute to Stack height.
+                    // Positioned, so it does not affect the height.
                     if (!_hasFlipped)
                       Positioned.fill(
                         child: Center(
@@ -415,11 +385,8 @@ class _CardFace extends StatefulWidget {
   final String? text;
   final String? imagePath;
 
-  /// Real aspect ratio of the image, null until resolved (and for clips).
-  /// With occlusion the overlay is painted on an AspectRatio that exactly
-  /// matches the image (no letterboxing offset, mirrors QuestionImage); with
-  /// text it caps the image slot so no empty band opens up between image and
-  /// text.
+  /// Null until resolved, and for clips. Makes the occlusion overlay match the
+  /// image exactly and caps the image slot.
   final double? imageAspectRatio;
   final OcclusionData? occlusionData;
   final bool tapToFlip;
@@ -435,18 +402,14 @@ class _CardFace extends StatefulWidget {
     this.onTap,
   });
 
-  /// Gap between the label and the content. [FlashcardWidget] sizes the card
-  /// with these, so they must match what [build] lays out.
+  /// [FlashcardWidget] sizes the card with these, so they must match [build].
   static const double labelGap = 4;
 
-  /// Tablets, laptops and desktops: shortest side 600 or more, Material's
-  /// non-compact size. Phones keep the tighter face layout.
+  /// Shortest side of 600 or more, Material's non-compact size.
   static bool isLargeScreen(BuildContext context) =>
       MediaQuery.sizeOf(context).shortestSide >= 600;
 
-  /// The face text's starting (largest) size; [AutoScaleText] shrinks it from
-  /// there when it does not fit. Larger screens start bigger, since titleLarge
-  /// (22) left a short text small in a big, mostly empty face.
+  /// The largest size; [AutoScaleText] shrinks it to fit.
   static TextStyle? textStyle(BuildContext context) {
     final style = Theme.of(context).textTheme.titleLarge;
     return isLargeScreen(context) ? style?.copyWith(fontSize: 30) : style;
@@ -464,10 +427,8 @@ class _CardFace extends StatefulWidget {
 }
 
 class _CardFaceState extends State<_CardFace> {
-  // Whether text on this face is selected, and whether it was when the current
-  // pointer went down. A tap while text is selected clears it instead of
-  // flipping. The flip tap wins the arena, so the region never sees that tap
-  // and has to be cleared by hand.
+  // A tap while text is selected clears the selection instead of flipping. The
+  // flip tap wins the arena, so the region has to be cleared by hand.
   final _selectionKey = GlobalKey<SelectionAreaState>();
   bool _hasSelection = false;
   bool _selectionAtPointerDown = false;
@@ -490,13 +451,9 @@ class _CardFaceState extends State<_CardFace> {
     final occlusionData = widget.occlusionData;
     final aspectRatio = widget.imageAspectRatio;
 
-    // Image rendering shared between the image-only and image+text layouts.
-    // The image always fills its slot (scaled up if the file is small): under
-    // the Align a bare Image is loose and takes its native pixel size, which
-    // left a low-res picture tiny in a corner of a big slot. With the ratio
-    // known, an AspectRatio box is the largest that fits, so the rounded
-    // corners sit on the picture and an occlusion overlay lands exactly on it.
-    // Until then the image is contained in the whole slot.
+    // Fills the slot, scaling a small image up. With the ratio known, an
+    // AspectRatio box makes the rounded corners and occlusion land on the
+    // picture.
     Widget buildMedia(
       String path, {
       Alignment alignment = Alignment.center,
@@ -506,19 +463,15 @@ class _CardFaceState extends State<_CardFace> {
       if (!kind.isImage) {
         return Align(
           alignment: alignment,
-          // Shrink-wrapped, the slot is only as big as the player, so the
-          // layout delegate can put the text right below it.
+          // Shrink-wrapped, so the text can sit right below the player.
           widthFactor: shrinkWrap ? 1 : null,
           heightFactor: shrinkWrap ? 1 : null,
           child: MediaPlayerWidget(
-            // Keyed on the path so flipping to the other side builds a fresh
-            // player rather than reusing one still holding this side's clip.
+            // Keyed on the path, so the other side gets a fresh player.
             key: ValueKey(path),
             path: path,
             autoPlay: kind.isAudio,
-            // No cap of its own: the card face already bounds the box, and the
-            // default 260 left the picture floating in the middle of a much
-            // larger face with dead space all around it.
+            // The card face already bounds the height.
             maxHeight: double.infinity,
           ),
         );
@@ -551,11 +504,9 @@ class _CardFaceState extends State<_CardFace> {
 
     Widget buildContent() {
       if (imagePath != null && text != null) {
-        // The text takes only the lines it needs (scaling down, then
-        // scrolling, past its cap); the image gets everything else.
+        // The text takes the lines it needs, up to its cap; the image gets the
+        // rest.
         final isAudio = mediaKindOf(imagePath).isAudio;
-        // Phones keep the tight layout; larger screens give the text a
-        // roomier band and the block some room above and below.
         final large = _CardFace.isLargeScreen(context);
         return CustomMultiChildLayout(
           delegate: _ImageTextDelegate(
@@ -593,9 +544,8 @@ class _CardFaceState extends State<_CardFace> {
       return const SizedBox.shrink();
     }
 
-    // The SelectionArea sits outside the tap detector on purpose: the deeper
-    // recognizer wins a plain tap, so tapping the text still flips the card
-    // while a drag or long-press selects.
+    // Outside the tap detector: the deeper recognizer wins a plain tap, so
+    // tapping text flips the card while a drag selects.
     return SelectionArea(
       key: _selectionKey,
       onSelectionChanged: (content) =>
@@ -628,27 +578,20 @@ class _CardFaceState extends State<_CardFace> {
 
 enum _FaceSlot { media, text }
 
-/// Lays out a face with both an image and text: the text first, shrink-wrapped
-/// and capped at [_maxTextFraction] of the face (or more, if a full-width image
-/// leaves more), then the image at full width in whatever height is left. With
-/// a known [imageAspectRatio] the image slot is no taller than the image
-/// itself. Image and text are centered together, the text at the top of its
-/// band right below the image.
+/// Lays out the text first, capped at [_maxTextFraction] of the face (or what a
+/// full-width image leaves over), then the image in the remaining height. The
+/// two are centered together.
 ///
-/// With [isAudio] the player is only a short row: it takes its natural height,
-/// the text gets the rest, and the two are centered together like a text-only
-/// face.
+/// With [isAudio] the player takes its natural height and the text the rest.
 class _ImageTextDelegate extends MultiChildLayoutDelegate {
   final double? imageAspectRatio;
   final bool isAudio;
 
-  /// Least share of the face height the text is centered in, even when it
-  /// needs less. 0 on phones; on larger screens a one-line caption under a
-  /// big image otherwise looks cramped against the bottom edge.
+  /// Minimum share of the height for the text, so a caption on a large screen
+  /// is not cramped against the edge. 0 on phones.
   final double minTextFraction;
 
-  /// Extra space above the image and below the text band (not used for
-  /// audio). 0 on phones.
+  /// Above the image and below the text. 0 on phones, unused for audio.
   final double verticalMargin;
 
   _ImageTextDelegate({
@@ -660,7 +603,7 @@ class _ImageTextDelegate extends MultiChildLayoutDelegate {
 
   static const double _maxTextFraction = 0.35;
 
-  /// Gap between image and text. [FlashcardWidget] sizes the card with it.
+  /// Between image and text. [FlashcardWidget] sizes the card with it.
   static const double gap = 8;
   static const double _audioGap = 16;
 
@@ -692,12 +635,9 @@ class _ImageTextDelegate extends MultiChildLayoutDelegate {
       return;
     }
 
-    // [verticalMargin] above the image and below the text band, taken from
-    // the image like the band is.
     final inner = max(0.0, height - 2 * verticalMargin);
 
-    // The text may also take whatever a full-width image leaves over, so on a
-    // card FlashcardWidget grew to fit, a longer text is not squeezed.
+    // The text may also use what a full-width image leaves over.
     final ratio = imageAspectRatio;
     final fullImageHeight =
         ratio != null && ratio > 0 ? width / ratio : double.infinity;
@@ -713,10 +653,7 @@ class _ImageTextDelegate extends MultiChildLayoutDelegate {
       ),
     );
 
-    // The band under the image the text sits at the top of: at least
-    // [minTextFraction] of the face, which the image gives up by shrinking
-    // (narrower, with empty bars beside it) rather than the card getting
-    // wider.
+    // The image shrinks to leave this band for the text.
     final textBand = max(text.height, inner * minTextFraction);
     final available = max(0.0, inner - textBand - gap);
     final mediaHeight = min(available, fullImageHeight);
@@ -725,7 +662,6 @@ class _ImageTextDelegate extends MultiChildLayoutDelegate {
       BoxConstraints.tightFor(width: width, height: mediaHeight),
     );
 
-    // Centered as a block, so spare height is split above and below.
     final top = verticalMargin +
         max(0.0, (inner - mediaHeight - gap - textBand) / 2);
     positionChild(_FaceSlot.media, Offset(0, top));

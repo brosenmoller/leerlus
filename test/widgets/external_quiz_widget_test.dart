@@ -10,8 +10,6 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/services/external_score_service.dart';
 import 'package:leerlus/widgets/external_quiz_widget.dart';
 
-/// [ExternalQuizWidget] shows what fits the current platform, offers skip or
-/// practise-anyway when nothing does, and validates the score it reports.
 void main() {
   late Directory tempDir;
 
@@ -103,7 +101,7 @@ void main() {
     final l10n = await pump(
         tester,
         ExternalConfig(url: 'https://example.org', itemCount: 45));
-    // The total is prefilled from the item count.
+    // Prefilled from the item count.
     expect(find.text('45'), findsOneWidget);
 
     await tester.enterText(find.byKey(const ValueKey('externalCorrect')), '50');

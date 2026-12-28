@@ -1,12 +1,10 @@
 import 'package:fsrs/fsrs.dart' as fsrs;
 
-/// Which scheduler drives spaced repetition: SM-2
-/// (`UserQuestionData.updateAfterAnswer`) or FSRS (`FsrsScheduler`).
+/// SM-2 is `UserQuestionData.updateAfterAnswer`, FSRS is `FsrsScheduler`.
 enum SrsAlgorithm { sm2, fsrs }
 
-/// The FSRS knobs.
 class FsrsSettings {
-  /// What "no limit" hands the package: its own default, 100 years.
+  /// The package's own default, 100 years.
   static const int noLimitDays = 36500;
   static const double defaultDesiredRetention = 0.9;
   static const double minDesiredRetention = 0.7;
@@ -14,24 +12,22 @@ class FsrsSettings {
   static const List<int> defaultLearningStepsMinutes = [1, 10];
   static const List<int> defaultRelearningStepsMinutes = [10];
 
-  /// Target probability of recalling a card when it comes due. Higher means
-  /// shorter intervals and more reviews.
+  /// Target recall probability when a card comes due. Higher means more
+  /// reviews.
   final double desiredRetention;
 
-  /// Short steps a new card goes through before it graduates.
+  /// Steps before a new card graduates.
   final List<int> learningStepsMinutes;
 
-  /// Short steps a lapsed card goes through before it returns to review.
+  /// Steps before a lapsed card returns to review.
   final List<int> relearningStepsMinutes;
 
-  /// The 21 FSRS-6 model weights, or null for the package defaults. Set from
-  /// the output of the optimizer (`tool/fsrs_optimize.py`).
+  /// The 21 FSRS-6 weights from `tool/fsrs_optimize.py`. Null = package
+  /// defaults.
   final List<double>? parameters;
 
-  /// Longest interval a card can get, or null for no limit (the default, as
-  /// in the reference implementations and Anki). Separate from SM-2's
-  /// [SrsSettings.maxIntervalDays]: a cap makes FSRS review well-known cards
-  /// at a higher recall than the desired retention, which wastes reviews.
+  /// Null = no limit (default). Separate from SM-2's maximum: a cap makes FSRS
+  /// review mature cards above the desired retention.
   final int? maxIntervalDays;
 
   const FsrsSettings({
@@ -42,11 +38,9 @@ class FsrsSettings {
     this.maxIntervalDays,
   });
 
-  /// The weights the scheduler actually uses.
   List<double> get effectiveParameters =>
       parameters ?? fsrs.defaultParameters;
 
-  /// The maximum interval the scheduler actually uses.
   int get effectiveMaxIntervalDays => maxIntervalDays ?? noLimitDays;
 
   FsrsSettings copyWith({
@@ -64,8 +58,7 @@ class FsrsSettings {
     );
   }
 
-  /// A copy with the maximum interval set to [days] (null for no limit),
-  /// which [copyWith] cannot express.
+  /// Unlike [copyWith], can set null (no limit).
   FsrsSettings withMaxInterval(int? days) => FsrsSettings(
         desiredRetention: desiredRetention,
         learningStepsMinutes: learningStepsMinutes,
@@ -74,8 +67,8 @@ class FsrsSettings {
         maxIntervalDays: days,
       );
 
-  /// Parses "1, 10" into minutes. Returns null when any entry is not a
-  /// positive whole number. An empty string is a valid empty list.
+  /// Parses "1, 10" into minutes. Null when an entry is not a positive whole
+  /// number; an empty string gives an empty list.
   static List<int>? parseSteps(String text) {
     final parts = text
         .split(RegExp(r'[,\s]+'))
@@ -92,8 +85,8 @@ class FsrsSettings {
 
   static String formatSteps(List<int> steps) => steps.join(', ');
 
-  /// Parses 21 comma or space separated numbers within the bounds the
-  /// scheduler accepts. Returns null otherwise.
+  /// Parses 21 comma or space separated numbers. Null when the count or a bound
+  /// is wrong.
   static List<double>? parseParameters(String text) {
     final parts = text
         .replaceAll(RegExp(r'[\[\]]'), ' ')

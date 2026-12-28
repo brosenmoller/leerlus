@@ -5,9 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:leerlus/services/external_score_service.dart';
 
-/// Tests for [ExternalScoreService]: same per-device numbering and union
-/// merge as the review log. A device switch is `debugClear`, after which the
-/// next record mints a new origin, like a second install.
+/// `debugClear` simulates another device: the next record gets a new origin.
 void main() {
   late Directory tempDir;
   final scores = ExternalScoreService();
@@ -58,7 +56,7 @@ void main() {
     expect(await scores.merge(fromA), 0);
     expect(scores.length, 3);
 
-    // A holds its own two entries: only B's comes back.
+    // A holds its own two entries, so only B's comes back.
     final back = scores.exportSince({originA: 2});
     expect(back.single['c'], 40);
   });

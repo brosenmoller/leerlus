@@ -294,7 +294,6 @@ String _rangeLabel(ChartRange r, AppLocalizations l10n) => switch (r) {
       ChartRange.allTime => l10n.statsRangeAllTime,
     };
 
-/// Card title with the range dropdown at the top right.
 Widget _chartHeader({
   required String title,
   required Color color,
@@ -313,7 +312,6 @@ Widget _chartHeader({
       DropdownButton<ChartRange>(
         value: value,
         isDense: true,
-        // Room between the hover/focus highlight and the text.
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         underline: const SizedBox.shrink(),
         style: TextStyle(fontSize: 13, color: color),
@@ -331,7 +329,7 @@ Widget _chartHeader({
   );
 }
 
-/// Bars plus their axis labels; [highlightIndex] is the current bucket.
+/// [highlightIndex] is the current bucket.
 class _BucketChart extends StatelessWidget {
   final ChartBuckets data;
   final ChartRange range;
@@ -360,7 +358,7 @@ class _BucketChart extends StatelessWidget {
     };
     final n = data.buckets.length;
     final step = (n / 7).ceil();
-    // Count label steps from the highlighted bar so it always has a label.
+    // Counted from the highlighted bar, so it always has a label.
     bool labelled(int i) => (i - highlightIndex) % step == 0;
 
     return Column(
@@ -486,7 +484,7 @@ class _BarChartPainter extends CustomPainter {
     final maxVal = max(data.fold(0, (a, b) => max(a, b)), 1);
     final slotWidth = size.width / data.length;
     final barWidth = slotWidth * 0.55;
-    final availH = size.height - 20; // reserve 20px for label above bar
+    final availH = size.height - 20; // 20px for the label above the bar
 
     for (int i = 0; i < data.length; i++) {
       final val = data[i];
@@ -643,7 +641,7 @@ class _SrsQualityCard extends StatelessWidget {
     final quality = svc.getSrsQuality();
     final total = quality.values.fold(0, (a, b) => a + b);
 
-    // Muted tonal containers in the same hue as the real SRS buttons.
+    // Same hues as the SRS buttons.
     (String, String, Color, Color) entry(SrsQuality q, String label) {
       final scheme = ColorScheme.fromSeed(
           seedColor: srsQualityColor(q), brightness: cs.brightness);
@@ -875,7 +873,7 @@ class _FunFactsCard extends StatelessWidget {
 
     String? mostActiveDayStr;
     if (mostActiveWeekday != null) {
-      // Use a fixed Monday-anchored reference week to get weekday name
+      // January 2024 starts on a Monday, so the day equals the weekday.
       final refDate = DateTime(2024, 1, mostActiveWeekday);
       mostActiveDayStr = DateFormat.EEEE(locale).format(refDate);
     }

@@ -21,7 +21,6 @@ import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 
-/// Suspending a card from the session's menu moves on to the next card.
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -70,7 +69,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  /// Lets Hive's real file writes finish, then draws the result.
+  /// Lets Hive's file writes finish, then draws the result.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(
@@ -79,8 +78,7 @@ void main() {
     }
   }
 
-  /// Taps in the real zone, so the Hive writes the tap starts can finish
-  /// (under fake async they hold the box's lock forever).
+  /// In the real zone: under fake async the writes hold the box's lock forever.
   Future<void> tapReal(WidgetTester tester, Finder finder) =>
       tester.runAsync(() => tester.tap(finder));
 
@@ -148,8 +146,8 @@ void main() {
     expect(shown(tester), isNot(second));
   });
 
-  // The combo meter once threw while its question screen was disposed, which
-  // left a dead Scaffold behind for the suspend snackbar to trip over.
+  // A combo meter that throws on dispose leaves a dead Scaffold behind, which
+  // breaks the snackbar.
   testWidgets('with the combo meter, after an answered card', (tester) async {
     await tester.runAsync(
         () => SettingsService().setEffectsLevel(EffectsLevel.lively));
@@ -171,8 +169,7 @@ void main() {
     await tester.tap(find.byType(PopupMenuButton<void>));
     await settle(tester);
     await tapReal(tester, find.text('Suspend card'));
-    // Step through the real writes one event at a time, so the frames while
-    // the session is being wrapped up are seen too.
+    // One event at a time, so the frames during the wrap-up are seen too.
     var sawWrapUp = false;
     for (var i = 0; i < 500; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));

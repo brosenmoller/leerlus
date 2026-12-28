@@ -14,14 +14,10 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Runs an export end-to-end with a save-location dialog (desktop), a
-/// debounced cancellable progress dialog, and the right delivery per platform
-/// (write-to-chosen-path + snackbar on desktop, share sheet on mobile).
+/// Runs an export: a save dialog on desktop, cancellable progress, then a
+/// snackbar or (on mobile) the share sheet.
 ///
-/// [startEncode] gathers the content and starts a background encode. It is
-/// invoked once the destination is known (so the desktop save dialog appears
-/// *before* any heavy work begins). [extension] and [mimeType] describe the
-/// file (`.lus` by default, `.apkg` for Anki).
+/// [startEncode] is called once the destination is known.
 Future<void> runLusExport(
   BuildContext context, {
   required String defaultFileName,
@@ -34,7 +30,6 @@ Future<void> runLusExport(
   final messenger = ScaffoldMessenger.of(context);
   final isDesktop = Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
-  // 1. Resolve the destination path.
   String destPath;
   if (isDesktop) {
     final chosen = await FilePicker.platform.saveFile(
@@ -44,7 +39,7 @@ Future<void> runLusExport(
       type: FileType.custom,
       allowedExtensions: [extension],
     );
-    if (chosen == null) return; // user cancelled the save dialog
+    if (chosen == null) return; // save dialog cancelled
     destPath = chosen.toLowerCase().endsWith('.$extension')
         ? chosen
         : '$chosen.$extension';
@@ -55,8 +50,6 @@ Future<void> runLusExport(
   }
 
   try {
-    // 2. Start the cancellable background encode and await it behind a
-    //    debounced progress dialog.
     final encode = await startEncode();
     if (!context.mounted) {
       encode.cancel();
@@ -80,9 +73,8 @@ Future<void> runLusExport(
       messenger.showSnackBar(SnackBar(content: Text(l10n.exportCancelled)));
       return;
     }
-    if (cancelled) return; // raced: cancel pressed just as encode finished
+    if (cancelled) return; // cancelled just as the encode finished
 
-    // 3. Deliver the result.
     final file = File(destPath);
     await file.writeAsBytes(bytes);
 
@@ -101,25 +93,18 @@ Future<void> runLusExport(
   }
 }
 
-/// What the user chose in [askImportOptions].
 class ImportOptions {
-  /// Overwrite items already in the library with the file's version.
+  /// Overwrite items already in the library.
   final bool updateExisting;
 
-  /// Text files only: rows become typed-answer questions instead of
-  /// flashcards.
+  /// Text files only: rows become typed questions instead of flashcards.
   final bool typedAnswers;
 
   const ImportOptions({this.updateExisting = false, this.typedAnswers = false});
 }
 
-/// Asks whether items already in the library should be overwritten by the ones
-/// in the file being imported (and, with [askAnswerType], what kind of question
-/// a text file's rows become). Returns the choice, or `null` if the user backed
-/// out of the import entirely.
-///
-/// Defaults to off, so confirming without touching the checkbox keeps the
-/// long-standing "skip what's already there" behaviour.
+/// Asks whether to overwrite existing items (default off) and, with
+/// [askAnswerType], which question type text rows become. Null when cancelled.
 Future<ImportOptions?> askImportOptions(
   BuildContext context, {
   bool askAnswerType = false,
@@ -190,10 +175,7 @@ Future<ImportOptions?> askImportOptions(
   );
 }
 
-/// Snackbar text for a finished import, reporting inserts and updates
-/// separately (a bare "0 new items" after an update-mode import reads as
-/// "already up to date" when it is anything but), plus what could not be
-/// converted.
+/// Reports inserts and updates separately, plus what could not be converted.
 String importSummary(AppLocalizations l10n, ImportResult result) {
   final String counts;
   if (result.isEmpty) {
@@ -209,20 +191,12 @@ String importSummary(AppLocalizations l10n, ImportResult result) {
   return '$counts. ${l10n.importSkippedCards(result.skipped)}';
 }
 
-/// Runs a `.lus` import end-to-end with the import-options dialog and a
-/// debounced cancellable progress dialog (mirroring [runLusExport]). The heavy
-/// ZIP decode runs in a background isolate so the progress bar stays animated.
+/// Runs an import: options, cancellable progress, result snackbar.
 ///
-/// [pickFiles] returns the absolute paths of the archives to import; `null` or
-/// an empty list aborts silently (nothing selected). The options dialog is
-/// asked once and applies to every file. Files are imported one after the
-/// other, each read only when its turn comes, so several large packs are never
-/// in memory at once. A file that fails is reported and the queue goes on;
-/// cancelling stops the queue, keeping the files already imported.
-/// [startImport] begins the cancellable background decode + DB import of one
-/// file and completes with its insert/update counts, summed in the snackbar.
-/// The Anki and text file imports run through here too; [askAnswerType] adds
-/// the text file question to the options dialog.
+/// [pickFiles] returns absolute paths; null or empty aborts silently. The
+/// options apply to every file. Each file is read only when its turn comes, to
+/// limit memory. A failing file is reported and the queue goes on; cancelling
+/// stops it and keeps what was imported.
 Future<void> runLusImport(
   BuildContext context, {
   required Future<List<String>?> Function() pickFiles,
@@ -243,12 +217,12 @@ Future<void> runLusImport(
     messenger.showSnackBar(SnackBar(content: Text(l10n.importFailed(e))));
     return;
   }
-  if (paths.isEmpty) return; // nothing selected
+  if (paths.isEmpty) return;
 
   if (!context.mounted) return;
   final options =
       await askImportOptions(context, askAnswerType: askAnswerType);
-  if (options == null || !context.mounted) return; // backed out
+  if (options == null || !context.mounted) return;
 
   var inserted = 0;
   var updated = 0;
@@ -258,8 +232,7 @@ Future<void> runLusImport(
   final failed = <String>[];
   Object? lastError;
 
-  // One dialog for the whole queue: it stays open from file to file and only
-  // its label changes. Cancel stops whichever file is running.
+  // One dialog for the whole queue; only its label changes.
   CancellableLusImport? current;
   final progress = ProgressDialogSession(
     context,
@@ -274,7 +247,7 @@ Future<void> runLusImport(
     final bytes = await File(path).readAsBytes();
     final import = await startImport(path, bytes, options);
     current = import;
-    // Cancel pressed while the file was still being read, or the screen left.
+    // Cancelled during the read, or the screen was left.
     if (cancelled || !context.mounted) import.cancel();
     return import.result;
   }
@@ -290,7 +263,7 @@ Future<void> runLusImport(
               ? l10n.importInProgress
               : l10n.importProgressFile(i + 1, paths.length, p.basename(path)),
         );
-        if (cancelled) break; // raced: cancel pressed just as decode finished
+        if (cancelled) break; // cancelled just as the decode finished
 
         inserted += result.inserted;
         updated += result.updated;

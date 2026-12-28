@@ -21,7 +21,7 @@ String algorithmLabel(SrsAlgorithm a, AppLocalizations l10n) => switch (a) {
       SrsAlgorithm.fsrs => l10n.srsAlgoFsrs,
     };
 
-/// A maximum interval slider value in years, as "9 mo" or "1 yr 6 mo".
+/// "9 mo" or "1 yr 6 mo".
 String formatIntervalYears(double years, AppLocalizations l10n) {
   if (years < 1.0) return l10n.srsAlgoMonths((years * 12).round());
   final wholeYears = years.truncate();
@@ -30,8 +30,6 @@ String formatIntervalYears(double years, AppLocalizations l10n) {
   return '${l10n.srsAlgoYears(wholeYears)} ${l10n.srsAlgoMonths(months)}';
 }
 
-/// Explains both algorithms, so the choice is informed before the (heavy)
-/// switch rather than after it.
 Future<void> showAlgorithmInfo(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   final theme = Theme.of(context);
@@ -72,8 +70,8 @@ Future<void> showAlgorithmInfo(BuildContext context) {
   );
 }
 
-/// Asks before the switch to FSRS and, the first time, backs up the SRS data
-/// it is about to start rewriting. Returns whether to go ahead.
+/// Asks before switching to FSRS, and backs up first the first time. Returns
+/// whether to go ahead.
 Future<bool> confirmSwitchToFsrs(BuildContext context) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -101,14 +99,13 @@ Future<bool> confirmSwitchToFsrs(BuildContext context) async {
       messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupCreated)));
     }
   } catch (e) {
-    // No switch without the safety net.
+    // No switch without a backup.
     messenger.showSnackBar(SnackBar(content: Text(l10n.srsBackupFailed(e))));
     return false;
   }
   return true;
 }
 
-/// The FSRS knobs, shown in the SRS algorithm tile when FSRS is selected.
 class FsrsSettingsPanel extends StatefulWidget {
   const FsrsSettingsPanel({super.key});
 
@@ -117,8 +114,7 @@ class FsrsSettingsPanel extends StatefulWidget {
 }
 
 class _FsrsSettingsPanelState extends State<FsrsSettingsPanel> {
-  /// The maximum interval slider runs in quarter years up to 3 years, and its
-  /// last stop past that is "no limit".
+  /// Quarter years up to 3 years; the last stop is "no limit".
   static const double _maxCapYears = 3.0;
   static const double _noLimitYears = 3.25;
 
@@ -309,7 +305,6 @@ class _FsrsSettingsPanelState extends State<FsrsSettingsPanel> {
   }
 }
 
-/// Backups of everything except media, and the review history export.
 class SrsDataCard extends StatefulWidget {
   const SrsDataCard({super.key});
 
@@ -399,7 +394,7 @@ class _SrsDataCardState extends State<SrsDataCard> {
         ],
       ),
     );
-    // Everything is written to disk before the files are swapped at the next
+    // Everything must be on disk before the files are swapped at the next
     // launch.
     await Hive.close();
     await AppDatabase.instance.close();
@@ -487,7 +482,6 @@ class _SrsDataCardState extends State<SrsDataCard> {
             return Column(children: [
               for (final b in backups)
                 ListTile(
-                  // The date leads: it is what tells backups apart.
                   title: Text(
                     DateFormat.yMMMMEEEEd(locale).add_Hm().format(b.createdAt),
                     style: const TextStyle(fontWeight: FontWeight.w600),

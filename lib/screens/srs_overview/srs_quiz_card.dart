@@ -6,17 +6,12 @@ import 'package:leerlus/models/quiz_data.dart';
 import 'package:leerlus/screens/srs_overview/srs_tag.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-// ── Popup menu actions ────────────────────────────────────────────────────────
-
 enum SrsCardAction { startNormal, removeSrs }
 
-/// Starts an SRS session. [quick] asks the caller to cap the list to the
-/// configured quick-review size (most overdue first); false reviews everything.
+/// [quick] caps the session to the quick-review size, most overdue first.
 typedef SrsStartCallback = void Function(
     BuildContext context, List<QuestionData> questions, String title,
     {bool quick});
-
-// ── Data class ────────────────────────────────────────────────────────────────
 
 class SrsQuizEntry {
   final QuizData quiz;
@@ -26,10 +21,10 @@ class SrsQuizEntry {
   final List<QuestionData> allQuestions;
   final DateTime? oldestDue;
 
-  /// Soonest scheduled review, or null when every card is still queued.
+  /// Null when every card is still queued.
   final DateTime? nextUpcoming;
 
-  /// Cards waiting in the new-question queue.
+  /// Cards in the new-question queue.
   final int queuedCount;
 
   const SrsQuizEntry({
@@ -44,16 +39,13 @@ class SrsQuizEntry {
   });
 }
 
-// ── Card widget ───────────────────────────────────────────────────────────────
-
 class SrsQuizCard extends StatelessWidget {
   final SrsQuizEntry entry;
   final SrsStartCallback onStart;
   final void Function(BuildContext, QuizData) onStartNormal;
   final void Function(BuildContext, SrsQuizEntry) onRemoveSrs;
 
-  /// Whether to show the parent-folder tag. Hidden in folder view where the
-  /// quiz already sits visually inside its folder.
+  /// Hidden in folder view.
   final bool showFolderTag;
 
   const SrsQuizCard({
@@ -77,8 +69,7 @@ class SrsQuizCard extends StatelessWidget {
     final Color timeColor =
         hasDue ? colorScheme.error : colorScheme.outline;
 
-    // Use screen width as the breakpoint — avoids LayoutBuilder inside
-    // IntrinsicHeight, which Flutter does not support.
+    // Screen width, since LayoutBuilder does not work inside IntrinsicHeight.
     final wide = MediaQuery.sizeOf(context).width > 450;
 
     final String? timeLabel;
@@ -105,10 +96,8 @@ class SrsQuizCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Colored left accent bar
               Container(width: 4, color: accentColor),
 
-              // Content
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -116,7 +105,7 @@ class SrsQuizCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Title — always on its own line so it never wraps into the buttons
+                      // On its own line, so it never wraps into the buttons.
                       Text(
                         entry.quizTitle,
                         style: Theme.of(context)
@@ -126,11 +115,9 @@ class SrsQuizCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
 
-                      // Tags + action buttons on the same row
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          // Tags
                           Expanded(
                             child: Wrap(
                               spacing: 6,
@@ -168,7 +155,6 @@ class SrsQuizCard extends StatelessWidget {
                             ),
                           ),
 
-                          // Action buttons
                           const SizedBox(width: 8),
                           if (hasDue) _buildStartButtons(context, colorScheme, l10n),
                           PopupMenuButton<SrsCardAction>(
@@ -218,10 +204,8 @@ class SrsQuizCard extends StatelessWidget {
     );
   }
 
-  /// One Start button normally. When quick review is on and the due pile is
-  /// bigger than a quick session, it splits into a prominent capped start plus
-  /// a secondary "review everything" — so the extra button only appears on the
-  /// cards that are actually overwhelming.
+  /// A single Start button, or a quick session plus "review everything" when
+  /// more is due than fits a quick session.
   Widget _buildStartButtons(
       BuildContext context, ColorScheme colorScheme, AppLocalizations l10n) {
     final settings = SettingsService();
@@ -254,8 +238,7 @@ class SrsQuizCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: srsAccent(colorScheme).background,
               foregroundColor: srsAccent(colorScheme).foreground,
-              // Left padding is trimmed to offset the bolt glyph's own side
-              // bearing, so the gap reads equal on both sides of the pill.
+              // Less padding on the left offsets the bolt glyph's side bearing.
               padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
             ),
             child: Row(

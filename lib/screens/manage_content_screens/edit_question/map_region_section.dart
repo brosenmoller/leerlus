@@ -8,8 +8,7 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/widgets/map_region_widget.dart';
 
-/// Tells the user that map questions are only partly editable here: the
-/// question and the region, never the map. Shown at the top of the editor.
+/// Notice that only the question and the region are editable, not the map.
 class MapEditNotice extends StatelessWidget {
   const MapEditNotice({super.key});
 
@@ -40,14 +39,13 @@ class MapEditNotice extends StatelessWidget {
   }
 }
 
-/// Editor for a mapRegion question: the pack's map, where tapping a region
-/// makes it the answer. The map itself is not editable; map questions are
-/// generated (see lus_builder/Mapquizdata) and imported as `.lus` packs.
+/// Tapping a region makes it the answer. The map itself comes from an imported
+/// pack.
 class MapRegionSection extends StatefulWidget {
   final String? mapPath;
   final String regionId;
 
-  /// The question's layer on a map shared by several quizzes.
+  /// See `MapData.forLayer`.
   final String? layer;
   final ValueChanged<String> onRegionChanged;
 

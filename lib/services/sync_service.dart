@@ -36,25 +36,20 @@ class SyncService {
   Completer<bool>? _pendingAccept;
   SyncResult? _acceptorResult; // set by _handlePush, consumed by _handleSyncDone
   Timer? _acceptorFallbackTimer;
-  // True from the moment a request is accepted (or we start initiating) until
-  // the sync finishes / times out. Blocks a second concurrent sync that would
-  // clobber _acceptorResult and the fallback timer.
+  // Blocks a second concurrent sync, which would overwrite _acceptorResult and
+  // the fallback timer.
   bool _syncInProgress = false;
 
-  // The one host this device talks to during the current sync. Every data
-  // route answers only that host (see [_sessionGuard]), so nobody else on the
-  // network can push, pull or delete. Acceptor side: the device whose request
-  // the user accepted. Initiator side: the peer we are syncing with.
+  // The only host the data routes answer during a sync (see [_sessionGuard]):
+  // the accepted requester on the acceptor, the peer on the initiator.
   String? _sessionHost;
-  // The requester of the request currently waiting for the user.
+  // The requester waiting for the user's answer.
   String? _pendingHost;
   bool _pendingHardSync = false;
-  // Whether the accepted request announced a hard sync. A push asking to
-  // overwrite, or a hard delete, is refused without it.
+  // Without it, an overwriting push or hard delete is refused.
   bool _acceptedHardSync = false;
 
-  // Tracks peers we've already sent a reverse-advertisement to this session so
-  // we don't spam the request on every peers-stream tick.
+  // Peers already advertised to in this session.
   final _advertisedPeers = <String>{};
   StreamSubscription<List<SyncPeer>>? _advertiseSub;
 
@@ -63,13 +58,12 @@ class SyncService {
   final _syncProgressController = StreamController<SyncProgress>.broadcast();
   final _acceptorDoneController = StreamController<SyncResult>.broadcast();
 
-  /// Emits when an incoming sync request arrives, so the user can accept it.
   Stream<SyncRequest> get incomingRequests => _incomingRequestController.stream;
 
-  /// Emits progress steps during an active sync (initiator side).
+  /// Initiator side.
   Stream<SyncProgress> get syncProgress => _syncProgressController.stream;
 
-  /// Emits once when the initiator signals completion (acceptor side).
+  /// Acceptor side: emits when the initiator signals completion.
   Stream<SyncResult> get acceptorSyncComplete => _acceptorDoneController.stream;
 
   final SyncDiscoveryService discovery = SyncDiscoveryService();
@@ -81,8 +75,7 @@ class SyncService {
     _initialized = true;
   }
 
-  /// Stop the HTTP server and reset so [init] can be called again next time
-  /// the sync screen is opened.
+  /// Resets the service, so [init] can run again.
   Future<void> shutdown() async {
     await _advertiseSub?.cancel();
     _advertiseSub = null;
@@ -133,9 +126,8 @@ class SyncService {
     _myDeviceName = deviceName;
     _advertisedPeers.clear();
     await discovery.start(deviceName: deviceName, httpPort: _httpPort);
-    // When we discover a new peer via UDP, immediately send them an HTTP
-    // advertisement so they can register us — this fixes one-way UDP scenarios
-    // (e.g. Windows Firewall blocks inbound UDP from Android).
+    // Advertising back over HTTP registers this device with peers that cannot
+    // receive its UDP broadcasts (e.g. behind a firewall).
     _advertiseSub = discovery.peersStream.listen(_onPeersForAdvertise);
   }
 
@@ -156,7 +148,7 @@ class SyncService {
           body: jsonEncode({'deviceName': _deviceName, 'httpPort': _httpPort}),
         )
         .timeout(const Duration(seconds: 5))
-        .ignore(); // best-effort; failure is silent
+        .ignore();
   }
 
   Future<void> stopDiscovery() async {
@@ -166,9 +158,7 @@ class SyncService {
     await discovery.stop();
   }
 
-  // ── Server handlers ──────────────────────────────────────────
-
-  /// Routes any device may call: discovery and asking for a sync.
+  /// Routes any device may call without a session.
   static const _openRoutes = {'ping', 'sync/request', 'sync/advertise'};
 
   static String? _remoteIp(Request req) =>
@@ -176,10 +166,9 @@ class SyncService {
           ?.remoteAddress
           .address;
 
-  /// Answers every data route with 403 unless it comes from [_sessionHost].
-  /// While acting as acceptor it also holds the fallback timer off for as
-  /// long as a request runs (a push that downloads many images can take
-  /// longer than the timeout) and re-arms it afterwards.
+  /// Answers 403 unless the request comes from [_sessionHost]. On the acceptor
+  /// it also holds the fallback timer while a request runs, since a push with
+  /// many images can outlast the timeout.
   Handler _sessionGuard(Handler inner) => (Request req) async {
         if (_openRoutes.contains(req.url.path)) return inner(req);
         final ip = _remoteIp(req);
@@ -207,8 +196,7 @@ class SyncService {
         jsonDecode(await req.readAsString()) as Map);
     final requesterName = body['deviceName'] as String? ?? 'Unknown Device';
 
-    // Register the requester as a discovered peer so the acceptor can initiate
-    // sync back even when UDP discovery is blocked (e.g. Windows Firewall).
+    // Lets the acceptor sync back later when UDP discovery is blocked.
     final requesterHttpPort = body['httpPort'] as int?;
     final requesterIp = _remoteIp(req);
     final hardSync = body['hardSync'] == true;
@@ -242,17 +230,14 @@ class SyncService {
     );
   }
 
-  /// Called by the UI to accept or reject an incoming sync request.
   void respondToRequest(bool accepted) {
     if (accepted && _pendingHost != null) {
       _syncInProgress = true;
       _sessionHost = _pendingHost;
       _acceptedHardSync = _pendingHardSync;
-      // Arm a watchdog so the acceptor UI never hangs if the initiator aborts
-      // before pushing. The first push/hard-delete re-arms it to 30s; the
-      // longer initial window covers the initiator's manifest fetch + payload
-      // build. Arming here (even if the accept-completer already timed out)
-      // also rescues the case where the user taps Accept after the 60s window.
+      // Keeps the acceptor from hanging when the initiator aborts before
+      // pushing. The first push or hard delete re-arms it to 30s. Armed even if
+      // the accept completer already timed out.
       _scheduleAcceptorFallback(const Duration(seconds: 90));
     }
     _pendingAccept?.complete(accepted);
@@ -266,9 +251,8 @@ class SyncService {
     );
   }
 
-  // Limit applies to JSON metadata only — images are fetched separately via
-  // /sync/image and are not subject to this cap.
-  static const _maxPayloadBytes = 500 * 1024 * 1024; // 500 MB
+  // JSON only; images are fetched separately through /sync/image.
+  static const _maxPayloadBytes = 500 * 1024 * 1024;
 
   Future<String?> _readBodyWithLimit(Request req, [int maxBytes = _maxPayloadBytes]) async {
     final lengthHeader = req.headers['content-length'];
@@ -294,15 +278,12 @@ class SyncService {
       }
       final data = Map<String, dynamic>.from(jsonDecode(bodyStr) as Map);
       final senderPort = data['senderPort'] as int?;
-      // Hard sync: the initiator forces its state onto us, so overwrite our
-      // streak / statistics / SRS instead of merging.
       final hardSync = data['hardSync'] as bool? ?? false;
       if (hardSync && !_acceptedHardSync) return _hardSyncNotAnnounced();
       final senderIp = _remoteIp(req);
 
       final payload = SyncPayload.fromJson(data);
 
-      // Fetch images from sender before importing
       int imagesFailed = 0;
       if (senderIp != null && senderPort != null) {
         final senderBase = 'http://$senderIp:$senderPort';
@@ -311,9 +292,8 @@ class SyncService {
         }
       }
 
-      // Folders whose incoming deletion we cancelled because we hold newer child
-      // content. Reported back so the (deleting) initiator can pull them and
-      // re-parent the content it is about to fetch instead of orphaning it.
+      // Folders kept despite an incoming deletion, because they hold newer
+      // content. The initiator pulls them, so that content keeps its parent.
       final revivedFolders = <String>[];
       _acceptorResult = (await _importPayload(payload,
               overwriteState: hardSync, revivedFoldersOut: revivedFolders))
@@ -321,8 +301,7 @@ class SyncService {
       _scheduleAcceptorFallback();
       await _db!.rescueOrphans();
       await QuestionService().refresh();
-      // Return our (post-merge) non-content state so the initiator can merge it
-      // back in normal mode. Ignored by the initiator during a hard sync.
+      // State after the merge; the initiator ignores it in a hard sync.
       return Response.ok(
         jsonEncode({
           'ok': true,
@@ -330,7 +309,7 @@ class SyncService {
           'statisticsData': StatisticsService().exportForSync(),
           'settingsData': _buildSettingsData(),
           'srsData': _buildSrsData(),
-          // Only what the initiator lacks; what it sent is merged already.
+          // Only what the initiator lacks.
           'reviewLogs': ReviewLogService().exportSince(payload.reviewLogHeads),
           'externalScores': ExternalScoreService()
               .exportSince(payload.externalScoreHeads),
@@ -382,7 +361,7 @@ class SyncService {
   Future<Response> _handleImage(Request req) async {
     final name = req.url.queryParameters['name'];
     if (name == null || name.isEmpty) return Response.badRequest();
-    // Sanitize: only allow basenames, no path traversal
+    // Basename only, against path traversal.
     final safeName = p.basename(name);
     if (safeName.isEmpty || safeName.contains('..')) return Response.badRequest();
 
@@ -397,9 +376,6 @@ class SyncService {
       '.webp' => 'image/webp',
       '.gif' => 'image/gif',
       '.bmp' => 'image/bmp',
-      // Attachments are not only images any more. The receiver writes bytes
-      // straight to disk either way, so this is about being honest on the
-      // wire rather than something the transfer depends on.
       '.mp3' => 'audio/mpeg',
       '.m4a' || '.aac' => 'audio/mp4',
       '.wav' => 'audio/wav',
@@ -439,10 +415,10 @@ class SyncService {
       int qsDel = 0, qzDel = 0, fDel = 0;
       final deletedQuestionIds = <String>[];
 
-      // All DB deletions in a single transaction so a crash mid-way doesn't
-      // leave the database in a partially-deleted state.
+      // One transaction, so a crash cannot leave a partial deletion.
       await _db!.transaction(() async {
-        // 1. Questions first — avoids re-deletion by deleteQuiz's orphan cleanup
+        // Questions first, so deleteQuiz's orphan cleanup finds nothing to
+        // delete.
         for (final id in questionIds) {
           if (await _db!.getQuestionById(id) != null) {
             await _db!.deleteQuestion(id);
@@ -450,29 +426,27 @@ class SyncService {
             qsDel++;
           }
         }
-        // 2. Quizzes — questions already gone, orphan-cleanup is a no-op
         for (final id in quizIds) {
           if (await _db!.getQuizById(id) != null) {
             await _db!.deleteQuiz(id);
             qzDel++;
           }
         }
-        // 3. Folder rows only — quiz contents already handled above
+        // Rows only; the contents are already gone.
         for (final id in folderIds) {
           await _db!.deleteFolderRow(id);
           fDel++;
         }
       });
 
-      // SRS cleanup is Hive — runs outside the Drift transaction
+      // Hive, so outside the Drift transaction.
       for (final id in deletedQuestionIds) {
         await SrsService().deleteUserData(id);
       }
 
       await QuestionService().refresh();
 
-      // Merge delete counts into the push result so the acceptor's done-screen
-      // reflects both what was added and what was removed.
+      // The acceptor's result screen shows both the additions and the removals.
       _acceptorResult = SyncResult(
         foldersAdded:       _acceptorResult?.foldersAdded       ?? 0,
         quizzesAdded:       _acceptorResult?.quizzesAdded       ?? 0,
@@ -547,8 +521,7 @@ class SyncService {
     );
   }
 
-  // Starts (or restarts) a fallback timer so the acceptor UI is never left
-  // waiting if the initiator's /sync/done signal fails to arrive.
+  // Ends the acceptor's session if /sync/done never arrives.
   void _scheduleAcceptorFallback(
       [Duration timeout = const Duration(seconds: 30)]) {
     _acceptorFallbackTimer?.cancel();
@@ -567,10 +540,9 @@ class SyncService {
   // ── Initiator: full bidirectional sync ───────────────────────
 
   Future<SyncResult> syncWith(SyncPeer peer, {bool hardSync = false}) async {
-    // Hold the lock for the whole initiator run so an inbound request can't
-    // start a second concurrent sync against us mid-flight.
+    // Held for the whole run, so an inbound request cannot start a second sync.
     _syncInProgress = true;
-    // The acceptor fetches images from us during the push; only it may.
+    // The acceptor fetches images from this device during the push.
     _sessionHost = peer.host;
     try {
       return await _syncWithImpl(peer, hardSync: hardSync);
@@ -588,7 +560,7 @@ class SyncService {
         .post(
           Uri.parse('$base/sync/request'),
           headers: {'content-type': 'application/json'},
-          // Announced up front so the other device can warn before accepting.
+          // Announced so the other device can warn before accepting.
           body: jsonEncode({
             'deviceName': _deviceName,
             'httpPort': _httpPort,
@@ -616,9 +588,8 @@ class SyncService {
     final remoteManifest = SyncManifest.fromJson(
         Map<String, dynamic>.from(jsonDecode(manifestResp.body) as Map));
 
-    // Normal sync: apply the remote's deletions to our side first so a deleted
-    // item isn't seen as "remote-only" and re-pushed, then build our manifest
-    // from the post-deletion state. Hard sync keeps our own state untouched.
+    // Remote deletions are applied before the manifest is built, so deleted
+    // items are not seen as missing on the remote and pushed again.
     final tombDel = !hardSync
         ? await _applyIncomingTombstones(remoteManifest.tombstones)
         : (
@@ -631,7 +602,6 @@ class SyncService {
 
     final localManifest = await _buildManifest();
 
-    // Delta for content
     final localFolderIds =
         localManifest.folders.map((e) => e.id).toSet();
     final localQuizIds =
@@ -645,9 +615,6 @@ class SyncService {
     final remoteQuestionIds =
         remoteManifest.questions.map((e) => e.id).toSet();
 
-    // Items present on both sides but with different content hashes need
-    // reconciling. We resolve the direction by last-write-wins: the side whose
-    // copy was modified most recently wins.
     final remoteHashById = {
       for (final e in remoteManifest.folders) e.id: e.contentHash,
       for (final e in remoteManifest.quizzes) e.id: e.contentHash,
@@ -669,10 +636,8 @@ class SyncService {
       for (final e in localManifest.questions) e.id: e.updatedAt,
     };
 
-    // For shared-but-differing items: remote strictly newer → pull; otherwise
-    // (local newer, tie, or either timestamp missing) → push. The fallback
-    // preserves the legacy "initiator wins" behavior for ambiguous cases and
-    // for peers running an older client that omits updatedAt.
+    // Pulls when the remote is strictly newer, else pushes (also on a tie or a
+    // missing timestamp from an older peer).
     ({List<String> push, List<String> pull}) classifyChanged(
         Set<String> both) {
       final push = <String>[];
@@ -714,19 +679,17 @@ class SyncService {
       ...questionChanged.push,
     ];
 
-    // Items the initiator lacks entirely. Used verbatim by the hard-delete
-    // path, which must only remove remote-only content — never shared items
-    // that merely happen to be newer on the remote.
+    // Hard delete removes exactly these, never shared items that are newer on
+    // the remote.
     final remoteOnlyFolderIds =
         remoteFolderIds.difference(localFolderIds).toList();
     final remoteOnlyQuizIds = remoteQuizIds.difference(localQuizIds).toList();
     final remoteOnlyQuestionIds =
         remoteQuestionIds.difference(localQuestionIds).toList();
 
-    // A remote-only item we tombstoned more recently than the remote's copy
-    // must NOT be pulled — the remote will delete it via the tombstones we
-    // push. We only pull (resurrect) when the remote edited it after our
-    // deletion. Items with no local tombstone pull normally.
+    // A remote-only item with a newer local tombstone is not pulled: the remote
+    // deletes it through the pushed tombstones. An edit after the deletion
+    // wins.
     final localTombByKey = <String, DateTime>{
       for (final t in await _db!.getAllTombstones())
         '${t.entityType}|${t.entityId}': t.deletedAt,
@@ -738,8 +701,6 @@ class SyncService {
       return ru != null && ru.isAfter(lt);
     }
 
-    // Normal-mode pull set: remote-only items (minus those we deleted more
-    // recently) plus shared items the remote changed more recently.
     final toFetchFolderIds = [
       ...remoteOnlyFolderIds.where((id) => shouldPull('folder', id)),
       ...folderChanged.pull,
@@ -753,9 +714,8 @@ class SyncService {
       ...questionChanged.pull,
     ];
 
-    // Push to remote — always, even with no content delta, so streak /
-    // statistics / SRS round-trip in every mode. The response carries the
-    // acceptor's (post-merge) state for us to merge back in normal mode.
+    // Pushed even without content changes, so streak, statistics and SRS data
+    // always sync. The response carries the acceptor's merged state.
     final hasContentToSend = toSendFolderIds.isNotEmpty ||
         toSendQuizIds.isNotEmpty ||
         toSendQuestionIds.isNotEmpty;
@@ -770,8 +730,8 @@ class SyncService {
       externalScoresFor: remoteManifest.externalScoreHeads,
     );
     final pushBody = pushPayload.toJson();
-    pushBody['senderPort'] = _httpPort; // Tell remote where to fetch images
-    pushBody['hardSync'] = hardSync; // Acceptor overwrites instead of merging
+    pushBody['senderPort'] = _httpPort; // where the remote fetches images
+    pushBody['hardSync'] = hardSync;
     final pushResp = await http.post(
       Uri.parse('$base/sync/push'),
       headers: {'content-type': 'application/json'},
@@ -782,18 +742,11 @@ class SyncService {
           statusCode: pushResp.statusCode);
     }
 
-    // Merge the acceptor's non-content state back into us (normal mode only).
-    // Hard sync is one-directional: we keep our own state.
     int srsMergedBack = 0;
     bool statsMergedBack = false;
     bool settingsMergedBack = false;
-    // The acceptor's SRS state, parsed here but APPLIED AFTER the content pull
-    // below. Applying it now would silently drop entries for questions we are
-    // about to pull: _applySrs skips any entry whose question isn't in the DB
-    // yet, and the pull's _importPayload runs with applyNonContentState:false,
-    // so those questions would end up with content but no SRS entry — later
-    // back-filled by getUserData as a disabled placeholder that then wins the
-    // next sync's last-write-wins merge and disables them on both devices.
+    // Applied after the content pull: _applySrs skips questions not yet in the
+    // database, which would leave the pulled ones without their SRS entry.
     List<Map<String, dynamic>> srsBack = const <Map<String, dynamic>>[];
     if (!hardSync) {
       try {
@@ -812,10 +765,8 @@ class SyncService {
                 ?.map((e) => Map<String, dynamic>.from(e as Map))
                 .toList() ??
             const <Map<String, dynamic>>[];
-        // Folders the acceptor resurrected because it holds newer content inside
-        // a folder we deleted. Pull them too so the content we're about to fetch
-        // (e.g. a quiz the peer added inside the folder) re-parents correctly
-        // instead of being orphaned to the root.
+        // Folders the acceptor kept despite the local deletion. Pulled too, so
+        // the content inside them keeps its parent.
         final revivedRemoteFolders = (respData['revivedFolderIds'] as List?)
                 ?.map((e) => e as String)
                 .toList() ??
@@ -825,8 +776,7 @@ class SyncService {
             toFetchFolderIds.add(id);
           }
         }
-        // Merge stats first (practice-day history), then carry the peer's
-        // highest streak and recompute our streak from the combined history.
+        // Statistics first: the streak is derived from their combined history.
         statsMergedBack = await _applyStatistics(statsBack, overwrite: false);
         await _applyStreak(streakBack, overwrite: false);
         await StreakService()
@@ -837,10 +787,9 @@ class SyncService {
             (respData['reviewLogs'] as List?)?.cast<Map>() ?? const []);
         await ExternalScoreService().merge(
             (respData['externalScores'] as List?)?.cast<Map>() ?? const []);
-      } catch (_) {} // Non-fatal — content sync already succeeded.
+      } catch (_) {} // Non-fatal: the content sync already succeeded.
     }
 
-    // Pull remote content (or hard-delete it in override mode)
     SyncResult result = hardSync ? const SyncResult(isHardSync: true) : const SyncResult();
     if (hardSync) {
       if (remoteOnlyFolderIds.isNotEmpty ||
@@ -872,7 +821,6 @@ class SyncService {
               (hdData['questionsDeleted'] as num?)?.toInt() ?? 0,
         );
       }
-      // Favorites: skip pull in hard-sync mode (our favorites were already pushed)
     } else {
       if (toFetchFolderIds.isNotEmpty ||
           toFetchQuizIds.isNotEmpty ||
@@ -901,27 +849,21 @@ class SyncService {
         }
 
         _progress(SyncStage.importing);
-        // Non-content state already round-tripped via the push response above.
-        // Tombstones from the acceptor were already applied from its manifest.
         result = (await _importPayload(fetchedPayload,
                 applyNonContentState: false, applyTombstones: false))
             .withImagesFailed(imagesFailed);
       }
 
-      // Favorites (normal mode): the acceptor's unfavorites were applied from
-      // its manifest tombstones above; now add the favorites it has that we
-      // lack, respecting any newer local unfavorite via applyFavoriteAdd.
+      // The acceptor's unfavorites were already applied through its tombstones.
       for (final id in remoteManifest.favoriteSyncIds) {
         if (FavoritesService().isFavorite(id)) continue;
-        if (await _db!.getQuizById(id) == null) continue; // quiz must exist
+        if (await _db!.getQuizById(id) == null) continue;
         final addedAt =
             tryDecodeSyncTime(remoteManifest.favoriteAddedAt[id]) ??
             DateTime.fromMillisecondsSinceEpoch(0);
         await FavoritesService().applyFavoriteAdd(id, addedAt);
       }
 
-      // Reflect the deletions we applied from the remote's tombstones in the
-      // result shown to the user.
       result = result.copyWith(
         foldersDeleted: result.foldersDeleted + tombDel.folders,
         quizzesDeleted: result.quizzesDeleted + tombDel.quizzes,
@@ -930,13 +872,10 @@ class SyncService {
       );
     }
 
-    // Apply the acceptor's SRS state now that any pulled questions exist
-    // locally (deferred from the push-response handling above).
     if (!hardSync) {
       srsMergedBack = await _applySrs(srsBack, overwrite: false);
     }
 
-    // Reflect the non-content state merged back from the acceptor (normal mode).
     if (srsMergedBack > 0 || statsMergedBack || settingsMergedBack) {
       result = result.copyWith(
         srsUpdated: result.srsUpdated + srsMergedBack,
@@ -949,14 +888,13 @@ class SyncService {
     await QuestionService().refresh();
     _progress(SyncStage.complete);
 
-    // Signal to the acceptor that the initiator is done so it can show its result.
     try {
       await http
           .post(Uri.parse('$base/sync/done'),
               headers: {'content-type': 'application/json'},
               body: jsonEncode({}))
           .timeout(const Duration(seconds: 5));
-    } catch (_) {} // Non-fatal — acceptor will time out gracefully if this fails.
+    } catch (_) {} // Non-fatal: the acceptor times out by itself.
 
     return result;
   }
@@ -968,14 +906,12 @@ class SyncService {
     final quizzesRows = await _db!.getAllQuizzes();
     final questionsRows = await _db!.getAllQuestions();
 
-    // SRS keys are UUID question IDs directly — no bridge conversion needed
     final srsKeys = SrsService().getAllUserData().map((d) => d.questionId).toList();
 
     final favIds = FavoritesService().getAllFavoriteIds();
 
-    // Quiz hashes include their ordered question membership so that adding,
-    // removing, or reordering questions in a shared quiz is detected as a
-    // change (the quiz's own columns are otherwise untouched by those edits).
+    // Includes the ordered question ids, since membership changes leave the
+    // quiz's own columns untouched.
     final quizEntries = <SyncEntry>[];
     for (final q in quizzesRows) {
       final memberIds =
@@ -1017,14 +953,11 @@ class SyncService {
     );
   }
 
-  /// Basename of an image path, or '' when null. Used for content hashing so the
-  /// hash is independent of the device-specific (or .lus-pack-specific) absolute
-  /// path — otherwise already-synced images would forever appear "changed".
+  /// Hashing basenames keeps the content hash independent of device paths.
   String _basenameOrEmpty(String? path) => path == null ? '' : p.basename(path);
 
-  /// Builds a platform-independent content hash for a question by normalizing
-  /// every embedded image reference to its basename. Mirrors the normalization
-  /// done by [_buildPayload] so the hash matches across devices once synced.
+  /// Reduces media references to basenames like [_buildPayload] does, so the
+  /// hash matches across devices.
   String _questionContentHash(dynamic q) {
     final throwaway = <String>{};
     final config = Map<String, dynamic>.from(jsonDecode(q.answerConfig) as Map);
@@ -1054,8 +987,6 @@ class SyncService {
 
   // ── Tombstones (deletion propagation) ────────────────────────
 
-  /// Gathers content tombstones (Drift) and favorite tombstones (Hive) into a
-  /// single list for the manifest / payload.
   Future<List<SyncTombstone>> _collectLocalTombstones() async {
     final out = <SyncTombstone>[];
     for (final t in await _db!.getAllTombstones()) {
@@ -1072,7 +1003,7 @@ class SyncService {
     return out;
   }
 
-  /// favorited quizId -> addedAt ISO, for last-write-wins favorite merging.
+  /// quizId -> addedAt ISO
   Map<String, String> _localFavoriteAddedAt() {
     final fav = FavoritesService();
     return {
@@ -1081,9 +1012,8 @@ class SyncService {
     };
   }
 
-  /// Applies incoming tombstones: records each (keeping the latest deletedAt)
-  /// and deletes any local entity that is present and older than the deletion.
-  /// Returns how many of each entity type were actually deleted.
+  /// Records each tombstone and deletes local entities older than the deletion.
+  /// Returns how many of each type were deleted.
   Future<
           ({
             int folders,
@@ -1100,14 +1030,12 @@ class SyncService {
     final foldersT = tombs.where((t) => t.entityType == 'folder');
     final favsT = tombs.where((t) => t.entityType == 'favorite');
 
-    // Delete questions → quizzes → folders to mirror the local cascade order.
     await _db!.transaction(() async {
       for (final t in questionsT) {
         final e = await _db!.getQuestionById(t.entityId);
         if (e != null && t.deletedAt.isAfter(e.updatedAt)) {
-          // touchQuizzes:false — otherwise deleting the question would bump the
-          // parent quiz's updatedAt to now, making it look newer than its own
-          // incoming tombstone and wrongly sparing it from deletion below.
+          // Bumping the quiz's updatedAt here would make it newer than its own
+          // incoming tombstone and spare it.
           await _db!.deleteQuestion(t.entityId,
               tombstone: false, touchQuizzes: false);
           await SrsService().deleteUserData(t.entityId);
@@ -1118,10 +1046,7 @@ class SyncService {
       for (final t in quizzesT) {
         final e = await _db!.getQuizById(t.entityId);
         if (e != null && t.deletedAt.isAfter(e.updatedAt)) {
-          // Deleting the quiz also deletes its questions. A question edited
-          // after the deletion survived its own tombstone above; keep the quiz
-          // for it too, like a folder with newer content, so the edit is not
-          // lost. It comes back on the deleting peer at the next sync.
+          // A question edited after the deletion keeps its quiz alive.
           if (await _db!.quizHasQuestionEditedSince(
               t.entityId, t.deletedAt)) {
             await _db!.touchQuiz(t.entityId);
@@ -1134,22 +1059,19 @@ class SyncService {
         await _db!.recordTombstone(t.entityId, 'quiz', t.deletedAt);
       }
 
-      // Folders arrive in no particular order. A folder is only removed once
-      // it is empty, so a parent waits for its children; whatever still holds
-      // content when nothing more can be removed is revived. That way a
-      // revived subfolder never ends up inside a deleted parent.
+      // Folders arrive in any order, so one is removed only once it is empty.
+      // Those that still hold content at the end are revived.
       final pending = <SyncTombstone>[];
       for (final t in foldersT) {
         if (await _db!.getFolderById(t.entityId) == null) {
-          // Already gone locally: keep re-propagating the deletion.
+          // Already gone locally; recorded so the deletion keeps propagating.
           await _db!.recordTombstone(t.entityId, 'folder', t.deletedAt);
         } else {
           pending.add(t);
         }
       }
       Future<void> revive(SyncTombstone t) async {
-        // Cancel the deletion; revive so the folder wins and comes back on
-        // the deleting peer at the next sync (union of both devices' content).
+        // Touched, so the revived folder also wins on the deleting peer.
         await _db!.touchFolder(t.entityId);
         await _db!.clearTombstone(t.entityId, 'folder');
         revivedFolders.add(t.entityId);
@@ -1159,16 +1081,14 @@ class SyncService {
         progress = false;
         for (final t in [...pending]) {
           final e = (await _db!.getFolderById(t.entityId))!;
-          // Preserve the folder if it was edited after the deletion (existing
-          // last-write-wins), or if the peer added/changed content inside it
-          // after the deletion.
+          // An edit of the folder or its content after the deletion wins.
           final editedAfter = !t.deletedAt.isAfter(e.updatedAt);
           final hasNewChildren =
               await _db!.folderHasContentNewerThan(t.entityId, t.deletedAt);
           if (editedAfter || hasNewChildren) {
             await revive(t);
           } else if (await _db!.folderHasChildren(t.entityId)) {
-            continue; // retry once its children are handled
+            continue; // retried once its children are handled
           } else {
             await _db!.deleteFolderRow(t.entityId, tombstone: false);
             fDel++;
@@ -1249,12 +1169,10 @@ class SyncService {
       final config =
           Map<String, dynamic>.from(jsonDecode(q.answerConfig) as Map);
 
-      // Replace full paths with basenames in flashcard config
       final syncConfig = _normalizeConfigImagePaths(config, q.answerType, imageFilenames);
 
       if (q.imagePath != null) imageFilenames.add(p.basename(q.imagePath!));
 
-      // Collect all image variant basenames
       List<String>? imageVariants;
       if (q.imagePathVariants != null) {
         final paths = List<String>.from(
@@ -1266,7 +1184,6 @@ class SyncService {
         }).toList();
       }
 
-      // Normalize occlusionConfig path keys to basenames
       final normalizedOcclusion = _normalizeOcclusionConfig(
           q.occlusionConfig, q.answerType, imageFilenames);
 
@@ -1281,8 +1198,7 @@ class SyncService {
         'explanation': q.explanation,
         'imageName':
             q.imagePath != null ? p.basename(q.imagePath!) : null,
-        // if-elements (not the `?x` null-aware form) so build_runner's older
-        // bundled analyzer can parse this file during code generation.
+        // No `?x` elements: build_runner's bundled analyzer cannot parse them.
         // ignore: use_null_aware_elements
         if (imageVariants != null) 'imageVariants': imageVariants,
         // ignore: use_null_aware_elements
@@ -1291,7 +1207,6 @@ class SyncService {
       });
     }
 
-    // Collect folder + quiz image names
     for (final fj in foldersJson) {
       if (fj['imageName'] != null) imageFilenames.add(fj['imageName'] as String);
     }
@@ -1299,10 +1214,8 @@ class SyncService {
       if (qj['imageName'] != null) imageFilenames.add(qj['imageName'] as String);
     }
 
-    // SRS data — question IDs are UUID strings directly
     final srsDataJson = includeSrs ? _buildSrsData() : <Map<String, dynamic>>[];
 
-    // Favorites
     final favIds = includeFavorites
         ? FavoritesService().getAllFavoriteIds()
         : <String>[];
@@ -1314,17 +1227,13 @@ class SyncService {
       srsData: srsDataJson,
       favoriteSyncIds: favIds,
       imageFilenames: imageFilenames.toList(),
-      // Streak, always included so peers can merge/overwrite. The reminder
-      // settings are per-device and never sync; the streak toggle rides in
-      // settingsData.
+      // The reminder settings never sync; the toggle travels in settingsData.
       streakData: _buildStreakData(),
       statisticsData: StatisticsService().exportForSync(),
       settingsData: _buildSettingsData(),
-      // Deletions ride along so the receiver removes them; favorite add-times
-      // accompany the favorite ids for last-write-wins merging.
       tombstones: await _collectLocalTombstones(),
       favoriteAddedAt: includeFavorites ? _localFavoriteAddedAt() : const {},
-      // Review history the receiver lacks, judged by its manifest heads.
+      // Only what the receiver lacks, judged by its manifest heads.
       reviewLogs: reviewLogsFor == null
           ? const []
           : ReviewLogService().exportSince(reviewLogsFor),
@@ -1338,7 +1247,6 @@ class SyncService {
     );
   }
 
-  /// Serializes the local streak state for a sync payload / push response.
   Map<String, dynamic> _buildStreakData() {
     final streak = StreakService();
     return {
@@ -1351,13 +1259,11 @@ class SyncService {
     };
   }
 
-  /// Serializes the synced settings (see [SettingsService.syncedKeys]).
   Map<String, dynamic> _buildSettingsData() => {
         ...SettingsService().exportForSync(),
         'streak': StreakService().exportEnabledForSync(),
       };
 
-  /// Serializes all local SRS entries for a sync payload / push response.
   List<Map<String, dynamic>> _buildSrsData() {
     final out = <Map<String, dynamic>>[];
     for (final data in SrsService().getAllUserData()) {
@@ -1373,16 +1279,15 @@ class SyncService {
             ? null
             : encodeSyncTime(data.enrollmentChangedAt!),
         'queued': data.queued,
-        // FSRS memory state; null until the card is reviewed under FSRS. An
-        // older peer ignores these keys and sends none back.
+        // Null until the first FSRS review. Older peers ignore these keys.
         'stability': data.stability,
         'difficulty': data.difficulty,
         'fsrsState': data.fsrsState,
         'fsrsStep': data.fsrsStep,
-        // Map card border stage. An older peer ignores these keys.
+        // Older peers ignore these keys.
         'mapStage': data.mapStage,
         'mapStageMisses': data.mapStageMisses,
-        // Leech count and suspension. An older peer ignores these keys.
+        // Older peers ignore these keys.
         'lapses': data.lapses,
         'suspended': data.suspended,
         'suspendedChangedAt': data.suspendedChangedAt == null
@@ -1400,7 +1305,6 @@ class SyncService {
   ) =>
       basenameConfigImagePaths(config, answerType, collect: imageFilenames);
 
-  /// Normalizes occlusionConfig path keys to basenames for network transfer.
   Map<String, dynamic>? _normalizeOcclusionConfig(
     String? occlusionConfigJson,
     String answerType,
@@ -1411,21 +1315,16 @@ class SyncService {
 
   // ── Import ───────────────────────────────────────────────────
 
-  /// Parses an ISO-8601 `updatedAt` value from a payload map; null when absent
-  /// (older client) or unparseable.
+  /// Null when absent (older peer) or unparseable.
   static DateTime? _parseTs(dynamic value) =>
       value is String ? tryDecodeSyncTime(value) : null;
 
-  /// Imports content (+ favorites) from [payload].
+  /// Imports content and favorites from [payload].
   ///
-  /// When [applyNonContentState] is true, also applies streak / statistics /
-  /// SRS — in merge mode (highest/newer wins) by default, or in overwrite mode
-  /// (mirror the sender) when [overwriteState] is true. The pull path passes
-  /// false because that state round-trips via the push response instead.
-  /// When [applyTombstones] is true (push import on the acceptor), the
-  /// payload's deletions are applied after content. The initiator's pull import
-  /// passes false because it already applied the remote's deletions from the
-  /// manifest.
+  /// [applyNonContentState] also applies streak, statistics and SRS data,
+  /// merged or (with [overwriteState]) mirrored. The pull passes false: that
+  /// state comes with the push response. It also passes false for
+  /// [applyTombstones], since the manifest's deletions were already applied.
   Future<SyncResult> _importPayload(
     SyncPayload payload, {
     bool applyNonContentState = true,
@@ -1441,15 +1340,13 @@ class SyncService {
     final questionIdMap = <String, String>{};
 
     await _db!.transaction(() async {
-      // 1. Questions (no dependencies)
       for (final qJson in payload.questions) {
         final id = qJson['id'] as String;
 
         final answerType = qJson['answerType'] as String;
         final configRaw =
             Map<String, dynamic>.from(qJson['answerConfig'] as Map);
-        // Normalizing rather than localizing: an older peer may still send an
-        // absolute path, and basename is what this database stores.
+        // An older peer may still send absolute paths.
         final localConfig = basenameConfigImagePaths(configRaw, answerType);
 
         final variants =
@@ -1458,8 +1355,6 @@ class SyncService {
             ? variants!.first
             : qJson['questionText'] as String? ?? '';
 
-        // The wire has always carried basenames; that is now also what the
-        // database stores, so there is nothing to localize.
         final imgName = qJson['imageName'] as String?;
         final imagePath = (imgName == null || p.basename(imgName).isEmpty)
             ? null
@@ -1480,8 +1375,7 @@ class SyncService {
         final existing = await _db!.getQuestionById(id);
         if (existing != null) {
           questionIdMap[id] = existing.id;
-          // Last-write-wins: keep the local copy when it is strictly newer.
-          // Hard sync (overwriteState) forces the sender's copy regardless.
+          // Last-write-wins; a hard sync always takes the sender's copy.
           if (!overwriteState &&
               incomingTs != null &&
               existing.updatedAt.isAfter(incomingTs)) {
@@ -1525,15 +1419,11 @@ class SyncService {
         questionsAdded++;
       }
 
-      // 2. Folders — first pass: insert (without parent) or update in place.
-      // Existing folders get their parent set directly here; newly inserted
-      // folders are wired up in the second pass.
+      // Existing folders get their parent here, new ones in the second pass.
       final newFolderIds = <String>{};
       for (final fJson in payload.folders) {
         final id = fJson['id'] as String;
 
-        // The wire has always carried basenames; that is now also what the
-        // database stores, so there is nothing to localize.
         final imgName = fJson['imageName'] as String?;
         final imagePath = (imgName == null || p.basename(imgName).isEmpty)
             ? null
@@ -1543,8 +1433,7 @@ class SyncService {
         final existing = await _db!.getFolderById(id);
         if (existing != null) {
           folderIdMap[id] = existing.id;
-          // Last-write-wins: keep the local copy when it is strictly newer.
-          // Hard sync (overwriteState) forces the sender's copy regardless.
+          // Last-write-wins; a hard sync always takes the sender's copy.
           if (!overwriteState &&
               incomingTs != null &&
               existing.updatedAt.isAfter(incomingTs)) {
@@ -1573,10 +1462,8 @@ class SyncService {
         newFolderIds.add(id);
         foldersAdded++;
       }
-      // Second pass: wire up parents for newly inserted folders. Resolve the
-      // parent via the import map, falling back to a DB lookup so a new folder
-      // nested under a pre-existing (unchanged, not-in-payload) parent is not
-      // orphaned to the root.
+      // Falls back to a database lookup for parents that are not in the
+      // payload.
       for (final fJson in payload.folders) {
         final id = fJson['id'] as String;
         if (!newFolderIds.contains(id)) continue;
@@ -1590,7 +1477,6 @@ class SyncService {
         }
       }
 
-      // 3. Quizzes + junction rows
       for (final qzJson in payload.quizzes) {
         final id = qzJson['id'] as String;
         String quizLocalId;
@@ -1601,8 +1487,6 @@ class SyncService {
                 (await _db!.getFolderById(folderId))?.id)
             : null;
 
-        // The wire has always carried basenames; that is now also what the
-        // database stores, so there is nothing to localize.
         final imgName = qzJson['imageName'] as String?;
         final imagePath = (imgName == null || p.basename(imgName).isEmpty)
             ? null
@@ -1610,8 +1494,7 @@ class SyncService {
 
         final incomingTs = _parseTs(qzJson['updatedAt']);
         final existing = await _db!.getQuizById(id);
-        // Incoming wins unless the local copy is strictly newer. Hard sync
-        // (overwriteState) forces the sender's copy regardless.
+        // Last-write-wins; a hard sync always takes the sender's copy.
         final bool quizIncomingWins = overwriteState ||
             existing == null ||
             !(incomingTs != null && existing.updatedAt.isAfter(incomingTs));
@@ -1624,8 +1507,8 @@ class SyncService {
               title: Value(qzJson['title'] as String),
               imagePath: Value(imagePath),
               languageCode: Value(qzJson['languageCode'] as String?),
-              // An older peer sends none: keep ours, as replace() would
-              // otherwise reset it.
+              // An older peer sends none; replace() would reset the local
+              // value.
               typoTolerance: Value(
                   qzJson['typoTolerance'] as bool? ?? existing.typoTolerance),
               updatedAt: incomingTs != null
@@ -1648,14 +1531,12 @@ class SyncService {
           quizzesAdded++;
         }
 
-        // Resolve the sender's full ordered membership to local question IDs.
         final orderedLocalIds = <String>[];
         for (final qId
             in (qzJson['questionIds'] as List).map((e) => e as String)) {
           var qLocalId = questionIdMap[qId];
           if (qLocalId == null) {
-            // Question already exists locally but wasn't included in this payload
-            // (e.g. peer has it, so it was excluded from the delta).
+            // Already present locally, so left out of the payload.
             final localQ = await _db!.getQuestionById(qId);
             if (localQ != null) qLocalId = localQ.id;
           }
@@ -1663,11 +1544,11 @@ class SyncService {
         }
 
         if (quizIncomingWins) {
-          // Full replace — propagates additions, reorders, and removals.
+          // Propagates additions, reorders and removals.
           await _db!.replaceQuizJunctions(quizLocalId, orderedLocalIds);
         } else {
-          // Local quiz is newer: keep its membership/order, but additively wire
-          // up any brand-new questions so they aren't orphaned.
+          // The local quiz is newer: keep its order, but link new questions so
+          // they are not orphaned.
           int order = 0;
           for (final qLocalId in orderedLocalIds) {
             await _db!.insertJunctionRowSafe(quizLocalId, qLocalId, order++);
@@ -1676,8 +1557,7 @@ class SyncService {
       }
     });
 
-    // Imported content is live again — drop any stale local tombstone for it
-    // (a newer edit / re-create supersedes an older deletion).
+    // Imported content is live again, so its old tombstones go.
     for (final qJson in payload.questions) {
       await _db!.clearTombstone(qJson['id'] as String, 'question');
     }
@@ -1688,9 +1568,7 @@ class SyncService {
       await _db!.clearTombstone(qzJson['id'] as String, 'quiz');
     }
 
-    // Favorites (outside transaction — Hive)
-    // Only add favorites whose quiz exists (prevents broken refs); a newer
-    // local unfavorite overrides via applyFavoriteAdd.
+    // Outside the transaction (Hive). Skips favorites whose quiz is missing.
     for (final favId in payload.favoriteSyncIds) {
       final quizExists = await _db!.getQuizById(favId) != null;
       if (!quizExists) continue;
@@ -1701,18 +1579,14 @@ class SyncService {
       if (!had && FavoritesService().isFavorite(favId)) favoritesAdded++;
     }
 
-    // Non-content state (streak / statistics / SRS).
     bool statsWereMerged = false;
     bool settingsWereMerged = false;
     if (applyNonContentState) {
       srsUpdated = await _applySrs(payload.srsData, overwrite: overwriteState);
-      // Review and score history are unioned in both modes: they are a
-      // record of answers given, not state a hard sync should roll back.
+      // Merged in a hard sync too: they record answers given.
       await ReviewLogService().merge(payload.reviewLogs);
       await ExternalScoreService().merge(payload.externalScores);
-      // Statistics carry the practice-day history, so merge them first; the
-      // streak count is then derived from the combined studied-day set. Only
-      // the all-time highest is carried across from the peer scalar.
+      // Statistics first: the streak is derived from their combined history.
       statsWereMerged =
           await _applyStatistics(payload.statisticsData, overwrite: overwriteState);
       await _applyStreak(payload.streakData, overwrite: overwriteState);
@@ -1722,9 +1596,6 @@ class SyncService {
           overwrite: overwriteState);
     }
 
-    // Apply the sender's deletions (acceptor push import). The initiator's pull
-    // passes applyTombstones:false — it already applied the remote's deletions
-    // from the manifest.
     int fDel = 0, qzDel = 0, qDel = 0, favDel = 0;
     if (applyTombstones) {
       final d = await _applyIncomingTombstones(payload.tombstones);
@@ -1753,15 +1624,10 @@ class SyncService {
     );
   }
 
-  // ── Non-content state apply (merge vs overwrite) ─────────────
-  // Merge mode (normal sync): highest streak / newer review / max stats win.
-  // Overwrite mode (hard sync): this device is forced to mirror the sender.
+  // ── Non-content state ────────────────────────────────────────
 
-  /// Carries the peer's all-time highest streak across. The live streak count,
-  /// last-activity date and freeze days are NOT taken from the peer scalar —
-  /// they are derived from the merged practice-day history by
-  /// [StreakService.recomputeFromHistory], which the caller runs *after* the
-  /// statistics merge (so the studied-day set reflects both devices).
+  /// Takes only the highest streak from the peer. The rest is derived by
+  /// [StreakService.recomputeFromHistory], run after the statistics merge.
   Future<void> _applyStreak(Map<String, dynamic>? streakData,
       {required bool overwrite}) async {
     if (streakData == null) return;
@@ -1777,15 +1643,13 @@ class SyncService {
       {required bool overwrite}) async {
     if (statsData == null) return false;
     if (overwrite) {
-      // Hard sync is an intentional forced mirror — always report it.
       await StatisticsService().replaceFromSync(statsData);
       return true;
     }
     return await StatisticsService().mergeFromSync(statsData);
   }
 
-  /// Merges (or, on hard sync, mirrors) the peer's synced settings. Returns
-  /// whether any setting changed.
+  /// Returns whether any setting changed.
   Future<bool> _applySettings(Map<String, dynamic>? settingsData,
       {required bool overwrite}) async {
     if (settingsData == null) return false;
@@ -1798,27 +1662,27 @@ class SyncService {
         : null;
     final streakChanged = await StreakService()
         .mergeEnabledFromSync(streakData, overwrite: overwrite);
-    // The reminder text is baked in when scheduled.
+    // The reminder text is fixed when it is scheduled.
     if (settings.languageCode != oldLanguage) {
       await StreakService().refreshReminder();
     }
     return changed || streakChanged;
   }
 
-  /// Applies incoming SRS entries (skipping ones whose question is absent
-  /// locally). Returns the number of SRS-enabled entries applied.
+  /// Skips entries whose question is missing locally. Returns the number of
+  /// enabled entries applied.
   Future<int> _applySrs(List<Map<String, dynamic>> srsData,
       {required bool overwrite}) async {
     final entries = <UserQuestionData>[];
     for (final srsJson in srsData) {
       final questionId = srsJson['questionId'] as String;
       if (await _db!.getQuestionById(questionId) == null) continue;
-      // A peer on an older build sends no `queued`; keep our own state rather
-      // than letting "release wins" flush the local queue.
+      // An older peer sends no `queued`; a default of false would release the
+      // whole local queue.
       final queued = srsJson['queued'] as bool? ??
           SrsService().getStoredUserData(questionId)?.queued ??
           false;
-      // Likewise an older peer sends no map stage: keep ours.
+      // An older peer sends no map stage.
       final stored = SrsService().getStoredUserData(questionId);
       entries.add(UserQuestionData(
         questionId: questionId,
@@ -1826,8 +1690,7 @@ class SyncService {
         mapStageMisses: (srsJson['mapStageMisses'] as num?)?.toInt() ??
             stored?.mapStageMisses ??
             0,
-        // Same for lapses and suspension: an older peer sends none, so ours
-        // (with its own timestamp) stands.
+        // An older peer sends no lapses or suspension.
         lapses: (srsJson['lapses'] as num?)?.toInt() ?? stored?.lapses ?? 0,
         suspended: srsJson.containsKey('suspended')
             ? srsJson['suspended'] as bool? ?? false
@@ -1854,11 +1717,9 @@ class SyncService {
       ));
     }
     if (overwrite) {
-      // Hard sync is an intentional full replace — report all enabled entries.
       await SrsService().replaceAllFromSync(entries);
       return entries.where((e) => e.spacedRepetitionEnabled).length;
     }
-    // Merge mode: count only entries whose stored value actually changed.
     int changed = 0;
     for (final e in entries) {
       if (await SrsService().upsertUserData(e)) changed++;
@@ -1868,8 +1729,7 @@ class SyncService {
 
   // ── Image transfer ───────────────────────────────────────────
 
-  // Returns true if the image is available locally after the call (either it
-  // already existed or was successfully downloaded), false on failure.
+  // Returns whether the image is available locally afterwards.
   Future<bool> _fetchImage(String base, String imageName) async {
     final safeName = p.basename(imageName);
     if (safeName.isEmpty) return true;
@@ -1917,8 +1777,7 @@ class SyncService {
   }
 }
 
-/// A step of [SyncService.syncWith]. The service reports the step and the
-/// screen words it, so progress follows the app language.
+/// A step of [SyncService.syncWith]; the screen supplies the text.
 enum SyncStage {
   connecting,
   readingInventory,
@@ -1934,7 +1793,7 @@ enum SyncStage {
 class SyncProgress {
   final SyncStage stage;
 
-  /// The peer's name, for [SyncStage.connecting] and [SyncStage.removing].
+  /// Set for [SyncStage.connecting] and [SyncStage.removing].
   final String? deviceName;
 
   const SyncProgress(this.stage, {this.deviceName});
@@ -1945,7 +1804,7 @@ enum SyncFailure { rejected, busy, readInventory, remoteImport, hardDelete, fetc
 class SyncException implements Exception {
   final SyncFailure failure;
 
-  /// The peer's HTTP status, for failures caused by a bad response.
+  /// The peer's HTTP status, for a bad response.
   final int? statusCode;
 
   const SyncException(this.failure, {this.statusCode});
@@ -1955,11 +1814,10 @@ class SyncException implements Exception {
       'SyncException: ${failure.name}${statusCode == null ? '' : ' ($statusCode)'}';
 }
 
-/// An incoming sync request waiting for the user to accept it.
 class SyncRequest {
   final String deviceName;
 
-  /// The other device asked to overwrite this one (hard sync).
+  /// The other device asks to overwrite this one.
   final bool hardSync;
 
   const SyncRequest({required this.deviceName, required this.hardSync});

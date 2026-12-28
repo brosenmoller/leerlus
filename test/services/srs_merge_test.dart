@@ -5,10 +5,8 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// Tests for [SrsService.upsertUserData] / the enrollment-vs-progress merge it
-/// runs during sync. The key regression: disabling SRS (which never advances
-/// lastReviewed) must still propagate, because enrollment is now resolved by its
-/// own [UserQuestionData.enrollmentChangedAt] timestamp.
+/// The merge of [SrsService.upsertUserData]. Disabling SRS does not advance
+/// lastReviewed, and must still propagate.
 void main() {
   late Directory tempDir;
   final srs = SrsService();
@@ -38,7 +36,7 @@ void main() {
 
   test('incoming disable with newer enrollmentChangedAt wins over equal '
       'lastReviewed', () async {
-    // Local: enrolled, reviewed at t0, enrollment last changed at t0.
+    // Local: enrolled and reviewed at t0.
     await srs.upsertUserData(UserQuestionData(
       questionId: 'q1',
       streak: 3,
@@ -49,8 +47,7 @@ void main() {
       nextReview: t0.add(const Duration(minutes: 10)),
     ));
 
-    // Incoming from peer: same review history (equal lastReviewed) but SRS was
-    // removed later — only enrollmentChangedAt advanced.
+    // Peer: same review history, disabled later.
     final changed = await srs.upsertUserData(UserQuestionData(
       questionId: 'q1',
       streak: 3,
@@ -93,7 +90,7 @@ void main() {
       lastReviewed: t0,
     ));
 
-    // Newer lastReviewed, still no enrollmentChangedAt → last-write-wins.
+    // Newer lastReviewed and no enrollmentChangedAt: last-write-wins.
     await srs.upsertUserData(UserQuestionData(
       questionId: 'q3',
       spacedRepetitionEnabled: false,
@@ -105,14 +102,14 @@ void main() {
 
   test('an entry that carries enrollmentChangedAt beats a legacy one that '
       'does not', () async {
-    // Legacy local entry, enrolled, no enrollment timestamp.
+    // Local entry without an enrollment timestamp.
     await srs.upsertUserData(UserQuestionData(
       questionId: 'q4',
       spacedRepetitionEnabled: true,
       lastReviewed: t0.add(const Duration(minutes: 10)),
     ));
 
-    // Incoming explicit disable (has a timestamp) even with older lastReviewed.
+    // An explicit disable wins despite an older lastReviewed.
     await srs.upsertUserData(UserQuestionData(
       questionId: 'q4',
       spacedRepetitionEnabled: false,

@@ -4,8 +4,8 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/services/streak_service.dart';
 
-/// A navigable single-month calendar shown in a dialog. Marks each day with a
-/// fire (studied) or ice (streak freeze) badge. Weeks start on Monday.
+/// A month calendar marking studied days and streak freezes. Weeks start on
+/// Monday.
 class StreakCalendarDialog extends StatefulWidget {
   const StreakCalendarDialog({super.key});
 
@@ -182,7 +182,7 @@ class _WeekdayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 2024-01-01 is a Monday — anchor the labels there to force Monday-first.
+    // 2024-01-01 is a Monday.
     final monday = DateTime(2024, 1, 1);
     final labels = List.generate(
       7,
@@ -222,7 +222,7 @@ class _MonthGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final firstOfMonth = DateTime(month.year, month.month, 1);
-    final leadingBlanks = firstOfMonth.weekday - 1; // Mon=0 … Sun=6
+    final leadingBlanks = firstOfMonth.weekday - 1; // Mon=0, Sun=6
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final today = DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
@@ -241,8 +241,7 @@ class _MonthGrid extends StatelessWidget {
         cs: cs,
       ));
     }
-    // Always render 6 rows (42 cells) so the dialog height stays constant
-    // between months — the header buttons never shift up or down.
+    // Always 6 rows, so the dialog height stays constant.
     while (cells.length < 42) {
       cells.add(const SizedBox.shrink());
     }
@@ -353,8 +352,7 @@ class _Legend extends StatelessWidget {
   }
 }
 
-/// Compact picker: choose a year (◀ ▶) then tap a month to jump to it.
-/// Pops the chosen month as a [DateTime] (first of month), or null on dismiss.
+/// Pops the first of the chosen month, or null on dismiss.
 class _MonthYearPicker extends StatefulWidget {
   final DateTime initial;
   final int minYear;

@@ -4,10 +4,7 @@ import 'package:leerlus/screens/srs_overview/srs_quiz_card.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-// ── Folder tree node ──────────────────────────────────────────────────────────
-
-/// A folder that contains — directly or somewhere below it — at least one quiz
-/// with SRS-enabled questions. Built by [buildSrsFolderNode].
+/// A folder with at least one SRS quiz somewhere below it.
 class SrsFolderNode {
   final FolderData folder;
   final List<SrsFolderNode> subfolders;
@@ -19,20 +16,19 @@ class SrsFolderNode {
     required this.quizEntries,
   });
 
-  /// Every due question in this folder and all of its descendants.
+  /// Includes all subfolders.
   List<QuestionData> get allDueRecursive => [
         ...quizEntries.expand((e) => e.dueQuestions),
         ...subfolders.expand((s) => s.allDueRecursive),
       ];
 
-  /// Every SRS question in this folder and all of its descendants.
+  /// Includes all subfolders.
   int get totalCardsRecursive =>
       quizEntries.fold<int>(0, (sum, e) => sum + e.allQuestions.length) +
       subfolders.fold<int>(0, (sum, s) => sum + s.totalCardsRecursive);
 
-  /// The soonest upcoming review across this folder and all descendants, i.e.
-  /// the containing quiz with the shortest "next in" time. Null when every SRS
-  /// question below is still waiting in the new-question queue.
+  /// Soonest review in this folder and below. Null when every card is still
+  /// queued.
   DateTime? get nextUpcomingRecursive {
     DateTime? best;
     for (final e in quizEntries) {
@@ -46,8 +42,7 @@ class SrsFolderNode {
     return best;
   }
 
-  /// The most-overdue due review across this folder and all descendants, or
-  /// null when nothing is due.
+  /// Most overdue review in this folder and below. Null when nothing is due.
   DateTime? get oldestDueRecursive {
     DateTime? best;
     for (final e in quizEntries) {
@@ -62,11 +57,8 @@ class SrsFolderNode {
   }
 }
 
-// ── Builders ──────────────────────────────────────────────────────────────────
-
-/// Computes one [SrsQuizEntry] per quiz that has at least one SRS-enabled
-/// question. Sorted: due entries first (most overdue on top), then upcoming
-/// (soonest first).
+/// One entry per quiz with SRS questions: due ones first (most overdue on top),
+/// then upcoming ones (soonest first).
 List<SrsQuizEntry> computeSrsEntries(
   QuestionService questionService,
   SrsService srsService,
@@ -92,7 +84,7 @@ List<SrsQuizEntry> computeSrsEntries(
         ? null
         : dueDates.reduce((a, b) => a.isBefore(b) ? a : b);
 
-    // Queued cards have no review scheduled yet, so they don't count here.
+    // Queued cards have no review scheduled yet.
     final upcomingDates = questions
         .map(srsService.getUserData)
         .where((d) => !d.queued)
@@ -125,7 +117,7 @@ List<SrsQuizEntry> computeSrsEntries(
     if (aDue && bDue) return a.oldestDue!.compareTo(b.oldestDue!);
     if (aDue) return -1;
     if (bDue) return 1;
-    // Fully queued quizzes (nothing scheduled yet) go last.
+    // Fully queued quizzes go last.
     final aNext = a.nextUpcoming;
     final bNext = b.nextUpcoming;
     if (aNext == null || bNext == null) {
@@ -137,8 +129,7 @@ List<SrsQuizEntry> computeSrsEntries(
   return entries;
 }
 
-/// Builds a folder node, or null if neither the folder nor any descendant
-/// contains an SRS quiz.
+/// Null when there is no SRS quiz in the folder or below it.
 SrsFolderNode? buildSrsFolderNode(
   QuestionService questionService,
   FolderData folder,

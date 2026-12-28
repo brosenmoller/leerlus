@@ -5,14 +5,11 @@ import 'package:leerlus/screens/srs_overview/srs_overview_data.dart';
 import 'package:leerlus/screens/srs_overview/srs_tag.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// A tappable folder row. Tapping opens the folder's contents in a subscreen.
 class SrsFolderCard extends StatelessWidget {
   final SrsFolderNode node;
   final VoidCallback onTap;
 
-  /// Reviews the due questions in this folder and all of its descendants
-  /// (scrambled). Wired to the card's Review button when anything is due.
-  /// [quick] asks for a capped, bite-size session instead of the whole pile.
+  /// Reviews everything due in this folder and below. [quick] caps the session.
   final void Function({bool quick}) onReview;
 
   const SrsFolderCard({
@@ -35,8 +32,7 @@ class SrsFolderCard extends StatelessWidget {
 
     final Color timeColor = hasDue ? colorScheme.error : colorScheme.outline;
 
-    // Use screen width as the breakpoint — avoids LayoutBuilder inside
-    // IntrinsicHeight, which Flutter does not support.
+    // Screen width, since LayoutBuilder does not work inside IntrinsicHeight.
     final wide = MediaQuery.sizeOf(context).width > 450;
 
     String? timeLabel;
@@ -136,9 +132,7 @@ class SrsFolderCard extends StatelessWidget {
     );
   }
 
-  /// Mirrors [SrsQuizCard]: a single Start normally, splitting into a capped
-  /// quick session plus a secondary review-all only when the folder's due pile
-  /// exceeds a quick session.
+  /// Same split as [SrsQuizCard].
   Widget _buildStartButtons(
       ColorScheme colorScheme, AppLocalizations l10n, int dueCount) {
     final settings = SettingsService();
@@ -167,8 +161,7 @@ class SrsFolderCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: srsAccent(colorScheme).background,
               foregroundColor: srsAccent(colorScheme).foreground,
-              // Left padding is trimmed to offset the bolt glyph's own side
-              // bearing, so the gap reads equal on both sides of the pill.
+              // Less padding on the left offsets the bolt glyph's side bearing.
               padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
             ),
             child: Row(

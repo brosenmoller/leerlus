@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/utils/typo_match.dart';
 
-/// Marked characters of a span list, e.g. `ha[r]tslag`.
+/// Marks the differing characters, e.g. `ha[r]tslag`.
 String _show(List<DiffSpan> spans) => spans.join();
 
 void main() {

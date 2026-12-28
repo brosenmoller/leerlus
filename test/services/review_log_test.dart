@@ -6,9 +6,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/review_log_service.dart';
 
-/// Tests for [ReviewLogService]: per-device sequence numbers, heads-based
-/// delta sync and union merging. A device switch is `debugClear`, after which
-/// the next record mints a new origin, like a second install.
+/// `debugClear` simulates another device: the next record gets a new origin.
 void main() {
   late Directory tempDir;
   final log = ReviewLogService();
@@ -26,7 +24,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  /// Entries cross the wire as JSON, so round-trip them.
+  /// Sync sends JSON, so entries are round-tripped.
   List<Map> wire(List<Map<String, dynamic>> entries) =>
       (jsonDecode(jsonEncode(entries)) as List).cast<Map>();
 
@@ -69,12 +67,12 @@ void main() {
     expect(log.length, 5);
     expect(log.heads, {originA: 3, originB: 2});
 
-    // Receiving the same entries again, or our own back, adds nothing.
+    // Known entries, from either device, add nothing.
     expect(await log.merge(fromA), 0);
     expect(await log.merge(wire(log.exportSince(const {}))), 0);
     expect(log.length, 5);
 
-    // A holds A:3, so B only owes it its own two.
+    // A holds A:3, so B sends only its own two.
     final forA = log.exportSince({originA: 3});
     expect(forA, hasLength(2));
     expect(forA.every((e) => e['o'] == originB), isTrue);

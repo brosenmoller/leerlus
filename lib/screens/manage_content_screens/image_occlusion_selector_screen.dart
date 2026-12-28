@@ -10,7 +10,6 @@ enum _HideTool { polygon, rectangle }
 
 enum _HighlightTool { rect, circle }
 
-/// Preset highlight colors shown as chips in the toolbar.
 const _kHighlightColors = [
   Colors.red,
   Colors.amber,
@@ -18,7 +17,6 @@ const _kHighlightColors = [
   Colors.cyan,
 ];
 
-/// Per-image mutable state for the occlusion selector.
 class _PerImageState {
   List<List<Offset>> hiddenPolygons;
   List<HighlightShape> highlights;
@@ -52,20 +50,16 @@ class ImageOcclusionSelectorScreen extends StatefulWidget {
 
 class _ImageOcclusionSelectorScreenState
     extends State<ImageOcclusionSelectorScreen> {
-  // ── Mode / tool state (shared across images) ──────────────────────────────
   _Mode _mode = _Mode.hide;
   _HideTool _hideTool = _HideTool.rectangle;
   _HighlightTool _highlightTool = _HighlightTool.rect;
   MaterialColor _highlightColor = _kHighlightColors[0];
 
-  // ── Per-image state ───────────────────────────────────────────────────────
   late final List<_PerImageState> _perImageStates;
   int _currentIndex = 0;
 
-  // ── Aspect ratios per image ───────────────────────────────────────────────
   late final List<double?> _aspectRatios;
 
-  // ── Zoom ──────────────────────────────────────────────────────────────────
   double _currentScale = 1.0;
   final TransformationController _transformController =
       TransformationController();
@@ -114,11 +108,10 @@ class _ImageOcclusionSelectorScreenState
   bool get _hasChanges =>
       _perImageStates.any((s) => s.isDirty) || _isDrawing;
 
-  // ── Image tab switching ───────────────────────────────────────────────────
   void _switchImage(int index) {
     if (index == _currentIndex) return;
     setState(() {
-      // Discard any in-progress drawing for the current image
+      // Discards an unfinished drawing.
       _current.drawingPoints = [];
       _current.firstRectCorner = null;
       _current.firstHighlightCorner = null;
@@ -131,7 +124,6 @@ class _ImageOcclusionSelectorScreenState
     });
   }
 
-  // ── Point-in-polygon ──────────────────────────────────────────────────────
   static bool _isInsidePolygon(List<Offset> polygon, Offset point) {
     bool inside = false;
     int j = polygon.length - 1;
@@ -165,7 +157,6 @@ class _ImageOcclusionSelectorScreenState
     }
   }
 
-  // ── Tap handling ──────────────────────────────────────────────────────────
   void _handleTap(TapUpDetails details, BoxConstraints constraints) {
     final viewportPos = details.localPosition;
     final scenePoint = _transformController.toScene(viewportPos);
@@ -203,7 +194,6 @@ class _ImageOcclusionSelectorScreenState
       return;
     }
 
-    // Polygon tool
     if (_current.drawingPoints.isEmpty) {
       bool tapped = false;
       for (int i = _current.hiddenPolygons.length - 1; i >= 0; i--) {
@@ -225,7 +215,7 @@ class _ImageOcclusionSelectorScreenState
       return;
     }
 
-    // Close polygon when near first point
+    // A tap near the first point closes the polygon.
     if (_current.drawingPoints.length >= 3) {
       final firstScene = Offset(
         _current.drawingPoints.first.dx * size.width,
@@ -461,7 +451,6 @@ class _ImageOcclusionSelectorScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Image tabs — only shown when there are multiple images
           if (widget.images.length > 1) ...[
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -482,7 +471,6 @@ class _ImageOcclusionSelectorScreenState
             ),
             const SizedBox(height: 6),
           ],
-          // Mode toggle
           SegmentedButton<_Mode>(
             style: const ButtonStyle(visualDensity: VisualDensity.compact),
             segments: [
@@ -694,8 +682,6 @@ class _ImageOcclusionSelectorScreenState
   }
 }
 
-// ─── Painter ──────────────────────────────────────────────────────────────────
-
 class _OcclusionSelectorPainter extends CustomPainter {
   final List<List<Offset>> hiddenPolygons;
   final List<HighlightShape> highlights;
@@ -725,14 +711,12 @@ class _OcclusionSelectorPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // ── Completed hidden polygons ─────────────────────────────────────────
     for (int i = 0; i < hiddenPolygons.length; i++) {
       if (hiddenPolygons[i].length < 3) continue;
       _drawHiddenPolygon(canvas, size, hiddenPolygons[i],
           isSelected: selectedHideIndex == i);
     }
 
-    // ── In-progress hidden polygon ────────────────────────────────────────
     if (drawingPoints.isNotEmpty) {
       final pts = drawingPoints
           .map((p) => Offset(p.dx * size.width, p.dy * size.height))
@@ -775,7 +759,6 @@ class _OcclusionSelectorPainter extends CustomPainter {
       canvas.drawCircle(pts.first, 3 / scale, dotPaint);
     }
 
-    // ── First rectangle corner marker ─────────────────────────────────────
     if (firstRectCorner != null) {
       final pt = Offset(
         firstRectCorner!.dx * size.width,
@@ -802,13 +785,11 @@ class _OcclusionSelectorPainter extends CustomPainter {
       canvas.drawLine(pt.translate(0, -r), pt.translate(0, r), cross);
     }
 
-    // ── Completed highlight shapes ────────────────────────────────────────
     for (int i = 0; i < highlights.length; i++) {
       _drawHighlight(canvas, size, highlights[i],
           isSelected: selectedHighlightIndex == i);
     }
 
-    // ── In-progress highlight ─────────────────────────────────────────────
     if (firstHighlightCorner != null) {
       final pt = Offset(
         firstHighlightCorner!.dx * size.width,

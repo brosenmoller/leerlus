@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
 void main() {
-  /// Presses [key] with the given modifiers held, the way a real chord arrives.
+  /// Presses [key] with the given modifiers held.
   Future<void> press(
     WidgetTester tester,
     LogicalKeyboardKey key, {
@@ -48,9 +48,8 @@ void main() {
       );
     }
 
-    // The screens this wraps have no autofocusing field of their own (the edit
-    // screens only autofocus when creating, not when editing), so the bindings
-    // only ever fire because ScreenShortcuts claims focus itself.
+    // The wrapped screens may have no focused field, so ScreenShortcuts must
+    // claim focus itself.
     testWidgets('fires with nothing else focused', (tester) async {
       await pumpShortcuts(tester);
       await press(tester, LogicalKeyboardKey.keyF, control: true);
@@ -80,8 +79,6 @@ void main() {
       expect(news, 0);
     });
 
-    // Screens pass null for an action that is currently unavailable (FAB
-    // hidden while searching, selection mode active).
     testWidgets('null callbacks leave the key unbound', (tester) async {
       await pumpShortcuts(tester, withNew: false);
       await press(tester, LogicalKeyboardKey.space, control: true);
@@ -90,11 +87,8 @@ void main() {
       expect(searches, 1, reason: 'other bindings still work');
     });
 
-    // The wrapper's own autofocus wins over a descendant's `autofocus: true`
-    // (whichever registers first wins, and the ancestor registers first), so
-    // screens that want a field focused on open must request it imperatively —
-    // as EditQuestionScreen / EditQuizScreen / EditFolderScreen all do. Keys
-    // still reach the bindings from there, since the wrapper is an ancestor.
+    // The wrapper's autofocus wins over a descendant's, so screens focus a
+    // field with requestFocus. Keys still reach the bindings from there.
     testWidgets('an explicit requestFocus from the child wins, and the '
         'bindings still fire from that field', (tester) async {
       var saves = 0;
@@ -107,7 +101,7 @@ void main() {
           child: Scaffold(body: TextField(focusNode: fieldNode)),
         ),
       ));
-      // Mirrors the screens' initState post-frame callback.
+      // Mirrors the screens' initState callback.
       fieldNode.requestFocus();
       await tester.pumpAndSettle();
 
@@ -131,8 +125,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
-      // main.dart's global Escape handler pops through maybePop, which is what
-      // the PopScope inside ScreenShortcuts intercepts.
+      // Like main.dart's Escape handler.
       await navKey.currentState!.maybePop();
       await tester.pumpAndSettle();
 

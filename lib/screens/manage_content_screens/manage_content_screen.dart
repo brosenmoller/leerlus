@@ -11,8 +11,7 @@ import 'package:leerlus/utils/lus_export_flow.dart';
 import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// Root management screen. Handles import/export and renders the
-/// root folder contents via [ManageFolderScreen].
+/// The root of the manage screens, with import and export.
 class ManageContentScreen extends StatefulWidget {
   final AppDatabase db;
 
@@ -31,8 +30,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
   bool _searching = false;
   String _query = '';
 
-  /// Whether an import/export flow is running. Blocks a second click while
-  /// the native file dialog is still slow to appear.
+  /// Blocks a second click while the native file dialog is slow to appear.
   bool _busy = false;
 
   @override
@@ -51,8 +49,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
 
   void _onSelectionChanged() => setState(() {});
 
-  /// Ctrl+F and the search action. Pressing it again with the bar already open
-  /// puts the caret back in the field instead of doing nothing.
+  /// Focuses the field again when the search bar is already open.
   void _startSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -85,12 +82,9 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
     final busy = _searching || selecting;
     return ScreenShortcuts(
       onSearch: selecting ? null : _startSearch,
-      // The create shortcuts mirror the FABs, which are hidden while searching
-      // or selecting.
+      // Mirrors the FABs, which are hidden while searching or selecting.
       onNew: busy ? null : _newQuiz,
       onNewFolder: busy ? null : _newFolder,
-      // Escape / back closes the search bar or leaves selection mode before
-      // leaving the screen.
       onEscape: _searching
           ? _stopSearch
           : selecting
@@ -172,9 +166,7 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
                 ),
               ],
             ),
-      // While searching, the search view shows its filter chips immediately
-      // (even before any text is typed); below them the root folder view or
-      // the live results. Reuse the folder contents view — null = root level.
+      // The search view shows its chips before any text is typed.
       body: _searching
           ? ContentSearchView(
               db: db,
@@ -186,9 +178,8 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
     );
   }
 
-  /// Runs [run] unless an import/export is already in progress. The early
-  /// return also catches a second click landing before the rebuild disables
-  /// the menu.
+  /// The early return also catches a click that lands before the rebuild
+  /// disables the menu.
   Future<void> _runExclusive(Future<void> Function() run) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -223,7 +214,6 @@ class _ManageContentScreenState extends State<ManageContentScreen> {
 
 enum _ImportExportAction { importLus, importAnki, importText, exportLus, exportAnki }
 
-/// The app bar's single "Import and export" button, listing every format.
 class _ImportExportMenu extends StatelessWidget {
   final bool busy;
   final ValueChanged<_ImportExportAction> onSelected;
@@ -265,7 +255,6 @@ class _ImportExportMenu extends StatelessWidget {
   }
 }
 
-/// Icon-sized spinner shown on the import/export button while a flow runs.
 class _BusyIcon extends StatelessWidget {
   const _BusyIcon();
 

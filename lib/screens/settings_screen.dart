@@ -52,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late SessionProgressStyle _progressStyle;
   late int _typoTolerance;
 
-  /// Quick-review batch size; 0 means unlimited (feature off).
+  /// 0 = unlimited (feature off).
   late int _batchSize;
   late bool _newCardLimitEnabled;
   late int _newCardLimit;
@@ -99,8 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _checkNotifPermission();
   }
 
-  /// Detects the case where reminders are enabled in-app but the OS has
-  /// notifications blocked (so scheduled reminders are silently dropped).
+  /// Reminders can be on in the app while the system blocks notifications.
   Future<void> _checkNotifPermission() async {
     if (!_notifs.isSupported || !_notifsEnabled) return;
     final ok = await _notifs.hasPermission();
@@ -109,8 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  /// Shown when permission was permanently denied or revoked: explains the
-  /// situation and offers to open the system app-settings screen.
+  /// Shown when the permission was permanently denied or revoked.
   Future<void> _showNotifBlockedDialog() async {
     final l10n = AppLocalizations.of(context);
     final open = await showDialog<bool>(
@@ -166,7 +164,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _algorithm = algorithm);
   }
 
-  /// Lists every effects level by name with what it adds.
   void _showEffectsInfo(AppLocalizations l10n) {
     showDialog<void>(
       context: context,
@@ -237,7 +234,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// The SM-2 knobs, apart from the maximum interval slider in the tile.
+  /// The maximum interval slider is in the tile itself.
   List<Widget> _sm2Sliders(AppLocalizations l10n) => [
       SettingsSliderRow(
         key: ValueKey('hardStart_${_srs.hardStartMinutes}'),
@@ -426,10 +423,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.settingsTitle)),
-      // Not a lazy ListView: on Windows, children being built and disposed
-      // while scrolling trips the accessibility bridge ("Failed to update
-      // ui::AXTree ... Nodes left pending"). The page is short enough to
-      // build in one go.
+      // Not a lazy ListView: on Windows, building children while scrolling
+      // trips the accessibility bridge ("Failed to update ui::AXTree").
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Center(
@@ -438,7 +433,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // ── Language ──────────────────────────────────────────
                 DropdownButtonFormField<String?>(
                   initialValue: _settings.languageCode,
                   decoration: InputDecoration(
@@ -467,7 +461,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Theme ─────────────────────────────────────────────
                 DropdownButtonFormField<ThemeMode>(
                   initialValue: _settings.themeMode,
                   decoration: InputDecoration(
@@ -496,7 +489,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Default quiz language ─────────────────────────────
                 DropdownMenu<String>(
                   controller: _defaultLangController,
                   focusNode: _defaultLangFocusNode,
@@ -528,7 +520,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                // ── Sync ─────────────────────────────────────────────
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.sync_rounded),
@@ -541,7 +532,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Content Library ───────────────────────────────────
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.perm_media_outlined),
@@ -558,7 +548,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(),
                 const SizedBox(height: 8),
 
-                // ── Dev: wipe all content ────────────────────────────
                 if (kDebugMode) ...[
                   const SizedBox(height: 8),
                   ElevatedButton.icon(
@@ -575,7 +564,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Divider(),
                 ],
 
-                // ── Typo tolerance ───────────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -600,10 +588,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Quick review ─────────────────────────────────────
-                // Deliberately outside the SRS Algorithm ExpansionTile below:
-                // that tile is collapsed by default and full of ease-factor knobs,
-                // while this is a setting users are meant to find and change.
+                // Outside the collapsed SRS tile, so it is easy to find.
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -612,7 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: SettingsSliderRow(
                       key: ValueKey('batch_$_batchSize'),
                       label: l10n.settingsQuickReviewSize,
-                      // The rightmost stop (55) is "Unlimited", stored as 0.
+                      // The last stop (55) is "Unlimited", stored as 0.
                       initialValue: (_batchSize == 0 ? 55 : _batchSize).toDouble(),
                       min: 5,
                       max: 55,
@@ -629,7 +614,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── New-question limit ───────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -644,8 +628,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onChanged: (v) async {
                             setState(() => _newCardLimitEnabled = v);
                             await _settings.setNewCardLimitEnabled(v);
-                            // Off releases the whole queue; on starts queueing
-                            // only for cards enrolled from now on.
+                            // Off releases the whole queue; on only affects
+                            // later enrollments.
                             await SrsService().releaseNewCards();
                           },
                         ),
@@ -670,7 +654,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Leech threshold ──────────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -679,7 +662,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: SettingsSliderRow(
                       key: ValueKey('leech_$_leechThreshold'),
                       label: l10n.settingsLeechThreshold,
-                      // The leftmost stop (0) turns leech detection off.
+                      // 0 turns leech detection off.
                       initialValue: _leechThreshold.toDouble(),
                       min: 0,
                       max: 20,
@@ -696,7 +679,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Map background ───────────────────────────────────
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
@@ -710,7 +692,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // ── Map borders in SRS ───────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -776,7 +757,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Effects ──────────────────────────────────────────
                 DropdownButtonFormField<EffectsLevel>(
                   initialValue: _effectsLevel,
                   decoration: InputDecoration(
@@ -805,7 +785,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Session progress indicator ────────────────────────
                 DropdownButtonFormField<SessionProgressStyle>(
                   initialValue: _progressStyle,
                   decoration: InputDecoration(
@@ -835,7 +814,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // ── Streak ───────────────────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -1013,7 +991,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── SRS Algorithm ────────────────────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
@@ -1054,14 +1031,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
 
-                // ── Backups and review history ───────────────────────
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   clipBehavior: Clip.hardEdge,
                   child: const SrsDataCard(),
                 ),
 
-                // ── Reset SRS ────────────────────────────────────────
                 ElevatedButton.icon(
                   icon: const Icon(Icons.restart_alt),
                   label: Text(l10n.settingsResetSrs),
@@ -1099,7 +1074,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
 
-                // ── Version ──────────────────────────────────────────
                 if (_version != null) ...[
                   const SizedBox(height: 24),
                   Text(

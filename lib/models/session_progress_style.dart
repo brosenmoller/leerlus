@@ -1,2 +1,2 @@
-/// How progress through a quiz or SRS session is shown in the session AppBar.
+/// Progress indicator in the session app bar.
 enum SessionProgressStyle { bar, number, none }

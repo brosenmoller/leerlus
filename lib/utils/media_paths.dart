@@ -2,26 +2,18 @@ import 'dart:convert';
 
 import 'package:path/path.dart' as p;
 
-/// Reducing every media reference on a question to a bare filename.
-///
-/// Two callers need the identical transformation and must not drift apart:
-/// [SyncService] normalizes before putting a question on the wire (an absolute
-/// path is meaningless on the receiving device), and the one-time content-folder
-/// migration normalizes what is already in the database. Both are `p.basename`
-/// applied to the same awkward set of places.
-///
-/// Optionally collects the filenames it produces into [collect], which sync uses
-/// to build the list of files it must transfer.
+/// Reduces every media reference of a question to a bare filename. Shared by
+/// sync and the content-folder migration. [collect] gathers the filenames,
+/// which sync uses as its transfer list.
 
-/// The keys of a flashcard config holding a single media path.
+/// Flashcard config keys holding one path.
 const flashcardMediaKeys = ['frontImagePath', 'backImagePath'];
 
-/// The keys of a flashcard config holding a list of media paths (a side's
-/// random variants; the first item also sits under the single key).
+/// Flashcard config keys holding a list of paths. The first is also under the
+/// single key.
 const flashcardMediaListKeys = ['frontMediaVariants', 'backMediaVariants'];
 
-/// Every media path a flashcard config refers to, from both sides and their
-/// variant lists, without duplicates. Empty for a config that is not a map.
+/// Without duplicates. Empty when [config] is not a map.
 Set<String> flashcardConfigMediaPaths(Object? config) {
   final paths = <String>{};
   if (config is! Map) return paths;
@@ -39,8 +31,7 @@ Set<String> flashcardConfigMediaPaths(Object? config) {
   return paths;
 }
 
-/// Applies [transform] to every media path of a flashcard config (both sides
-/// and their variant lists) and returns the new config.
+/// Applies [transform] to every media path of a flashcard config.
 Map<String, dynamic> mapFlashcardMediaPaths(
   Map<String, dynamic> config,
   String? Function(String path) transform,
@@ -61,7 +52,7 @@ Map<String, dynamic> mapFlashcardMediaPaths(
   return result;
 }
 
-/// Flashcard front/back media live inside `answerConfig`, not in a column.
+/// Flashcard media live in `answerConfig`, not in a column.
 Map<String, dynamic> basenameConfigImagePaths(
   Map<String, dynamic> config,
   String answerType, {
@@ -75,12 +66,8 @@ Map<String, dynamic> basenameConfigImagePaths(
   });
 }
 
-/// The `perImage` map in `occlusionConfig` is keyed **by image path**, which is
-/// why a migration modelled on the column list alone would silently detach every
-/// occlusion from its image.
-///
-/// Flashcard occlusion is keyed `'front'`/`'back'` rather than by path, so those
-/// keys are left exactly as they are.
+/// `perImage` is keyed by image path, so its keys need rewriting too. Flashcard
+/// keys ('front', 'back') stay as they are.
 Map<String, dynamic>? basenameOcclusionConfig(
   Object? occlusionConfigRaw,
   String answerType, {
@@ -107,7 +94,7 @@ Map<String, dynamic>? basenameOcclusionConfig(
   return {'v': 2, 'perImage': normalized};
 }
 
-/// The `imagePathVariants` JSON array, reduced to filenames.
+/// Takes the `imagePathVariants` JSON.
 List<String>? basenameVariants(String? variantsJson, {Set<String>? collect}) {
   if (variantsJson == null) return null;
   try {

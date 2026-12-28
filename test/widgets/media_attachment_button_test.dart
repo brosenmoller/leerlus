@@ -5,7 +5,7 @@ import 'package:leerlus/widgets/media_attachment_button.dart';
 import 'package:leerlus/widgets/media_preview.dart';
 
 void main() {
-  // Absolute, so no content folder is needed; the files need not exist.
+  // Absolute, so no content folder is needed. The files need not exist.
   const paths = ['/nowhere/first.png', '/nowhere/second.png'];
 
   Future<void> previewAndClose(WidgetTester tester, Size size) async {
@@ -33,7 +33,7 @@ void main() {
     await tester.tap(find.text('Manage attachments (2)'));
     await tester.pumpAndSettle();
 
-    // Twice: the list has to keep working after the first return.
+    // Twice, since the list must keep working after the first return.
     for (final name in ['first.png', 'second.png']) {
       await tester.tap(find.text(name));
       await tester.pumpAndSettle();

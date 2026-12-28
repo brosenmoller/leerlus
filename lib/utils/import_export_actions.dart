@@ -16,7 +16,6 @@ import 'package:leerlus/services/lus_archive_service.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:leerlus/utils/lus_export_flow.dart';
 
-/// The file formats content can be exported to.
 enum ExportFormat {
   lus('lus'),
   anki('apkg');
@@ -28,9 +27,8 @@ enum ExportFormat {
 const ankiPackageExtensions = ['apkg', 'colpkg'];
 const ankiTextExtensions = ['txt', 'csv', 'tsv'];
 
-/// Picks one or more files with one of [extensions]. Android's picker cannot
-/// filter on extensions it has no MIME type for (`.apkg`, `.lus` on some
-/// devices) and throws, so it falls back to any file and filters here.
+/// Android's picker throws on extensions without a MIME type (`.apkg`,
+/// sometimes `.lus`), so it falls back to any file and filters here.
 Future<List<String>?> pickImportFiles(List<String> extensions) async {
   FilePickerResult? result;
   try {
@@ -52,7 +50,6 @@ Future<List<String>?> pickImportFiles(List<String> extensions) async {
       .toList();
 }
 
-/// Imports `.lus` packs.
 Future<void> importLusFiles(BuildContext context, AppDatabase db) =>
     runLusImport(
       context,
@@ -61,8 +58,7 @@ Future<void> importLusFiles(BuildContext context, AppDatabase db) =>
           updateExisting: options.updateExisting),
     );
 
-/// Imports Anki packages (`.apkg` decks and `.colpkg` collections; both are
-/// merged into the library, nothing is replaced).
+/// `.colpkg` collections are merged too; nothing is replaced.
 Future<void> importAnkiFiles(BuildContext context, AppDatabase db) async {
   final tempDir = (await getTemporaryDirectory()).path;
   if (!context.mounted) return;
@@ -78,7 +74,6 @@ Future<void> importAnkiFiles(BuildContext context, AppDatabase db) async {
   );
 }
 
-/// Imports text files in Anki's text format.
 Future<void> importAnkiTextFiles(BuildContext context, AppDatabase db) {
   final fallbackTitle = AppLocalizations.of(context).flashcardFallbackTitle;
   return runLusImport(
@@ -93,9 +88,7 @@ Future<void> importAnkiTextFiles(BuildContext context, AppDatabase db) {
   );
 }
 
-/// Exports content to an Anki `.apkg`. [loadContent] returns the content map
-/// (`AppDatabase.export*ToJsonMap`). Questions Anki has no counterpart for
-/// are listed first, and the user can still back out.
+/// Lists questions without an Anki counterpart first, so the user can back out.
 Future<void> exportToAnki(
   BuildContext context, {
   required Future<Map<String, dynamic>> Function() loadContent,
@@ -127,9 +120,8 @@ Future<void> exportToAnki(
   );
 }
 
-// The work sent to a background isolate is built here, in functions of their
-// own: a closure carries its whole enclosing scope along, and the callers'
-// scopes hold a BuildContext and the database, which cannot cross isolates.
+// Isolate work is built in top-level functions: a closure in the callers would
+// capture a BuildContext and the database, which cannot cross isolates.
 
 Map<String, dynamic> Function() _ankiPackageWork(Uint8List bytes,
         String tempDir, String mediaDir, String fallbackTitle) =>
@@ -153,8 +145,7 @@ Uint8List Function() _apkgWork(List<AnkiExportNote> notes,
         Map<String, Uint8List> media, String tempDir) =>
     () => buildApkg(notes, media, tempDir);
 
-/// Lists what an Anki export leaves out. Returns true to export the rest;
-/// with nothing left to export it only informs.
+/// Returns true to export the rest. With nothing left it only informs.
 Future<bool?> _confirmAnkiSkips(BuildContext context, AnkiExportPlan plan) {
   final l10n = AppLocalizations.of(context);
   final lines = [

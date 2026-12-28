@@ -1,14 +1,9 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
-/// Wraps a title widget and smoothly animates its left padding from
-/// [expandedLeft] (when the [FlexibleSpaceBar] is fully expanded) to
-/// [collapsedLeft] (when fully collapsed). Use this instead of a fixed
-/// [FlexibleSpaceBar.titlePadding] left value so the title clears the
-/// leading back-button only when the bar is actually collapsed.
-///
-/// Set [FlexibleSpaceBar.titlePadding] left to 0 and let this widget
-/// own the horizontal start offset.
+/// Moves a title from [expandedLeft] to [collapsedLeft] as its
+/// [FlexibleSpaceBar] collapses, so it clears the back button. Set the left
+/// [FlexibleSpaceBar.titlePadding] to 0.
 class CollapsibleAppBarTitle extends StatelessWidget {
   final Widget child;
   final double expandedLeft;

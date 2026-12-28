@@ -7,11 +7,8 @@ class Folders extends Table {
   TextColumn get title => text()();
   TextColumn get imagePath => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-  // Bumped on every local edit/move; used by sync for last-write-wins.
-  // clientDefault (not withDefault): drift supplies the value from Dart on
-  // every insert, so the column needs no SQL expression default. SQLite's
-  // ALTER TABLE ADD COLUMN forbids expression defaults, so this is required to
-  // let the v10 migration add the column to existing databases.
+  // Last-write-wins timestamp for sync. Uses clientDefault because ALTER TABLE
+  // ADD COLUMN forbids the expression default of withDefault.
   DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
   @override
   Set<Column> get primaryKey => {id};
@@ -20,24 +17,18 @@ class Folders extends Table {
 @DataClassName('Quiz')
 class Quizzes extends Table {
   TextColumn get id => text()();
-  // Nullable: quizzes can be at the root (no folder)
+  // Null = at the root.
   TextColumn get folderId => text().nullable()();
   TextColumn get title => text()();
   TextColumn get imagePath => text().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
-  // Optional BCP-47 language tag for the quiz content (e.g. 'en', 'nl', 'de').
-  // Null means the quiz is language-neutral / applicable to all languages.
+  // Language tag of the content (e.g. 'en'). Null = language-neutral.
   TextColumn get languageCode => text().nullable()();
-  // Whether typed answers in this quiz may be off by the typo tolerance set in
-  // Settings. Off for quizzes that need exact answers (script practice). A
-  // constant default, so the v12 migration can add it with ALTER TABLE.
+  // Off for quizzes that need exact answers. The default is constant, so a
+  // migration can add the column with ALTER TABLE.
   BoolColumn get typoTolerance =>
       boolean().withDefault(const Constant(true))();
-  // Bumped on every local edit/move; used by sync for last-write-wins.
-  // clientDefault (not withDefault): drift supplies the value from Dart on
-  // every insert, so the column needs no SQL expression default. SQLite's
-  // ALTER TABLE ADD COLUMN forbids expression defaults, so this is required to
-  // let the v10 migration add the column to existing databases.
+  // See [Folders.updatedAt].
   DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
   @override
   Set<Column> get primaryKey => {id};
@@ -46,30 +37,25 @@ class Quizzes extends Table {
 class Questions extends Table {
   TextColumn get id => text()();
   TextColumn get questionText => text()();
-  // Store variants as JSON string: '["Variant A", "Variant B"]'
+  // JSON list of strings
   TextColumn get questionVariants => text().nullable()();
-  TextColumn get answerType => text()(); // 'multipleChoice' | 'typed' | 'imageClick' | 'flashcard'
-  // Store the full config as a JSON blob — flexible for all answer types
+  TextColumn get answerType => text()(); // an AnswerType name
+  // JSON, shaped by the answer type's config class
   TextColumn get answerConfig => text()();
   TextColumn get explanation => text().nullable()();
   TextColumn get imagePath => text().nullable()();
-  // JSON array of image paths — one is picked at random each time the question
-  // is displayed. Null means fall back to the legacy single imagePath.
+  // JSON list of filenames, one picked at random per showing. Null = use
+  // imagePath.
   TextColumn get imagePathVariants => text().nullable()();
-  // JSON blob storing OcclusionData (hidden areas + highlight shapes).
-  // Null means no occlusion configured for this question.
+  // OcclusionData as JSON. Null = none.
   TextColumn get occlusionConfig => text().nullable()();
-  // Bumped on every local edit; used by sync for last-write-wins.
-  // clientDefault (not withDefault): drift supplies the value from Dart on
-  // every insert, so the column needs no SQL expression default. SQLite's
-  // ALTER TABLE ADD COLUMN forbids expression defaults, so this is required to
-  // let the .v10 migration add the column to existing databases
+  // See [Folders.updatedAt].
   DateTimeColumn get updatedAt => dateTime().clientDefault(() => DateTime.now())();
   @override
   Set<Column> get primaryKey => {id};
 }
 
-// Junction table — a question can belong to multiple quizzes
+// A question can belong to several quizzes.
 class QuizQuestions extends Table {
   TextColumn get quizId => text().references(Quizzes, #id)();
   TextColumn get questionId => text().references(Questions, #id)();
@@ -79,11 +65,9 @@ class QuizQuestions extends Table {
   Set<Column> get primaryKey => {quizId, questionId};
 }
 
-// Records a content deletion so it can propagate during sync instead of the
-// item resurrecting from a peer that still has it. entityType is one of
-// 'folder' | 'quiz' | 'question'. A tombstone only wins over a peer's live
-// copy when its deletedAt is strictly newer than that copy's updatedAt.
-// Favorites are tombstoned separately in Hive (FavoritesService).
+// A recorded deletion, so it propagates in a sync. Wins only when deletedAt is
+// strictly newer than the peer's updatedAt. entityType is 'folder', 'quiz' or
+// 'question'; favorites have their own tombstones in Hive.
 class Tombstones extends Table {
   TextColumn get entityId => text()();
   TextColumn get entityType => text()();

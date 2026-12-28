@@ -6,13 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/models/map_data.dart';
 
-/// `.lmap` parsing and the tap hit test of mapRegion questions.
-///
 /// The test map is a 100x100 grid with:
-///  - `big`: the square 0..60 x 0..60 with a hole 20..40 (an enclave),
-///  - `enclave`: the square 20..40 filling that hole,
-///  - `tiny`: a 1x1 island at 80..81,
-/// and a context ring (grey land) at 90..100.
+/// - `big`: the square 0..60 x 0..60 with a hole 20..40 (an enclave)
+/// - `enclave`: the square 20..40 filling that hole
+/// - `tiny`: a 1x1 island at 80..81
+/// - a context ring (grey land) at 90..100
 List<int> _lmapBytes({int version = 1}) {
   final doc = {
     'v': version,
@@ -162,9 +160,9 @@ void main() {
   });
 
   group('layers', () {
-    // One country map for two quizzes: `states` (the two halves 0..50 and
-    // 50..100 of the land 0..100 x 0..50) and `cities` (two small squares
-    // on that land, which is also the context).
+    // Two layers: `states` (the halves 0..50 and 50..100 of the land 0..100 x
+    // 0..50) and `cities` (two small squares on that land, which is also the
+    // context).
     late MapData shared;
 
     setUp(() {

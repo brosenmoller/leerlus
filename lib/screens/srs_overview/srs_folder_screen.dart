@@ -15,9 +15,7 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// Shows the SRS contents of a single folder: its subfolders (as tappable
-/// cards that drill in further) and its quizzes. A back button returns to the
-/// parent level.
+/// The subfolders and quizzes of one folder.
 class SrsFolderScreen extends StatefulWidget {
   final String folderId;
 
@@ -125,8 +123,7 @@ class _SrsFolderScreenState extends State<SrsFolderScreen> {
 
   void _start(BuildContext context, List<QuestionData> questions, String title,
       {bool quick = false}) {
-    // takeMostOverdue returns everything for a limit of 0, so this stays
-    // correct even if a quick call arrives while quick review is off.
+    // takeMostOverdue returns everything for a limit of 0 (quick review off).
     final batch = quick
         ? srsService.takeMostOverdue(questions, SettingsService().srsBatchSize)
         : questions;

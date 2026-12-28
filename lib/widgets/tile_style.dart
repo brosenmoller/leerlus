@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Accent colors for folder and quiz tiles. Tiles without a cover image use a
-/// neutral surface, so these only show up as an icon and the fill of
-/// an active toggle. Mid-tone so they read on light and dark surfaces alike.
+/// Accent colors of folder and quiz tiles, mid-tone to suit both themes.
 const kTileAccents = [
   Color(0xFF5C6BC0), // indigo
   Color(0xFF26A69A), // teal
@@ -14,9 +12,8 @@ const kTileAccents = [
   Color(0xFF5B8DB8), // steel
 ];
 
-/// Picks a stable accent for [title]. A polynomial hash rather than a plain
-/// sum of code units, so anagrams and near-identical titles spread out.
-/// Quizzes pass an [offset] so a quiz and a folder with the same name differ.
+/// A polynomial hash, so similar titles spread out. Quizzes pass an [offset] to
+/// differ from a folder with the same name.
 Color tileAccentFor(String title, {int offset = 0}) {
   var hash = 0;
   for (final unit in title.codeUnits) {
@@ -25,26 +22,23 @@ Color tileAccentFor(String title, {int offset = 0}) {
   return kTileAccents[(hash + offset) % kTileAccents.length];
 }
 
-/// Neutral drop shadow shared by the tiles.
 BoxShadow tileShadow({required bool hovering}) => BoxShadow(
       color: Colors.black.withValues(alpha: hovering ? 0.16 : 0.08),
       blurRadius: hovering ? 14 : 8,
       offset: const Offset(0, 3),
     );
 
-/// Round toggle used on tiles (SRS, favorite, play). The state is carried by
-/// the fill, not by the icon's hue, so it stays readable on every accent and
-/// on any cover image: active is a solid chip, inactive is a faint one.
+/// Round toggle on tiles. The fill carries the state (solid = active), so it
+/// reads on any accent or cover image.
 class TileToggleChip extends StatelessWidget {
   final IconData icon;
   final bool active;
   final Color activeColor;
 
-  /// Whether the chip sits on a cover image (dark gradient) rather than the
-  /// neutral surface.
+  /// On a cover image rather than the neutral surface.
   final bool onImage;
 
-  /// Marks a partly enabled state (a folder with only some quizzes enrolled).
+  /// Partly enabled (a folder with only some quizzes enrolled).
   final bool mixed;
   final VoidCallback? onTap;
   final double size;
@@ -80,7 +74,7 @@ class TileToggleChip extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        // Widens the hit area without growing the visible chip.
+        // Widens the hit area only.
         padding: const EdgeInsets.all(3),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
@@ -115,7 +109,6 @@ class TileToggleChip extends StatelessWidget {
   }
 }
 
-/// Small pill with an optional icon, used for counts and language tags.
 class TileBadge extends StatelessWidget {
   final IconData? icon;
   final String label;

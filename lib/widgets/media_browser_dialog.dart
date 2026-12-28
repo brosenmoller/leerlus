@@ -8,11 +8,7 @@ import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/media_preview.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 
-/// Picks an already-stored attachment of one [MediaKind] from the library.
-///
-/// Generalises the old image-only browser: the extension filter comes from
-/// [extensionsFor] rather than a hardcoded list, so the same dialog serves
-/// images, audio clips and video.
+/// Picks a stored attachment of one [MediaKind].
 class MediaBrowserDialog extends StatefulWidget {
   final MediaKind kind;
 
@@ -55,9 +51,6 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
   Future<void> _load() async {
     final entries = <_MediaEntry>[];
 
-    // Everything the library can offer lives in the content folder — nothing
-    // ships bundled with the app any more. Entries carry the bare filename,
-    // which is exactly what gets stored on a question.
     final dir = contentDir;
     if (dir.existsSync()) {
       for (final file in dir.listSync().whereType<File>()) {
@@ -169,7 +162,7 @@ class _MediaBrowserDialogState extends State<MediaBrowserDialog> {
 }
 
 class _MediaEntry {
-  /// The bare filename — both what is shown and what gets stored.
+  /// Both shown and stored.
   final String name;
   final int sizeBytes;
 

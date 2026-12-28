@@ -18,7 +18,7 @@ void main() {
     Hive.init(tempDir.path);
     await SettingsService().init();
     // Absolute, so it bypasses the content folder. It never loads under fake
-    // async, which is fine: only the layout is under test.
+    // async; only the layout is tested.
     imagePath = '${tempDir.path}${Platform.pathSeparator}photo.png';
   });
 

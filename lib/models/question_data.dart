@@ -8,15 +8,12 @@ class QuestionData {
   final String id;
   final List<String> questionVariants;
   final String? imagePath;
-  /// All image paths for this question. When more than one is present, the
-  /// display widget picks one at random each time the question is shown.
-  /// For imageClick and mapRegion questions this is always empty (imagePath
-  /// is used instead: the background image, or the `.lmap` map file).
+  /// One is picked at random per showing. Empty for imageClick and mapRegion,
+  /// which use [imagePath].
   final List<String> imagePathVariants;
 
-  /// One attachment for a single showing: a random item of
-  /// [imagePathVariants], else [imagePath]. Call it once per showing (in
-  /// `initState`) and keep the result, so a rebuild never swaps the media.
+  /// A random variant, else [imagePath]. Call once per showing, so a rebuild
+  /// never swaps the media.
   String? pickMediaVariant([Random? random]) {
     if (imagePathVariants.isEmpty) return imagePath;
     if (imagePathVariants.length == 1) return imagePathVariants.first;
@@ -26,10 +23,9 @@ class QuestionData {
   final AnswerType answerType;
   final String? explanation;
 
-  /// Occlusion overlays keyed by image path (for variants) or 'front'/'back' (flashcard).
+  /// Keyed by image path, or 'front'/'back' for flashcards.
   final Map<String, OcclusionData> occlusionDataByImage;
 
-  // Type-specific data
   final MultipleChoiceConfig? multipleChoiceConfig;
   final TypedAnswerConfig? typedAnswerConfig;
   final ImageClickConfig? imageClickConfig;

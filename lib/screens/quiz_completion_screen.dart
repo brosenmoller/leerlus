@@ -14,11 +14,11 @@ class QuizCompletionScreen extends StatelessWidget {
   final String quizName;
   final int correctAnswers;
   final int totalQuestions;
-  /// Passed so the Retry button can restart the same quiz.
+  /// For the Retry button.
   final QuizData? quizData;
   final StreakEvent? streakEvent;
 
-  /// What the session achieved, for the highlights. Null shows none.
+  /// Null shows no highlights.
   final SessionSummary? summary;
 
   const QuizCompletionScreen({
@@ -82,8 +82,7 @@ class QuizCompletionScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
-                  // Counted in tenths of a percent, so the count-up keeps
-                  // the one decimal.
+                  // In tenths of a percent, so the count-up keeps one decimal.
                   CountUpText(
                     value: (percentage * 10).round(),
                     format: (n) => '${(n / 10).toStringAsFixed(1)}%',
@@ -93,8 +92,8 @@ class QuizCompletionScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   if (summary != null) SessionHighlightsCard(summary: summary!),
                   const SizedBox(height: 16),
-                  // The buttons share one narrow width rather than the
-                  // full column, which looks stretched on wide screens.
+                  // Capped, since full-width buttons look stretched on wide
+                  // screens.
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 280),

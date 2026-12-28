@@ -2,19 +2,17 @@ import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/fsrs_scheduler.dart';
 import 'package:leerlus/services/review_log_service.dart';
 
-/// The statistics screen's "Memory" card. Derived locally from the SRS data
-/// and the review log, so nothing here needs syncing of its own.
+/// Data of the "Memory" card, derived from SRS data and the review log.
 class MemoryStats {
-  /// Share of answers to review-state cards in the last 30 days that were not
-  /// Again: the retention actually achieved. Null without such answers.
+  /// Share of review answers in the last 30 days that were not Again. Null
+  /// without answers.
   final double? trueRetention;
   final int reviewCount;
 
-  /// Mean predicted recall probability of the studied, enrolled cards right
-  /// now (SM-2 cards are converted on the fly). Null without studied cards.
+  /// Mean predicted recall of studied cards. Null without studied cards.
   final double? averageRetrievability;
 
-  /// Enrolled cards due within 7 days, overdue ones included.
+  /// Includes overdue cards.
   final int dueNextWeek;
 
   const MemoryStats({

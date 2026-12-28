@@ -8,13 +8,12 @@ import 'package:http/testing.dart';
 import 'package:leerlus/models/map_data.dart';
 import 'package:leerlus/services/map_tiles.dart';
 
-/// Tile maths for the online map background, checked against the standard
-/// slippy-map formulas (OpenStreetMap wiki).
+/// Checked against the slippy-map formulas of the OpenStreetMap wiki.
 void main() {
   // watch() registers an app lifecycle listener.
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  // Mercator as `.lmap` files store it: radians, y pointing down.
+  // Radians with y down, as in `.lmap` files.
   (double, double) mercator(double lon, double lat) {
     final phi = lat * math.pi / 180;
     return (lon * math.pi / 180, -math.log(math.tan(math.pi / 4 + phi / 2)));

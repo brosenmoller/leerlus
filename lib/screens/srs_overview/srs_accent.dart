@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Fill and content color of the red spaced repetition buttons and bars.
-/// Light uses the solid error color. In dark that is a bright pastel that
-/// glares against the grey surfaces, so the muted error container is used.
+/// Colors of the red SRS buttons and bars. In dark mode the error color is a
+/// glaring pastel, so the error container is used.
 ({Color background, Color foreground}) srsAccent(ColorScheme scheme) =>
     scheme.brightness == Brightness.light
         ? (background: scheme.error, foreground: scheme.onError)

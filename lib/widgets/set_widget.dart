@@ -39,7 +39,7 @@ class _SetWidgetState extends State<SetWidget> {
   SetGrade? _grade;
   bool _submitting = false;
 
-  // The attachment shown this time, picked once from the variants.
+  // Picked once per showing.
   late final String? _mediaPath = widget.question.pickMediaVariant();
 
   @override
@@ -102,8 +102,7 @@ class _SetWidgetState extends State<SetWidget> {
     var grade = config.grade(_entered, tolerance);
     final typos = grade.typoMatches;
     if (typos.isNotEmpty) {
-      // Only ask when the typos are all that stands between the answer and
-      // correct; otherwise it is wrong either way.
+      // Asks only when typos are all that keeps the answer from being correct.
       if (grade.allCorrect) {
         _inputFocus.unfocus();
         final accepted = await confirmTypos(context, typos);
@@ -122,7 +121,7 @@ class _SetWidgetState extends State<SetWidget> {
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
-  // Key handler for the TextField: Shift+Enter adds, Enter submits (desktop only).
+  // Desktop only: Shift+Enter adds, Enter submits.
   KeyEventResult _handleInputKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter) return KeyEventResult.ignored;
@@ -178,9 +177,8 @@ class _SetWidgetState extends State<SetWidget> {
                               focusNode: _inputFocus,
                               readOnly: widget.locked,
                               onTap: collapseSelectionOnTap(_inputController),
-                              // Mobile: Enter key adds the item.
-                              // Desktop: suppress default Enter so our onKeyEvent
-                              // handler owns both Shift+Enter (add) and Enter (submit).
+                              // Desktop suppresses the default Enter, which
+                              // onKeyEvent handles.
                               textInputAction: _isMobile
                                   ? TextInputAction.done
                                   : TextInputAction.none,
@@ -231,8 +229,8 @@ class _SetWidgetState extends State<SetWidget> {
                             size: 16,
                             color: dark ? hue.shade300 : hue.shade700,
                           ),
-                          // A typo accepted as correct still shows the
-                          // right spelling.
+                          // A typo accepted as correct still shows the right
+                          // spelling.
                           label: Text(typo == null
                               ? e.value
                               : '${e.value} → ${grade.matchAt(e.key)}'),

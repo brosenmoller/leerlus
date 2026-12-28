@@ -15,11 +15,9 @@ import 'package:leerlus/widgets/app_image.dart';
 import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// Shows the contents (subfolders + quizzes) of a folder, or the root if
-/// [folder] is null. Navigating into a subfolder pushes another instance.
+/// Contents of [folder], or of the root when it is null.
 class ManageFolderScreen extends StatefulWidget {
   final AppDatabase db;
-  /// null = root level
   final Folder? folder;
 
   const ManageFolderScreen({super.key, required this.db, this.folder});
@@ -35,7 +33,7 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
   final _searchController = TextEditingController();
   final _searchFocusNode = FocusNode();
   final _selection = ContentSelection();
-  /// Feeds the breadcrumbs; held so a rebuild doesn't resubscribe.
+  /// Held so a rebuild does not resubscribe.
   late final Stream<List<Folder>> _allFolders = db.watchAllFolders();
   bool _searching = false;
   String _query = '';
@@ -56,8 +54,7 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
 
   void _onSelectionChanged() => setState(() {});
 
-  /// Ctrl+F and the search action. Pressing it again with the bar already open
-  /// puts the caret back in the field instead of doing nothing.
+  /// Focuses the field again when the search bar is already open.
   void _startSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -94,12 +91,9 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
     final busy = _searching || selecting;
     return ScreenShortcuts(
       onSearch: selecting ? null : _startSearch,
-      // The create shortcuts mirror the FABs, which are hidden while searching
-      // or selecting.
+      // Mirrors the FABs, which are hidden while searching or selecting.
       onNew: busy ? null : _newQuiz,
       onNewFolder: busy ? null : _newFolder,
-      // Escape / back closes the search bar or leaves selection mode before
-      // leaving the screen.
       onEscape: _searching
           ? _stopSearch
           : selecting
@@ -186,8 +180,6 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
                 ),
               ],
             ),
-      // Results are scoped to this folder's subtree, so searching inside a
-      // folder stays about that folder instead of the whole app.
       body: _searching
           ? ContentSearchView(
               db: db,
@@ -199,13 +191,13 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
     );
   }
 
-  /// Wide screens only. Watches all folders so a rename shows up at once.
+  /// Watches all folders, so a rename shows up at once.
   Widget _buildBreadcrumbs(AppLocalizations l10n) {
     return StreamBuilder<List<Folder>>(
       stream: _allFolders,
       builder: (context, snap) {
         final byId = {for (final f in snap.data ?? const <Folder>[]) f.id: f};
-        // Until the stream delivers, show at least the folder itself.
+        // The stream may not have delivered yet.
         if (folder != null) byId.putIfAbsent(folder!.id, () => folder!);
         final path = ancestorPath(
           folder?.id,
@@ -229,8 +221,7 @@ class _ManageFolderScreenState extends State<ManageFolderScreen> {
   }
 }
 
-/// Exported so ManageContentScreen can embed the root-level view directly.
-/// Pass [selection] to support selection mode (long-press a row to start).
+/// Also embedded by ManageContentScreen. [selection] enables selection mode.
 class FolderContentsBody extends StatelessWidget {
   final AppDatabase db;
   final Folder? folder;
@@ -317,10 +308,8 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ── Tiles ──────────────────────────────────────────────────────────────────────
-
-/// The row layout folders and quizzes share. In selection mode the leading
-/// image becomes a checkbox, the trailing actions disappear and a tap toggles.
+/// Row of a folder or quiz. In selection mode the image becomes a checkbox and
+/// a tap toggles.
 class _ContentTile extends StatelessWidget {
   final String title;
   final String? imagePath;
@@ -387,7 +376,6 @@ class _ContentTile extends StatelessWidget {
               ],
             ),
       onTap: selecting ? onToggle : onOpen,
-      // Long-press starts selection with this row, like the questions list.
       onLongPress: selection == null || selecting ? null : onToggle,
     );
   }
@@ -437,7 +425,6 @@ class _FolderTile extends StatelessWidget {
           builder: (_) => EditFolderScreen(db: db, existing: f),
         ),
       ),
-      // The same actions as the selection bar, applied to just this folder.
       menuItems: (_) => [
         _menuItem(
           Icons.drive_file_move_outlined,

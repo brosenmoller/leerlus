@@ -17,20 +17,20 @@ import 'package:leerlus/utils/question_scramble.dart';
 import 'package:leerlus/widgets/effects/session_effects_layer.dart';
 import 'package:leerlus/widgets/session_highlights_card.dart';
 
-/// One undoable step of a session: an answer ([answer] set) or a suspend.
+/// An answer ([answer] set) or a suspend.
 class _UndoStep {
-  /// The card's position in the session, where undo goes back to.
+  /// Position in the session to return to.
   final int index;
   final String questionId;
   final SrsUndo? answer;
 
-  /// Whether the answer raised the session's correct count.
+  /// Whether the answer raised the correct count.
   final bool countedCorrect;
 
-  /// Whether the answer put the card in the lapse carry-over set.
+  /// Whether the answer added the card to [_SrsSessionScreenState._againIds].
   final bool addedAgain;
 
-  /// The session's combo and counts before this step.
+  /// A copy from before this step.
   final SessionTracker tracker;
 
   const _UndoStep({
@@ -47,9 +47,8 @@ class SrsSessionScreen extends StatefulWidget {
   final List<QuestionData> questions;
   final String sessionTitle;
 
-  /// The full due set [questions] was drawn from, so the completion screen can
-  /// offer another batch from the same scope after a capped quick session.
-  /// Null means [questions] was already the whole scope.
+  /// The due set [questions] was drawn from, used to offer another batch. Null
+  /// means [questions] is the whole scope.
   final List<QuestionData>? scopePool;
 
   const SrsSessionScreen({
@@ -70,56 +69,42 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   int currentIndex = 0;
   int correctAnswers = 0;
 
-  /// Combo, answer times and card transitions, for the effects and the end
-  /// screen's highlights.
   late final SessionTracker _tracker;
   final _effectsKey = GlobalKey<SessionEffectsLayerState>();
 
-  /// How long the current question took, from its reveal.
+  /// From showing the question to its answer.
   Duration? _answerTime;
 
-  /// Questions answered "Again" this session. They are force-carried into the
-  /// continue pool: a lapsed card is only due again after a short relearn step
-  /// (1 to 10 minutes), so when the session ends quickly `getDueQuestions`
-  /// would otherwise leave it out. SM-2 only: FSRS's relearning steps are part
-  /// of its model, so under FSRS a lapse comes back when its step is due.
+  /// Answered Again this session. Carried into the continue pool, since a
+  /// lapsed card is not due again for some minutes. SM-2 only: under FSRS a
+  /// lapse comes back when its relearning step is due.
   final Set<String> _againIds = {};
 
-  /// Questions skipped this session (an external quiz this platform cannot
-  /// open). Left ungraded and still due, but not offered again right away.
+  /// Skipped this session: still due, but not offered again right away.
   final Set<String> _skippedIds = {};
 
-  /// The index of the question whose answer is being handled. Grading awaits
-  /// Hive writes before advancing, so a quick double tap (or a second key
-  /// press) on a grade or continue button would otherwise grade the same
-  /// question twice: two quality counts, two review log entries and a
-  /// schedule computed from an already updated card.
+  /// Index of the question being handled. Grading awaits Hive writes before
+  /// advancing, so a double tap would otherwise grade the question twice.
   int _handledIndex = -1;
 
-  /// Claims the current question for one answer. False if it already has one,
-  /// or while an undo is running.
+  /// False when the question is already handled or an undo is running.
   bool _claimAnswer() {
     if (_busy || _handledIndex == currentIndex) return false;
     _handledIndex = currentIndex;
     return true;
   }
 
-  /// Answers and suspends of this session, newest last, for undo. Skips are
-  /// not steps: undo passes over them and they are offered again. An external
-  /// quiz score cannot be undone, so it clears the stack.
+  /// Newest last. Skips are not steps, and an external score clears the stack.
   final List<_UndoStep> _undoStack = [];
 
-  /// True while an answer, a suspend or an undo writes to Hive, so the two
-  /// can never interleave.
+  /// Keeps an answer, suspend and undo from interleaving their Hive writes.
   bool _busy = false;
 
-  /// True once the last card is done. Wrapping up can take seconds (Android
-  /// reschedules the daily reminders one by one), and until the end screen
-  /// opens the finished card must not stay up looking answerable.
+  /// Wrapping up can take seconds (Android reschedules the reminders one by
+  /// one), during which the finished card must not look answerable.
   bool _finishing = false;
 
-  /// Takes back the newest step: the card returns to its earlier state and is
-  /// shown again, unanswered.
+  /// Restores the newest step's card and shows it again, unanswered.
   Future<void> _undo() async {
     if (_busy || _finishing || _undoStack.isEmpty) return;
     _busy = true;
@@ -134,8 +119,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       if (step.countedCorrect) correctAnswers--;
       _tracker.restore(step.tracker);
       if (step.addedAgain) _againIds.remove(step.questionId);
-      // Cards skipped after this one come round again, so they are no longer
-      // skipped.
+      // Cards skipped after this one come round again.
       for (var i = step.index; i < _questions.length; i++) {
         _skippedIds.remove(_questions[i].id);
       }
@@ -154,14 +138,11 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
-  /// Bumped when the current question is edited, so its display screen is
-  /// rebuilt fresh (unanswered) with the saved version.
+  /// Part of the display's key, so an edited question is shown again fresh.
   int _editRevision = 0;
 
-  /// Opens the current question in the editor. After a save it is shown
-  /// again, updated and unanswered; closing the editor changes nothing. Any
-  /// grade is still applied once, but an answer given before the edit has
-  /// already counted in the daily statistics, so answering again counts twice.
+  /// After a save the question is shown again, unanswered. An answer given
+  /// before the edit stays in the statistics, but only one grade is applied.
   Future<void> _editCurrent() async {
     final index = currentIndex;
     final updated =
@@ -192,21 +173,18 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    // Move on before showing the message, so a problem there can never leave
-    // the session stuck on a card that is already handled.
+    // Advances first, so a failing snackbar cannot leave the session stuck.
     _nextQuestion(false, skipped: true);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
-      // A snackbar with an action persists by default; the app-bar undo
-      // covers the suspend after it times out.
+      // A snackbar with an action persists by default.
       persist: false,
       content: Text(l10n.srsCardSuspended),
       action: SnackBarAction(
         label: l10n.undo,
         onPressed: () {
-          // Still in the session with this suspend the newest step: a full
-          // undo, which also brings the card back. Otherwise (the session
-          // ended) just unsuspend it.
+          // A full undo while the suspend is the newest step of a running
+          // session, otherwise just an unsuspend.
           if (mounted &&
               !_finishing &&
               _undoStack.isNotEmpty &&
@@ -223,11 +201,9 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   @override
   void initState() {
     super.initState();
-    // A map's zoom carries over within this session only.
+    // A map's zoom carries over within one session only.
     MapCache().forgetView();
-    // Present the questions in a random order each session, while keeping
-    // chained flashcards (one card's answer being the next card's prompt)
-    // from landing back-to-back.
+    // Random order that keeps chained flashcards apart.
     _questions = scrambleQuestions(widget.questions);
     _tracker = SessionTracker(total: _questions.length);
   }
@@ -248,10 +224,8 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       final summary = await finishSessionSummary(_tracker);
       if (!mounted) return;
 
-      // Lapses first, then whatever else in this scope is still due. Ordering
-      // here is only for the pool — takeMostOverdue re-sorts by nextReview.
-      // Read back through the cache so a card edited this session continues
-      // in its saved form, not the copy this session was started with.
+      // Lapses first, then whatever is still due. Read back through the cache,
+      // so edited cards continue in their saved form.
       final pool = [
         for (final q in widget.scopePool ?? widget.questions)
           QuestionService().getQuestion(q.id) ?? q,
@@ -309,7 +283,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       combo: _tracker.combo,
       onRevealed: (correct, elapsed) {
         _answerTime = elapsed;
-        // The suspend snackbar would cover the continue button.
+        // The snackbar would cover the continue button.
         _hideSnackBar();
         final feedback = _tracker.preview(correct);
         _effectsKey.currentState?.celebrate(feedback);
@@ -346,14 +320,14 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
             ));
           } else {
             _tracker.record(wasCorrect, time: _answerTime);
-            // Nothing was scheduled, so there is nothing to take back, and
-            // jumping back past it would count it twice.
+            // Nothing was scheduled, and going back past this answer would
+            // count it twice.
             _undoStack.clear();
           }
         } finally {
           _busy = false;
         }
-        // A newer answer replaces the suspend its snackbar would undo.
+        // A newer answer replaces the suspend this snackbar would undo.
         _hideSnackBar();
         _nextQuestion(wasCorrect);
       },
@@ -365,7 +339,7 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
               question, correct, total);
           await StatisticsService().recordSrsQuality(quality);
           _tracker.record(quality != SrsQuality.again, time: _answerTime);
-          // A round score is not undoable; going back past it would score it
+          // A score cannot be undone, and going back past it would record it
           // twice.
           _undoStack.clear();
           _nextQuestion(quality != SrsQuality.again);

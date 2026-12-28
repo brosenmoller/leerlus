@@ -9,15 +9,14 @@ import 'package:leerlus/utils/import_export_actions.dart';
 import 'package:leerlus/utils/lus_export_flow.dart';
 import 'package:leerlus/utils/progress_dialog.dart';
 
-/// Selection state for the folders + quizzes list of one folder view. Owned by
-/// the screen (its app bar changes), read and toggled by [FolderContentsBody].
+/// Selection state of one folder view. Owned by the screen, toggled by
+/// [FolderContentsBody].
 class ContentSelection extends ChangeNotifier {
   bool _active = false;
   final Set<String> folderIds = {};
   final Set<String> quizIds = {};
 
-  /// What the list is currently showing, recorded on every build so "select
-  /// all" knows what "all" is.
+  /// The rows on screen, for "select all".
   Set<String> _visibleFolderIds = const {};
   Set<String> _visibleQuizIds = const {};
 
@@ -43,12 +42,12 @@ class ContentSelection extends ChangeNotifier {
   void _toggle(Set<String> ids, String id) {
     _active = true;
     if (!ids.remove(id)) ids.add(id);
-    // Deselecting the last item leaves selection mode, like the questions list.
+    // Deselecting the last item leaves selection mode.
     if (isEmpty) _active = false;
     notifyListeners();
   }
 
-  /// Selects everything visible, or clears it when it already is.
+  /// Clears the selection when everything is already selected.
   void toggleAll() {
     final allSelected = _visibleFolderIds.every(folderIds.contains) &&
         _visibleQuizIds.every(quizIds.contains);
@@ -62,8 +61,7 @@ class ContentSelection extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Called from build with the rows on screen. Drops selected ids that are
-  /// gone (deleted or moved away) without notifying, since it runs mid-build.
+  /// Called during build, so it drops missing ids without notifying.
   void updateVisible(Set<String> folders, Set<String> quizzes) {
     _visibleFolderIds = folders;
     _visibleQuizIds = quizzes;
@@ -72,8 +70,6 @@ class ContentSelection extends ChangeNotifier {
   }
 }
 
-/// The app bar shown while [selection] is active: close, count, select all,
-/// then the bulk actions.
 AppBar buildContentSelectionAppBar({
   required BuildContext context,
   required AppDatabase db,
@@ -151,12 +147,9 @@ AppBar buildContentSelectionAppBar({
   );
 }
 
-// ── Actions ───────────────────────────────────────────────────────────────────
-// Shared by the selection bar and the per-tile menus (which pass one id), so a
-// single move/delete/export behaves exactly like a bulk one.
+// ── Actions, shared by the selection bar and the tile menus ──
 
-/// Lets the user pick a destination starting at [currentFolderId] and moves
-/// everything there. Returns whether anything moved.
+/// Asks for a destination and moves the items. Returns whether anything moved.
 Future<bool> moveContent(
   BuildContext context, {
   required AppDatabase db,
@@ -192,8 +185,7 @@ Future<bool> moveContent(
   return true;
 }
 
-/// Exports the items to one `.lus` or Anki `.apkg`. A single folder or quiz
-/// keeps its own file name and share subject.
+/// A single folder or quiz keeps its own file name and share subject.
 Future<void> exportContent(
   BuildContext context, {
   required AppDatabase db,
@@ -240,9 +232,8 @@ Future<void> exportContent(
 String lusFileName(String prefix, String title, [String extension = 'lus']) =>
     '${prefix}_${title.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '_').toLowerCase()}.$extension';
 
-/// Asks for confirmation (offering to delete images nothing else uses), then
-/// deletes the folders with their whole subtree and the quizzes. Returns
-/// whether it deleted.
+/// Asks for confirmation, then deletes folders with their subtree and quizzes.
+/// Returns whether it deleted.
 Future<bool> confirmAndDeleteContent(
   BuildContext context, {
   required AppDatabase db,
@@ -265,7 +256,7 @@ Future<bool> confirmAndDeleteContent(
   );
   final orphans = ownPaths.difference(otherPaths).toList();
 
-  // One item keeps its specific wording; a mix gets the generic one.
+  // A single item gets a specific text, a mix the generic one.
   final count = folderIds.length + quizIds.length;
   String title;
   String content;
@@ -294,7 +285,6 @@ Future<bool> confirmAndDeleteContent(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // The generic text only matters when folders are involved.
             if (count == 1 || folderIds.isNotEmpty) Text(content),
             if (orphans.isNotEmpty) ...[
               const SizedBox(height: 12),

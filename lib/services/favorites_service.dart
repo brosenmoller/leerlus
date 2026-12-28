@@ -9,11 +9,10 @@ class FavoritesService {
   factory FavoritesService() => _instance;
   FavoritesService._internal();
 
-  // _box: quizId -> addedAt ISO string. Legacy rows stored the quizId as the
-  // value; those parse to null and are treated as epoch 0 (see [favoriteAddedAt]).
+  // quizId -> addedAt ISO. Legacy rows hold the quizId as value (see
+  // [favoriteAddedAt]).
   late Box<String> _box;
-  // _tombstoneBox: quizId -> deletedAt ISO string. Records unfavorites so they
-  // propagate during sync instead of being re-added from a peer.
+  // quizId -> deletedAt ISO, so unfavorites propagate in a sync.
   late Box<String> _tombstoneBox;
   bool _initialized = false;
 
@@ -28,13 +27,12 @@ class FavoritesService {
 
   Future<Box<String>> _open(String name) => openBoxSafely<String>(name);
 
-  /// IDs of all favorited quizzes.
   List<String> get allFavorites => _box.keys.cast<String>().toList();
   bool isFavorite(String quizId) => _box.containsKey(quizId);
 
   Future<void> addFavorite(String quizId) async {
     await _box.put(quizId, DateTime.now().toIso8601String());
-    await _tombstoneBox.delete(quizId); // re-favoriting clears the tombstone
+    await _tombstoneBox.delete(quizId);
   }
 
   Future<void> removeFavorite(String quizId) async {
@@ -42,18 +40,15 @@ class FavoritesService {
     await _tombstoneBox.put(quizId, DateTime.now().toIso8601String());
   }
 
-  /// Returns UUID ids of all favorited quizzes.
   List<String> getAllFavoriteIds() => _box.keys.cast<String>().toList();
 
-  /// When the favorite was added. Legacy entries (value == id, pre-timestamp)
-  /// return epoch 0 so an unfavorite tombstone wins and a genuine re-favorite
-  /// (which writes now()) supersedes it.
+  /// Epoch 0 for legacy entries, so any newer unfavorite or re-favorite wins.
   DateTime favoriteAddedAt(String quizId) {
     final v = _box.get(quizId);
     return (v != null ? DateTime.tryParse(v) : null) ?? _epoch;
   }
 
-  /// All unfavorite tombstones (quizId -> deletedAt) for sync exchange.
+  /// quizId -> deletedAt.
   Map<String, DateTime> getFavoriteTombstones() {
     final out = <String, DateTime>{};
     for (final key in _tombstoneBox.keys.cast<String>()) {
@@ -64,20 +59,17 @@ class FavoritesService {
     return out;
   }
 
-  /// Sync-apply: add an incoming favorite at [addedAt] unless a newer local
-  /// unfavorite tombstone overrides it. Clears an older local tombstone.
+  /// Adds a favorite from sync, unless a newer local unfavorite overrides it.
   Future<void> applyFavoriteAdd(String quizId, DateTime addedAt) async {
     final t = _tombstoneBox.get(quizId);
     final tts = t != null ? DateTime.tryParse(t) : null;
     if (tts != null && tts.isAfter(addedAt)) return; // unfavorite wins
     if (tts != null) await _tombstoneBox.delete(quizId);
-    // Keep the latest addedAt if we already have it.
     if (isFavorite(quizId) && favoriteAddedAt(quizId).isAfter(addedAt)) return;
     await _box.put(quizId, addedAt.toIso8601String());
   }
 
-  /// Sync-apply: record an incoming unfavorite tombstone at [deletedAt],
-  /// removing the favorite if it isn't newer than the deletion.
+  /// Applies an unfavorite from sync, unless the favorite is newer.
   Future<void> applyFavoriteTombstone(String quizId, DateTime deletedAt) async {
     final existing = _tombstoneBox.get(quizId);
     final ex = existing != null ? DateTime.tryParse(existing) : null;

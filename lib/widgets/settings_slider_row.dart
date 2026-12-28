@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// A labelled slider with its current value on the right and an optional
-/// description below, saving only when the drag ends.
+/// A labelled slider that saves only when the drag ends.
 class SettingsSliderRow extends StatefulWidget {
   final String label;
   final double initialValue;

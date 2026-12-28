@@ -5,19 +5,12 @@ import 'package:uuid/uuid.dart';
 import 'package:leerlus/models/user_question_data.dart' show SrsQuality;
 import 'package:leerlus/utils/hive_safe_open.dart';
 
-/// Per-device study statistics.
+/// Study statistics, stored as grow-only counters: `{originId: count}` maps.
 ///
-/// Every counter is stored as a grow-only counter (G-Counter): a
-/// `{originId: count}` map instead of a bare int. A device only ever increments
-/// its *own* origin's entry, reads sum across origins, and [mergeFromSync]
-/// takes the max per origin. That makes syncing additive (5 answers here + 7
-/// there reads as 12, not 7) while staying idempotent — re-syncing or receiving
-/// our own counts back can never inflate a total.
-///
-/// Counts recorded before per-device counters existed were already max-merged,
-/// so their true split between devices is unknowable. They are attributed to the
-/// shared [legacyOrigin]; because every device uses the same id for them they
-/// keep the old max semantics and are never double counted.
+/// A device increments only its own origin, reads sum across origins, and
+/// [mergeFromSync] takes the max per origin, so syncing is additive and
+/// idempotent. Counts that predate this scheme belong to the shared
+/// [legacyOrigin].
 class StatisticsService {
   StatisticsService._internal();
   static final StatisticsService _instance = StatisticsService._internal();
@@ -35,14 +28,13 @@ class StatisticsService {
   static const _kSrsQuality = 'stats_srs_quality';
   static const _kTotalPerfectSessions = 'stats_total_perfect_sessions';
 
-  /// Held an all-time best combo in older builds; deleted on init.
+  /// Written by older builds; deleted on init.
   static const _kLegacyBestCombo = 'stats_best_combo';
 
-  /// This device's counter origin. Never exported — a hard sync mirrors a
-  /// peer's counts but this device keeps its own identity for future counts.
+  /// Never exported: a hard sync must not replace this device's identity.
   static const _kOriginId = 'stats_origin_id';
 
-  /// Origin id carrying pre-CRDT counts (see the class doc).
+  /// Origin of counts that predate per-device counters.
   static const String legacyOrigin = 'legacy';
 
   late Box _box;
@@ -57,7 +49,6 @@ class StatisticsService {
     if (_box.containsKey(_kLegacyBestCombo)) await _box.delete(_kLegacyBestCombo);
   }
 
-  /// This device's origin id, generated once on first use.
   String get _originKey => _originId ??= _resolveOriginId();
 
   String _resolveOriginId() {
@@ -68,8 +59,7 @@ class StatisticsService {
     return generated;
   }
 
-  /// Makes this instance record under [originId] — used by tests to simulate a
-  /// second device against the same box.
+  /// Simulates another device against the same box.
   @visibleForTesting
   Future<void> debugUseOrigin(String originId) async {
     _originId = originId;
@@ -86,10 +76,8 @@ class StatisticsService {
 
   // ── Counter primitives ───────────────────────────────────────
 
-  /// Normalizes a stored counter. Accepts both shapes: a bare int (data written
-  /// before per-device counters, attributed to [legacyOrigin]) and a
-  /// `{originId: count}` map. Migration is therefore lazy — reads normalize on
-  /// the fly and the next write stores the map form.
+  /// Accepts a bare int (older data, attributed to [legacyOrigin]) or a
+  /// `{originId: count}` map.
   static Map<String, int> _counter(dynamic raw) {
     if (raw == null) return {};
     if (raw is num) return {legacyOrigin: raw.toInt()};
@@ -100,7 +88,7 @@ class StatisticsService {
   static int _total(Map<String, int> counter) =>
       counter.values.fold(0, (a, b) => a + b);
 
-  /// Per-origin max — the G-Counter merge.
+  /// Per-origin max.
   static Map<String, int> _mergeCounters(
       Map<String, int> local, Map<String, int> remote) {
     final out = Map<String, int>.from(local);
@@ -118,18 +106,18 @@ class StatisticsService {
 
   // ── Stored-shape readers ─────────────────────────────────────
 
-  /// A day as raw counters: metric → {origin: count}.
+  /// metric → {origin: count}
   Map<String, Map<String, int>> _readDayCounters(String key) {
     final raw = _box.get(key);
     if (raw == null) return {};
     return (raw as Map).map((k, v) => MapEntry(k as String, _counter(v)));
   }
 
-  /// A day with each metric summed across origins — what the UI sees.
+  /// metric → total across origins
   Map<String, int> _readDay(String key) =>
       _readDayCounters(key).map((k, v) => MapEntry(k, _total(v)));
 
-  /// Answer-type counts as raw counters: type → metric → {origin: count}.
+  /// type → metric → {origin: count}
   Map<String, Map<String, Map<String, int>>> _readAnswerTypeCounters() {
     final raw = _box.get(_kAnswerTypeCounts);
     if (raw == null) return {};
@@ -137,7 +125,7 @@ class StatisticsService {
         (bucket as Map).map((m, v) => MapEntry(m as String, _counter(v)))));
   }
 
-  /// SRS quality counts as raw counters: quality → {origin: count}.
+  /// quality → {origin: count}
   Map<String, Map<String, int>> _readSrsQualityCounters() {
     final raw = _box.get(_kSrsQuality);
     if (raw == null) return {};
@@ -215,7 +203,7 @@ class StatisticsService {
   int getTotalSessions() => _allDayKeysSorted().fold(0,
       (s, k) => s + (_readDay(k)[_kSessions] ?? 0));
 
-  /// Answers and correct answers on [from]'s day and every day after it.
+  /// From [from]'s day onwards.
   ({int answered, int correct}) totalsSince(DateTime from) {
     final first = _dateKey(from);
     var answered = 0, correct = 0;
@@ -250,7 +238,7 @@ class StatisticsService {
     return bestKey;
   }
 
-  // Returns weekday 1=Mon … 7=Sun with most total answers, or null if no data.
+  // 1 = Mon, 7 = Sun; null without data.
   int? getMostActiveWeekday() {
     final totals = List<int>.filled(8, 0);
     for (final k in _allDayKeysSorted()) {
@@ -269,8 +257,7 @@ class StatisticsService {
     return bestDay == 0 ? null : bestDay;
   }
 
-  /// All days with at least one answered question, normalized to date-only
-  /// [DateTime]s — used to mark "studied" days on the streak calendar.
+  /// Date-only days with at least one answered question.
   Set<DateTime> getActiveDays() {
     final out = <DateTime>{};
     for (final k in _allDayKeysSorted()) {
@@ -282,7 +269,7 @@ class StatisticsService {
     return out;
   }
 
-  /// Questions answered per calendar day (date-only keys), every day with data.
+  /// Date-only keys; days without data are absent.
   Map<DateTime, int> answeredPerDay() {
     final out = <DateTime, int>{};
     for (final k in _allDayKeysSorted()) {
@@ -306,11 +293,8 @@ class StatisticsService {
 
   // ── Sync ─────────────────────────────────────────────────────
 
-  /// Exports in two shapes on purpose:
-  ///
-  /// * `*V2` — the per-origin counters this version merges additively.
-  /// * the original flat keys — totals, so a peer still running the old
-  ///   max-merging version reads them without choking on a nested map.
+  /// Exports two shapes: per-origin counters under `*V2`, and plain totals
+  /// under the original keys for peers on older builds.
   Map<String, dynamic> exportForSync() {
     final dailyV2 = <String, dynamic>{};
     final dailyV1 = <String, dynamic>{};
@@ -326,13 +310,11 @@ class StatisticsService {
     final perfectV2 = _readPerfectSessionCounter();
 
     return {
-      // V1 (legacy peers)
       'dailyData': dailyV1,
       'answerTypeCounts': atV2.map((type, bucket) =>
           MapEntry(type, bucket.map((m, c) => MapEntry(m, _total(c))))),
       'srsQuality': srsV2.map((q, c) => MapEntry(q, _total(c))),
       'totalPerfectSessions': _total(perfectV2),
-      // V2 (per-origin counters)
       'dailyDataV2': dailyV2,
       'answerTypeCountsV2': atV2,
       'srsQualityV2': srsV2,
@@ -340,20 +322,16 @@ class StatisticsService {
     };
   }
 
-  /// Picks the per-origin payload when the peer sends one, else the flat legacy
-  /// payload — [_counter] maps those bare ints onto [legacyOrigin], which
-  /// reproduces the old max-merge behaviour without double counting.
+  /// Prefers the per-origin payload. Flat totals from an older peer land on
+  /// [legacyOrigin].
   static dynamic _remoteSection(
           Map<String, dynamic> remote, String v1Key, String v2Key) =>
       remote[v2Key] ?? remote[v1Key];
 
-  /// Merges [remote] statistics into the local box. Returns true only when at
-  /// least one stored total actually grew, so sync can report statistics as
-  /// updated only when there was something to update.
+  /// Returns whether any total grew.
   Future<bool> mergeFromSync(Map<String, dynamic> remote) async {
     bool changed = false;
 
-    // 1. Daily data — union of dates; per metric, per-origin max.
     final remoteDailyRaw =
         (_remoteSection(remote, 'dailyData', 'dailyDataV2') as Map?) ?? {};
     for (final entry in remoteDailyRaw.entries) {
@@ -367,8 +345,8 @@ class StatisticsService {
         final local = localDay[metric] ?? {};
         final m = _mergeCounters(local, remoteDay[metric] ?? {});
         merged[metric] = m;
-        // A missing metric and a stored 0 are semantically identical, so only a
-        // genuine increase counts as a change (avoids false "updated" reports).
+        // A missing metric equals a stored 0, so only growth counts as a
+        // change.
         if (_total(m) != _total(local)) dayChanged = true;
       }
       if (dayChanged) {
@@ -377,7 +355,6 @@ class StatisticsService {
       }
     }
 
-    // 2. Answer-type counts — per type, per metric, per-origin max.
     final remoteAt = (_remoteSection(
             remote, 'answerTypeCounts', 'answerTypeCountsV2') as Map?) ??
         {};
@@ -404,7 +381,6 @@ class StatisticsService {
       changed = true;
     }
 
-    // 3. SRS quality — per bucket, per-origin max.
     final rawRemoteSrs =
         _remoteSection(remote, 'srsQuality', 'srsQualityV2') as Map?;
     final remoteSrs = rawRemoteSrs != null
@@ -417,7 +393,6 @@ class StatisticsService {
       final local = localSrs[q] ?? {};
       final m = _mergeCounters(local, remoteSrs[q] ?? {});
       mergedSrs[q] = m;
-      // Missing bucket == stored 0; only a genuine increase is a real change.
       if (_total(m) != _total(local)) srsChanged = true;
     }
     if (srsChanged) {
@@ -425,7 +400,6 @@ class StatisticsService {
       changed = true;
     }
 
-    // 4. Perfect sessions total — per-origin max.
     final localPerfect = _readPerfectSessionCounter();
     final mergedPerfect = _mergeCounters(
         localPerfect,
@@ -439,14 +413,11 @@ class StatisticsService {
     return changed;
   }
 
-  /// Replaces local statistics with the remote snapshot exactly (hard sync).
-  /// Unlike [mergeFromSync] this discards any local-only data so this device
-  /// mirrors the initiator. This device's own origin id is kept, so counts it
-  /// records afterwards still merge additively.
+  /// Mirrors [remote] exactly (hard sync), keeping this device's origin id so
+  /// later counts still merge additively.
   Future<void> replaceFromSync(Map<String, dynamic> remote) async {
-    // Build the remote snapshot first, normalized to per-origin counters, and
-    // write it before removing anything, so an interruption can never leave
-    // the box empty.
+    // Written before anything is removed, so an interruption never leaves the
+    // box empty.
     final next = <String, dynamic>{};
     final remoteDailyRaw =
         (_remoteSection(remote, 'dailyData', 'dailyDataV2') as Map?) ?? {};
@@ -477,8 +448,6 @@ class StatisticsService {
 
     await _box.putAll(next);
 
-    // Then drop everything exportForSync would have produced that the remote
-    // does not have.
     final stale = _box.keys
         .whereType<String>()
         .where((k) =>

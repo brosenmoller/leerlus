@@ -1,17 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// App-wide page transition: the new screen fades in while lifting a few
-/// pixels, and the screen below stays put. Replaces the platform default zoom,
-/// which covers the whole window and feels heavy on desktop.
-///
-/// Respects the animations setting: with animations off, pages switch
-/// instantly.
+/// The new screen fades in while lifting slightly. Instant with animations off.
 class SubtlePageTransitionsBuilder extends PageTransitionsBuilder {
   const SubtlePageTransitionsBuilder();
 
-  /// How far the incoming page travels, in logical pixels. Fixed rather than a
-  /// fraction of the screen so it stays small on a large window.
+  /// In logical pixels, so it stays small on a large window.
   static const double _lift = 12;
 
   static const _duration = Duration(milliseconds: 240);

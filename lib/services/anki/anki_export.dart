@@ -12,11 +12,9 @@ import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/services/anki/anki_html.dart';
 import 'package:leerlus/services/lus_archive_service.dart';
 
-/// Why a question is left out of an Anki export.
 enum AnkiSkipReason { mapRegion, imageClick, external, occlusion, unknown }
 
-/// The note types Leerlus writes. Their ids are fixed so a second export
-/// reuses the note types the first one created in Anki.
+/// Fixed ids, so a second export reuses the note types already in Anki.
 enum AnkiExportModel {
   basic(1735600000101, 'Leerlus Basic'),
   bothDirections(1735600000102, 'Leerlus Basic (both directions)'),
@@ -28,7 +26,7 @@ enum AnkiExportModel {
 }
 
 class AnkiExportNote {
-  /// The Leerlus question id, so importing into Anki again updates the note.
+  /// The Leerlus question id, so a re-import updates the note.
   final String guid;
   final AnkiExportModel model;
 
@@ -38,27 +36,24 @@ class AnkiExportNote {
   const AnkiExportNote(this.guid, this.model, this.fields, this.deck);
 }
 
-/// What an export will write, worked out before anything is saved so the user
-/// can be told what is left out.
+/// What an export will write and what it leaves out.
 class AnkiExportPlan {
   final List<AnkiExportNote> notes;
   final Map<AnkiSkipReason, int> skipped;
 
-  /// Stored media filenames the notes reference.
+  /// Stored filenames.
   final Set<String> media;
   const AnkiExportPlan(this.notes, this.skipped, this.media);
 
   int get skippedCount => skipped.values.fold(0, (a, b) => a + b);
 }
 
-/// Converts a content map (the `.lus` `content.json` shape, as
-/// `AppDatabase.exportSelectionToJsonMap` returns it) into Anki notes.
+/// Converts a content map (the `.lus` `content.json` shape) into Anki notes.
 ///
-/// Each quiz becomes a deck named by its folder path (`Folder::Sub::Quiz`). A
-/// question in several quizzes becomes one note, in its first quiz's deck.
-/// Only the first question variant and the main image are exported. Map, image
-/// click and external questions, and any question with image occlusion, have
-/// no Anki counterpart and are counted in [AnkiExportPlan.skipped].
+/// Each quiz becomes a deck named by its folder path. A question in several
+/// quizzes goes into the first one's deck. Only the first question variant and
+/// the main image are exported. Unsupported questions are counted in
+/// [AnkiExportPlan.skipped].
 AnkiExportPlan planAnkiExport(Map<String, dynamic> content) {
   final folders = {
     for (final f in (content['folders'] as List? ?? []).cast<Map>())
@@ -109,12 +104,11 @@ String _deckPart(String title) {
   return t.isEmpty ? '-' : t;
 }
 
-/// One question as (model, [front, back, extra]) or the reason it is skipped.
+/// (model, [front, back, extra]), or the reason it is skipped.
 Object _convert(Map q, Set<String> media) {
   final type = answerTypeFromName(q['answerType'] as String? ?? '');
   if (type == null) return AnkiSkipReason.unknown;
-  // Checked before any media is collected: a map question's image is its
-  // .lmap file, which must not end up in the package.
+  // Before any media is collected, to keep .lmap files out of the package.
   switch (type) {
     case AnswerType.mapRegion:
       return AnkiSkipReason.mapRegion;
@@ -229,12 +223,10 @@ String _attr(String s) =>
 
 // ── Package writing ──────────────────────────────────────────────────────
 
-/// Builds the `.apkg` bytes for [plan]: a legacy (schema 11)
-/// `collection.anki2`, which every Anki version and AnkiDroid/AnkiMobile can
-/// import, plus the `media` manifest and numbered media files. [media] holds
-/// the bytes of the files in [AnkiExportPlan.media] that exist. Synchronous so
-/// it can run in a background isolate; [tempDir] holds the SQLite file while it
-/// is built.
+/// Builds the `.apkg` with a legacy (schema 11) `collection.anki2`, which every
+/// Anki client can import. [media] holds the files of [AnkiExportPlan.media]
+/// that exist. Synchronous, for use in an isolate; [tempDir] holds the SQLite
+/// file meanwhile.
 Uint8List buildApkg(
   List<AnkiExportNote> notes,
   Map<String, Uint8List> media,
@@ -252,8 +244,7 @@ Uint8List buildApkg(
   try {
     db.execute(_schema);
 
-    // Every level of every deck, so the hierarchy exists however the
-    // importing Anki version treats missing parents.
+    // Includes parent decks, which some Anki versions do not create themselves.
     final deckNames = <String>{};
     for (final n in notes) {
       final parts = n.deck.split('::');
@@ -332,7 +323,7 @@ Uint8List buildApkg(
   return encodeZip(entries);
 }
 
-/// A stable positive id per deck name, so re-exporting lands in the same deck.
+/// Stable per name, so re-exporting lands in the same deck.
 int _deckId(String name) {
   final digest = md5.convert(utf8.encode(name)).bytes;
   var v = 0;
@@ -422,7 +413,7 @@ Map<String, dynamic> _modelJson(AnkiExportModel m, int mod) {
     'latexPost': '\\end{document}',
     'tags': [],
     'vers': [],
-    // Which field each template needs (read by Anki 2.0 and older clients).
+    // The field each template needs (read by Anki 2.0 and older clients).
     'req': [
       [0, 'any', [0]],
       if (m == AnkiExportModel.bothDirections) [1, 'any', [1]],

@@ -13,15 +13,12 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
-/// Outcome of an import: how many records were newly created, and how many
-/// already-present ones were overwritten (only ever non-zero when the import
-/// ran with `updateExisting: true`).
+/// Counts of an import. [updated] stays 0 without `updateExisting`.
 class ImportResult {
   final int inserted;
   final int updated;
 
-  /// Items in the source file that could not be converted (Anki cards of an
-  /// unsupported kind). Always 0 for `.lus`.
+  /// Items that could not be converted (Anki). Always 0 for `.lus`.
   final int skipped;
 
   const ImportResult({this.inserted = 0, this.updated = 0, this.skipped = 0});
@@ -33,12 +30,8 @@ class ImportResult {
       'ImportResult(inserted: $inserted, updated: $updated, skipped: $skipped)';
 }
 
-/// Wraps a background [CancellableLusDecode] with the main-isolate DB import
-/// that follows it. [result] completes with the import counts; [cancel] aborts
-/// the (heavy, cancellable) decode before any DB write happens.
-///
-/// A converted import (Anki, text) reports what it could not convert under the
-/// content map's `skipped` key, which ends up in [ImportResult.skipped].
+/// A background decode followed by the database import. [cancel] stops the
+/// decode before anything is written.
 class CancellableLusImport {
   final CancellableLusDecode _decode;
   final Future<ImportResult> Function(Map<String, dynamic>) _import;
@@ -60,15 +53,14 @@ class CancellableLusImport {
 
 @DriftDatabase(tables: [Folders, Quizzes, Questions, QuizQuestions, Tombstones])
 class AppDatabase extends _$AppDatabase {
-  /// The single live instance, set once in main.dart via [AppDatabase()].
+  /// Set once in main.dart.
   static late final AppDatabase instance;
 
   AppDatabase() : super(_openConnection()) {
     instance = this;
   }
 
-  /// Test-only constructor with an injectable executor (e.g. an in-memory
-  /// database). Does not register the static [instance].
+  /// Does not register the static [instance].
   AppDatabase.forTesting(super.e);
 
   static QueryExecutor _openConnection() {
@@ -92,9 +84,8 @@ class AppDatabase extends _$AppDatabase {
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
       if (from < 8) {
-        // Schema pre-dates UUID primary keys and the current table layout.
-        // The old migration chain was deleted, so the only safe path is to
-        // drop everything and recreate from scratch (same as a fresh install).
+        // These versions predate UUID keys and have no migration path, so
+        // everything is recreated.
         await customStatement('DROP TABLE IF EXISTS quiz_questions');
         await customStatement('DROP TABLE IF EXISTS questions');
         await customStatement('DROP TABLE IF EXISTS quizzes');
@@ -105,12 +96,9 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(questions, questions.occlusionConfig);
       }
       if (from >= 8 && from < 10) {
-        // updatedAt for last-write-wins sync. SQLite's ALTER TABLE ADD COLUMN
-        // forbids an expression default (strftime), so add the column with a
-        // constant default and backfill existing rows from created_at. New rows
-        // get their timestamp from the column's clientDefault at insert time.
-        // Guarded by a column-existence check so the migration is idempotent
-        // (safe to re-run after an earlier interrupted/failed upgrade attempt).
+        // ALTER TABLE ADD COLUMN forbids an expression default, so the column
+        // gets a constant and is backfilled from created_at. The existence
+        // check makes it safe to re-run after an interrupted upgrade.
         for (final table in const ['folders', 'quizzes', 'questions']) {
           final cols = await customSelect('PRAGMA table_info($table)').get();
           final hasUpdatedAt =
@@ -123,9 +111,7 @@ class AppDatabase extends _$AppDatabase {
         }
       }
       if (from >= 8 && from < 11) {
-        // Tombstones table for deletion propagation during sync. Guarded by an
-        // existence check so it's idempotent and safe upgrading from 8/9/10
-        // (the from<8 path already recreated everything via createAll).
+        // Checked because the from<8 path already created every table.
         final existing = await customSelect(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='tombstones'")
             .get();
@@ -134,7 +120,7 @@ class AppDatabase extends _$AppDatabase {
         }
       }
       if (from >= 8 && from < 12) {
-        // Per-quiz typo tolerance. Idempotent like the v10 step.
+        // Idempotent like the v10 step.
         final cols = await customSelect('PRAGMA table_info(quizzes)').get();
         if (!cols.any((row) => row.data['name'] == 'typo_tolerance')) {
           await m.addColumn(quizzes, quizzes.typoTolerance);
@@ -145,7 +131,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── Tombstones (deletion propagation) ────────────────────────
 
-  /// Records a deletion, keeping the latest [deletedAt] if one already exists.
+  /// Keeps the latest [deletedAt].
   Future<void> recordTombstone(String entityId, String entityType,
       [DateTime? when]) async {
     final ts = when ?? DateTime.now();
@@ -166,8 +152,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<List<Tombstone>> getAllTombstones() => select(tombstones).get();
 
-  /// Removes a tombstone — used when an entity is resurrected (a newer remote
-  /// edit / re-create supersedes a stale deletion).
+  /// Used when a newer edit or re-creation supersedes the deletion.
   Future<void> clearTombstone(String entityId, String entityType) =>
       (delete(tombstones)
             ..where((t) =>
@@ -199,9 +184,9 @@ class AppDatabase extends _$AppDatabase {
   Future<Map<String, dynamic>> exportFolderToJsonMap(String folderId) =>
       exportSelectionToJsonMap(folderIds: {folderId});
 
-  /// Exports several folders (each with its whole subtree) plus loose quizzes
-  /// in one map. A selected folder keeps its outside `parentFolderId`, which
-  /// the importer ignores, so it lands at the root like a single-folder export.
+  /// Exports folders (with their subtrees) and loose quizzes in one map. The
+  /// importer ignores a `parentFolderId` outside the file, so selected folders
+  /// land at the root.
   Future<Map<String, dynamic>> exportSelectionToJsonMap({
     Set<String> folderIds = const {},
     Set<String> quizIds = const {},
@@ -244,9 +229,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── .lus (ZIP) export ────────────────────────────────────────
 
-  /// Gathers the export content and starts a cancellable background ZIP encode.
-  /// The DB queries and image reads happen here (async, non-blocking); only the
-  /// CPU-heavy encoding runs in the spawned isolate.
+  /// Queries and image reads run here; only the encoding runs in the isolate.
   Future<CancellableLusEncode> startExportToLus() async =>
       CancellableLusEncode.start(
           await LusArchiveService.gatherEntries(await exportToJsonMap()));
@@ -267,9 +250,7 @@ class AppDatabase extends _$AppDatabase {
       CancellableLusEncode.start(await LusArchiveService.gatherEntries(
           await exportQuizToJsonMap(quizId)));
 
-  /// Starts a cancellable background decode of [bytes] and returns a handle
-  /// whose [CancellableLusImport.result] runs the DB import (on this isolate)
-  /// and completes with the insert/update counts.
+  /// Decodes [bytes] in the background, then imports on this isolate.
   Future<CancellableLusImport> startImportFromLus(Uint8List bytes,
       {bool updateExisting = false}) async {
     final decode = await CancellableLusDecode.start(bytes);
@@ -277,8 +258,7 @@ class AppDatabase extends _$AppDatabase {
         decode, (data) => importFromJson(data, updateExisting: updateExisting));
   }
 
-  /// Like [startImportFromLus] for content converted in the background by
-  /// [work] (the Anki package and text file importers).
+  /// Like [startImportFromLus], for content converted by [work].
   Future<CancellableLusImport> startConvertedImport(
     Map<String, dynamic> Function() work, {
     bool updateExisting = false,
@@ -290,7 +270,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── Internal helpers ─────────────────────────────────────────
 
-  /// Collects the given folder and all its descendants, returning their IDs.
+  /// Includes [folderId] itself.
   Future<Set<String>> _collectFolderSubtree(String folderId) async {
     final result = <String>{folderId};
     final children = await (select(folders)
@@ -301,7 +281,6 @@ class AppDatabase extends _$AppDatabase {
     return result;
   }
 
-  /// Builds the quizzes + questions JSON for the given list of quizzes.
   Future<Map<String, List<Map<String, dynamic>>>> _buildJsonForQuizzes(
       List<Quiz> quizList) async {
     final seenQuestionIds = <String>{};
@@ -316,7 +295,7 @@ class AppDatabase extends _$AppDatabase {
         'title': quiz.title,
         'imagePath': quiz.imagePath,
         'languageCode': quiz.languageCode,
-        // Written only when off, like lus_builder does: a missing key is on.
+        // Written only when off; a missing key means on.
         if (!quiz.typoTolerance) 'typoTolerance': false,
         'questionIds': questionList.map((q) => q.id).toList(),
       });
@@ -363,15 +342,9 @@ class AppDatabase extends _$AppDatabase {
 
   /// Imports content from a JSON map.
   ///
-  /// Items whose id is already present in the DB are skipped, so re-importing
-  /// the same file is idempotent. Pass [updateExisting] to overwrite them with
-  /// the incoming version instead — this is how a corrected pack is delivered.
-  /// The ids stay the same, so the SRS history (keyed by question id in Hive)
-  /// survives; nothing on this path touches user data.
-  ///
-  /// An existing folder or quiz always stays where it is in this library, in
-  /// both modes: the user may have moved it, and putting it back could also
-  /// close a loop of folders. Only newly inserted items are placed by the file.
+  /// Existing ids are skipped, or overwritten with [updateExisting]; ids stay
+  /// the same, so SRS history survives. An existing folder or quiz is never
+  /// moved: that would undo the user's layout and could close a folder loop.
   Future<ImportResult> importFromJson(
     Map<String, dynamic> data, {
     bool updateExisting = false,
@@ -386,7 +359,6 @@ class AppDatabase extends _$AppDatabase {
       final Map<String, String> questionIdMap = {};
       final Map<String, String> folderIdMap = {};
 
-      // 1 — Questions (no dependencies)
       for (final q in questionsRaw) {
         final importedId = q['id'] as String;
 
@@ -400,9 +372,8 @@ class AppDatabase extends _$AppDatabase {
         final variants = (q['questionVariants'] as List?)?.cast<String>();
         final importedVariants = q['imagePathVariants'] as List?;
 
-        // Built once and shared by the insert and update branches so the two
-        // cannot drift apart. Every column is present (never absent) so an
-        // update also clears fields the incoming version dropped.
+        // Every column is set, so an update also clears fields the file
+        // dropped.
         final companion = QuestionsCompanion(
           id: Value(importedId),
           questionText: Value(variants?.first ?? ''),
@@ -437,13 +408,11 @@ class AppDatabase extends _$AppDatabase {
         inserted++;
       }
 
-      // 2 — Folders
       if (data.containsKey('folders')) {
         final foldersRaw = data['folders'] as List;
         final insertedFolderIds = <String>{};
         final emptyWrappers =
             await _foldersLeftEmptyByImport(foldersRaw, quizzesRaw);
-        // First pass: insert all folders without parent
         for (final f in foldersRaw) {
           final importedId = f['id'] as String;
 
@@ -453,13 +422,11 @@ class AppDatabase extends _$AppDatabase {
             if (updateExisting) {
               await updateFolder(FoldersCompanion(
                 id: Value(existing.id),
-                // Stays where the user has it; the second pass (below) only
-                // places freshly inserted folders.
+                // Only newly inserted folders are placed by the file.
                 parentFolderId: Value(existing.parentFolderId),
                 title: Value(f['title'] as String),
                 imagePath: Value(f['imagePath'] as String?),
-                // replace() resets columns it isn't given to their SQL default,
-                // which for createdAt would mean "now".
+                // replace() resets omitted columns to their SQL default.
                 createdAt: Value(existing.createdAt),
                 updatedAt: Value(DateTime.now()),
               ));
@@ -479,7 +446,7 @@ class AppDatabase extends _$AppDatabase {
           await clearTombstone(importedId, 'folder');
           inserted++;
         }
-        // Second pass: set parent_folder_id of the new folders
+        // Second pass: parents of the new folders.
         for (final f in foldersRaw) {
           if (!insertedFolderIds.contains(f['id'])) continue;
           final parentIdStr = f['parentFolderId'] as String?;
@@ -493,7 +460,7 @@ class AppDatabase extends _$AppDatabase {
           }
         }
       } else if (data.containsKey('categories')) {
-        // Legacy format — import categories as root folders
+        // Legacy format: categories become root folders.
         final categoriesRaw = data['categories'] as List;
         for (final c in categoriesRaw) {
           final newId = await insertFolder(FoldersCompanion(
@@ -505,7 +472,6 @@ class AppDatabase extends _$AppDatabase {
         }
       }
 
-      // 3 — Quizzes + junction rows
       for (final quiz in quizzesRaw) {
         final importedId = quiz['id'] as String;
 
@@ -526,7 +492,7 @@ class AppDatabase extends _$AppDatabase {
           }
         }
 
-        // Support both new 'questionIds' and legacy 'questionSyncIds'
+        // 'questionSyncIds' is the legacy key.
         final questionIdList = (quiz['questionIds'] ?? quiz['questionSyncIds']) as List? ?? [];
 
         final existing = await getQuizById(importedId);
@@ -534,13 +500,13 @@ class AppDatabase extends _$AppDatabase {
           if (updateExisting) {
             await updateQuiz(QuizzesCompanion(
               id: Value(existing.id),
-              // Stays where the user has it, the root (null) included.
+              // Never moved, also when it is at the root (null).
               folderId: Value(existing.folderId),
               title: Value(quiz['title'] as String),
               imagePath: Value(quiz['imagePath'] as String?),
               languageCode: Value(quiz['languageCode'] as String?),
               typoTolerance: Value(quiz['typoTolerance'] as bool? ?? true),
-              // replace() would otherwise reset createdAt to its SQL default.
+              // replace() resets omitted columns to their SQL default.
               createdAt: Value(existing.createdAt),
               updatedAt: Value(DateTime.now()),
             ));
@@ -548,7 +514,6 @@ class AppDatabase extends _$AppDatabase {
                 existing.id, questionIdList, questionIdMap);
             updated++;
           }
-          // Otherwise skip entirely (junction rows already set).
           continue;
         }
 
@@ -579,11 +544,9 @@ class AppDatabase extends _$AppDatabase {
     return ImportResult(inserted: inserted, updated: updated);
   }
 
-  /// Ids of the file's folders that are not in the library and would come out
-  /// empty: they hold content in the file, but all of it already exists here
-  /// and stays where it is. Typically a wrapper folder the user deleted after
-  /// moving its contents out. A folder that is empty in the file itself is not
-  /// included.
+  /// Folders missing from the library whose contents all exist elsewhere
+  /// already, so importing them would create empty folders. Folders that are
+  /// empty in the file are not included.
   Future<Set<String>> _foldersLeftEmptyByImport(
       List<dynamic> foldersRaw, List<dynamic> quizzesRaw) async {
     final newFolderIds = <String>{};
@@ -606,7 +569,7 @@ class AppDatabase extends _$AppDatabase {
       }
     }
 
-    // [seen] guards against a malformed file whose folders form a loop.
+    // [seen] guards against folder loops in a malformed file.
     bool isNeeded(String id, Set<String> seen) {
       if (!newFolderIds.contains(id) || !seen.add(id)) return false;
       if (withNewQuizzes.contains(id)) return true;
@@ -621,11 +584,8 @@ class AppDatabase extends _$AppDatabase {
     };
   }
 
-  /// Appends the questions of an update-mode import that the existing quiz
-  /// doesn't contain yet. Current members keep their position, so a local
-  /// reorder and locally added questions survive the update; without this a
-  /// question added to an already-imported quiz would land in the DB with no
-  /// junction row at all and be unreachable.
+  /// Appends the questions the existing quiz lacks. Current members keep their
+  /// position; an unlinked question would be unreachable.
   Future<void> _linkMissingQuizQuestions(
     String quizId,
     List<dynamic> importedQuestionIds,
@@ -673,10 +633,8 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteFolder(String id) =>
       transaction(() => _deleteFolderRecursive(id));
 
-  /// Deletes only the folder row — no recursion. Used by the hard-sync handler
-  /// which already deletes quizzes and questions as separate steps.
-  /// Pass [tombstone] false from the sync-apply path (it records the peer's
-  /// exact deletedAt itself).
+  /// Does not recurse. The sync path passes [tombstone] false, since it records
+  /// the peer's deletedAt itself.
   Future<void> deleteFolderRow(String id, {bool tombstone = true}) async {
     await (delete(folders)..where((t) => t.id.equals(id))).go();
     if (tombstone) await recordTombstone(id, 'folder');
@@ -720,7 +678,7 @@ class AppDatabase extends _$AppDatabase {
       update(quizzes).replace(entry);
 
   Future<void> deleteQuiz(String id, {bool tombstone = true}) async {
-    // Capture question IDs before junction rows are removed.
+    // Read before the junction rows are removed.
     final rows = await (select(quizQuestions)
       ..where((t) => t.quizId.equals(id))).get();
     final questionIds = rows.map((r) => r.questionId).toList();
@@ -729,7 +687,7 @@ class AppDatabase extends _$AppDatabase {
     await (delete(quizzes)..where((t) => t.id.equals(id))).go();
     if (tombstone) await recordTombstone(id, 'quiz');
 
-    // Delete questions that are now orphaned (no remaining quiz references).
+    // Delete questions no other quiz uses.
     for (final qId in questionIds) {
       final remaining = await (select(quizQuestions)
         ..where((t) => t.questionId.equals(qId))).get();
@@ -760,9 +718,8 @@ class AppDatabase extends _$AppDatabase {
     return query.map((row) => row.readTable(questions)).get();
   }
 
-  /// Every question with the id of each quiz it belongs to, ordered by quiz
-  /// and then position. One query for the whole library, so
-  /// `QuestionService` does not need one isolate round trip per quiz.
+  /// Each question with the id of its quiz, ordered by quiz and position, in a
+  /// single query.
   Future<List<(String, Question)>> getAllQuizQuestionRows() {
     final query = select(questions).join([
       innerJoin(
@@ -794,16 +751,13 @@ class AppDatabase extends _$AppDatabase {
     return query.map((row) => row.readTable(questions)).watch();
   }
 
-  /// Bumps a quiz's [updatedAt] so membership/order changes are detected by
-  /// last-write-wins sync, and so a revived quiz wins. No-op if the quiz no
-  /// longer exists.
+  /// Bumps [updatedAt], so membership changes and revived quizzes win a sync.
   Future<void> touchQuiz(String quizId) =>
       (update(quizzes)..where((t) => t.id.equals(quizId)))
           .write(QuizzesCompanion(updatedAt: Value(DateTime.now())));
 
-  /// True if any question in [quizId] was edited at or after [when]. Used to
-  /// cancel an incoming quiz deletion, which would otherwise take those
-  /// questions down with it.
+  /// Used to cancel an incoming quiz deletion that would take newer edits
+  /// along.
   Future<bool> quizHasQuestionEditedSince(String quizId, DateTime when) async {
     final newer = await (select(questions).join([
       innerJoin(quizQuestions, quizQuestions.questionId.equalsExp(questions.id)),
@@ -845,9 +799,7 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  /// Reassigns a question from [fromQuizId] to [toQuizId] by moving its junction
-  /// row. SRS data (keyed by questionId) is untouched. Both quizzes are touched so
-  /// the membership change wins last-write-wins during sync.
+  /// SRS data is untouched. Bumps both quizzes, so the change wins a sync.
   Future<void> moveQuestionToQuiz({
     required String questionId,
     required String fromQuizId,
@@ -871,7 +823,7 @@ class AppDatabase extends _$AppDatabase {
           questionId: questionId,
           sortOrder: Value(maxOrder + 1),
         ),
-        mode: InsertMode.insertOrIgnore, // no-op if already a member of target
+        mode: InsertMode.insertOrIgnore, // already in the target
       );
       await touchQuiz(fromQuizId);
       await touchQuiz(toQuizId);
@@ -883,11 +835,8 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteQuestion(String id,
       {bool tombstone = true, bool touchQuizzes = true}) async {
-    // Bump updatedAt on every quiz that referenced this question so the
-    // membership change wins last-write-wins during sync. Skipped from the
-    // tombstone-apply path (touchQuizzes:false): bumping the parent quiz there
-    // would make it look newer than the incoming quiz tombstone and wrongly
-    // spare it from deletion.
+    // Bumping makes the membership change win a sync. Skipped when applying
+    // tombstones: the quiz would look newer than its own deletion.
     if (touchQuizzes) {
       final refs = await (select(quizQuestions)
         ..where((t) => t.questionId.equals(id))).get();
@@ -932,15 +881,13 @@ class AppDatabase extends _$AppDatabase {
   Future<Set<String>> getFolderSubtreeIds(String folderId) =>
       _collectFolderSubtree(folderId);
 
-  /// Bumps a folder's [updatedAt] so a revived folder wins last-write-wins.
+  /// Bumps [updatedAt], so a revived folder wins a sync.
   Future<void> touchFolder(String id) =>
       (update(folders)..where((t) => t.id.equals(id)))
           .write(FoldersCompanion(updatedAt: Value(DateTime.now())));
 
-  /// True if the folder's live subtree contains any subfolder or quiz whose
-  /// updatedAt is strictly newer than [when] — i.e. content a peer added or
-  /// changed after the deletion recorded at [when]. Used to cancel an incoming
-  /// folder-deletion tombstone so newly added content is preserved.
+  /// Whether any subfolder or quiz in the subtree is newer than [when]. Used to
+  /// cancel an incoming folder deletion.
   Future<bool> folderHasContentNewerThan(String id, DateTime when) async {
     final subtree = await getFolderSubtreeIds(id); // includes id itself
     final newerSub = await (select(folders)
@@ -956,7 +903,7 @@ class AppDatabase extends _$AppDatabase {
     return newerQuiz.isNotEmpty;
   }
 
-  /// True if [id] still has a subfolder or quiz directly inside it.
+  /// Whether [id] directly contains a subfolder or quiz.
   Future<bool> folderHasChildren(String id) async {
     final sub = await (select(folders)
           ..where((t) => t.parentFolderId.equals(id))
@@ -970,10 +917,8 @@ class AppDatabase extends _$AppDatabase {
     return quiz.isNotEmpty;
   }
 
-  /// Moves folders and quizzes whose parent folder no longer exists to the
-  /// root, so nothing can end up unreachable in the UI. Leaves [updatedAt]
-  /// alone: this repairs local state and must not win a sync. Returns how many
-  /// rows were moved.
+  /// Moves items with a missing parent folder to the root and returns how many.
+  /// Leaves [updatedAt] alone, since a local repair must not win a sync.
   Future<int> rescueOrphans() => transaction(() async {
         final ids = (await getAllFolders()).map((f) => f.id).toSet();
         var moved = 0;
@@ -996,9 +941,8 @@ class AppDatabase extends _$AppDatabase {
         return moved;
       });
 
-  /// Deletes every row from every content table. Used by the dev wipe tool.
-  /// Also clears tombstones so a wipe is a true clean slate (a leftover
-  /// tombstone could otherwise delete re-pulled content on a peer at next sync).
+  /// Also clears tombstones, which could otherwise delete content on a peer at
+  /// the next sync.
   Future<void> wipeAllContent() => transaction(() async {
         await delete(quizQuestions).go();
         await delete(questions).go();
@@ -1017,10 +961,8 @@ class AppDatabase extends _$AppDatabase {
         mode: InsertMode.insertOrIgnore,
       );
 
-  /// Replaces a quiz's entire question membership with [orderedQuestionIds]
-  /// (in order). Used by sync when the incoming quiz wins last-write-wins, so
-  /// additions, reorders, and removals all propagate. Does not touch the
-  /// question rows themselves — only the junction table.
+  /// Replaces a quiz's ordered question membership. Leaves the question rows
+  /// alone.
   Future<void> replaceQuizJunctions(
       String quizId, List<String> orderedQuestionIds) async {
     await (delete(quizQuestions)..where((t) => t.quizId.equals(quizId))).go();
@@ -1039,11 +981,7 @@ class AppDatabase extends _$AppDatabase {
 
   // ─── Image reference helpers ──────────────────────────────────
 
-  /// Whether [name] refers to a file this app owns in the content folder.
-  ///
-  /// Every stored value is a bare filename now that nothing ships bundled, so
-  /// this is just a non-empty check. It stays a named predicate because callers
-  /// read as "is this ours to delete?", which is the question being asked.
+  /// Whether [name] refers to a file in the content folder.
   static bool isUserImagePath(String? name) => name != null && name.isNotEmpty;
 
   Set<String> _extractUserImagePathsFromQuestion(Question q) {
@@ -1066,8 +1004,7 @@ class AppDatabase extends _$AppDatabase {
     return paths;
   }
 
-  /// Returns all user image paths referenced by the given quiz IDs
-  /// (cover images + question images).
+  /// Covers and question images.
   Future<Set<String>> getImagePathsForQuizzes(Set<String> quizIds) async {
     if (quizIds.isEmpty) return {};
     final paths = <String>{};
@@ -1082,7 +1019,7 @@ class AppDatabase extends _$AppDatabase {
     return paths;
   }
 
-  /// Returns all user image paths referenced by the given folder IDs (cover images only).
+  /// Cover images only.
   Future<Set<String>> getImagePathsForFolders(Set<String> folderIds) async {
     if (folderIds.isEmpty) return {};
     final paths = <String>{};
@@ -1093,7 +1030,7 @@ class AppDatabase extends _$AppDatabase {
     return paths;
   }
 
-  /// Returns all quiz IDs contained in the given folder (recursive).
+  /// Includes subfolders.
   Future<Set<String>> getFolderQuizIds(String folderId) async {
     final folderIds = await _collectFolderSubtree(folderId);
     final result = <String>{};
@@ -1107,8 +1044,8 @@ class AppDatabase extends _$AppDatabase {
     return result;
   }
 
-  /// Returns all user image paths currently referenced in the DB,
-  /// optionally excluding specific quiz and folder IDs.
+  /// Every user image path in use, leaving out the excluded quizzes and
+  /// folders.
   Future<Set<String>> getAllReferencedUserImagePaths({
     Set<String> excludeQuizIds = const {},
     Set<String> excludeFolderIds = const {},
@@ -1127,8 +1064,7 @@ class AppDatabase extends _$AppDatabase {
       if (isUserImagePath(q.imagePath)) paths.add(q.imagePath!);
     }
 
-    // One junction read for the whole library, not one query per question:
-    // this runs before the delete dialog opens, so it has to be quick.
+    // A single query, since the delete dialog waits for this.
     final quizzesByQuestion = <String, List<String>>{};
     if (excludeQuizIds.isNotEmpty) {
       for (final r in await select(quizQuestions).get()) {
@@ -1146,18 +1082,11 @@ class AppDatabase extends _$AppDatabase {
     return paths;
   }
 
-  /// Rewrites every stored media reference to a bare filename.
+  /// Rewrites every stored media reference to a bare filename. Returns the
+  /// number of rows changed.
   ///
-  /// Run once by the content-folder migration. Absolute paths recorded before
-  /// the move (`C:\Users\me\Documents\images\x.png`) become `x.png`,
-  /// resolved against [contentDir] at read time from then on.
-  ///
-  /// Idempotent: `p.basename('x.png') == 'x.png'`, so re-running is a no-op and
-  /// a half-finished run simply completes on the next launch. Rows that are
-  /// already fully normalized are not written at all, which keeps `updatedAt`
-  /// untouched so sync does not see the migration as an edit.
-  ///
-  /// Returns the number of rows it changed.
+  /// Idempotent. Rows that are already normalized are not written, so their
+  /// `updatedAt` does not make sync see an edit.
   Future<int> normalizeMediaPathsToBasenames() async {
     var changed = 0;
 
@@ -1189,9 +1118,7 @@ class AppDatabase extends _$AppDatabase {
         final decoded =
             Map<String, dynamic>.from(jsonDecode(q.answerConfig) as Map);
         final normalized = basenameConfigImagePaths(decoded, q.answerType);
-        // Only re-encode when something actually moved: jsonEncode of a decoded
-        // map can differ from the stored string by key order alone, which would
-        // otherwise mark every flashcard as changed.
+        // Compared as maps: re-encoding can change the key order alone.
         if (!_mapsEqual(decoded, normalized)) {
           answerConfig = jsonEncode(normalized);
         }
@@ -1233,13 +1160,11 @@ class AppDatabase extends _$AppDatabase {
   static String? _basenameOrNull(String? value) =>
       (value == null || value.isEmpty) ? null : path_dart.basename(value);
 
-  /// Shallow compare good enough for the shapes above (string values, plus a
-  /// nested `perImage` map compared by its JSON form).
+  /// Shallow, with nested maps compared by their JSON form.
   static bool _mapsEqual(Map<String, dynamic> a, Map<String, dynamic> b) =>
       jsonEncode(a) == jsonEncode(b);
 
-  /// Returns a map from user image path to list of referencing names
-  /// (quiz/folder titles) for the image library screen.
+  /// Image path -> titles of the quizzes and folders using it.
   Future<Map<String, List<String>>> getImageUsageMap() async {
     final usageMap = <String, Set<String>>{};
 

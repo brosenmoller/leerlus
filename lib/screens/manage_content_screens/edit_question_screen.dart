@@ -29,7 +29,7 @@ import 'edit_question/occlusion_section.dart';
 class EditQuestionScreen extends StatefulWidget {
   final String quizId;
   final AppDatabase db;
-  final Question? question; // If provided → edit mode; if null → add mode
+  final Question? question; // null = add mode
 
   const EditQuestionScreen({
     super.key,
@@ -53,80 +53,66 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   late String? _imagePath;
   bool _isDirty = false;
 
-  // Multiple choice
   late final List<TextEditingController> _optionControllers;
   late Set<int> _correctIndices;
   bool _multipleCorrectEnabled = false;
   bool _showCorrectCount = false;
 
-  // Typed
   late final List<TextEditingController> _acceptedAnswerControllers;
 
-  // Image variants (for multipleChoice, typed, sorting, set)
   late List<String> _imagePathVariants;
   final Set<String> _pendingVariantSources = {};
 
 
-  // Image click — list of polygons in normalized (0–1) coordinates
+  // Polygons in normalized (0 to 1) coordinates.
   List<List<Offset>> _selectedImageAreas = [];
 
-  // Flashcard
   late final TextEditingController _flashcardFrontTextController;
   late final TextEditingController _flashcardBackTextController;
-  // Each side's attachments, first one first. More than one means one is
-  // picked at random per showing; all are of one media kind.
+  // All of one media kind; one is picked at random per showing.
   final List<String> _flashcardFrontMedia = [];
   final List<String> _flashcardBackMedia = [];
-  // Flashcard picks still at their source path, copied in on save.
+  // Source paths, copied into storage on save.
   final Set<String> _flashcardPendingSources = {};
-  // No longer editable here (the reversed copy covers that need), only kept
-  // so saving a card that has it set does not silently drop it.
+  // Not editable here; kept so saving does not drop it.
   bool _flashcardRandomizeSides = false;
 
-  /// A side's first attachment: the one its `'front'`/`'back'` occlusion
-  /// belongs to and the one carried across an answer-type switch.
+  /// The side's occlusion belongs to its first attachment.
   String? get _flashcardFrontImagePath =>
       _flashcardFrontMedia.isEmpty ? null : _flashcardFrontMedia.first;
   String? get _flashcardBackImagePath =>
       _flashcardBackMedia.isEmpty ? null : _flashcardBackMedia.first;
 
-  // Sorting
   late final List<TextEditingController> _sortingControllers;
   bool _sortingShowPreFilled = true;
   bool _sortingManualAddItems = false;
 
-  // Set
   late final List<TextEditingController> _setControllers;
 
-  // External
   late final TextEditingController _externalUrlController;
   late final TextEditingController _externalAppController;
   late final TextEditingController _externalItemCountController;
   late Set<String> _externalAppPlatforms;
 
-  // Pending image flags — tracks whether the current image path for each slot
-  // is a temp source file that hasn't been copied to app storage yet.
-  // Needed to carry pending images across answer-type switches.
+  // Whether the image is a source path, not yet copied into storage.
   bool _imageClickImagePending = false;
 
-  // mapRegion: the region to find. The map itself is the question's
-  // _imagePath, which comes from an imported pack and is never edited here.
+  // The map itself (_imagePath) comes from a pack and is not editable.
   String _mapRegionId = '';
-  // The layer of a map shared by several quizzes, kept as imported.
+  // Kept as imported.
   String? _mapRegionLayer;
 
-  // Per-image occlusion: key = image path for variants, 'front'/'back' for flashcard.
-  // Stored as v2 JSON {"v":2,"perImage":{...}} in the DB occlusionConfig column.
+  // Keyed by image path, or 'front'/'back' for flashcards. Stored as
+  // {"v":2,"perImage":{...}}.
   Map<String, OcclusionData> _occlusionDataByImage = {};
 
-  // Original image paths captured at init (edit mode only) for orphan detection on save.
+  // Edit mode only, for orphan detection on save.
   late final Set<String> _originalImagePaths;
 
-  // Focus nodes — kept in sync with their corresponding controller lists.
+  // Focus nodes, kept in sync with the controller lists.
   late final FocusNode _questionFocusNode;
 
-  // The explanation field shows one line until focused, then grows so long
-  // Markdown explanations can actually be edited.
+  // The explanation shows one line until focused, then grows.
   late final FocusNode _explanationFocusNode;
   late final List<FocusNode> _optionFocusNodes;
   late final List<FocusNode> _acceptedAnswerFocusNodes;
@@ -137,9 +123,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
   bool get _hasChanges => _isDirty;
 
-  /// Images that support per-image occlusion for the current answer type.
-  /// imageClick returns empty (not supported). Each entry carries a stable
-  /// key ('front'/'back' or image path) and a display label.
+  /// Empty when the answer type has no occlusion.
   List<OcclusionImageEntry> get _occlusionImages {
     final l10n = AppLocalizations.of(context);
     if (_answerType == 'imageClick' || _answerType == 'mapRegion') return [];
@@ -153,8 +137,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
           OcclusionImageEntry(key: 'back', label: l10n.flashcardBack, imagePath: _flashcardBackImagePath!),
       ];
     }
-    // Occlusion only makes sense on a still picture, so audio and video
-    // attachments are filtered out before the editor ever sees them.
+    // Occlusion needs a still picture.
     final images =
         _imagePathVariants.where((p) => mediaKindOf(p).isImage).toList();
     return images.asMap().entries.map((e) => OcclusionImageEntry(
@@ -166,8 +149,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     )).toList();
   }
 
-  /// Whether a flashcard side has occlusion and more than one attachment, so
-  /// the occlusion (bound to the first) is missing whenever another is picked.
+  /// Whether a side has occlusion and other attachments that show without it.
   bool get _flashcardOcclusionSkipsVariants {
     if (_answerType != 'flashcard') return false;
     bool skips(String key, List<String> media) =>
@@ -180,12 +162,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     if (!_isDirty) setState(() => _isDirty = true);
   }
 
-  /// Attaches a listener that marks the form dirty only when the controller's
-  /// *text* actually changes. A TextEditingController also notifies on selection
-  /// and composing-region changes — e.g. when a field gains focus on open, the
-  /// cursor moves from the initial offset to the end of the text — which must
-  /// NOT count as an edit, otherwise an untouched question is flagged as
-  /// modified the moment it opens.
+  /// Marks the form dirty only on text changes. A controller also notifies on
+  /// selection changes, such as when a field gains focus.
   void _addTextDirtyListener(TextEditingController c) {
     var lastText = c.text;
     c.addListener(() {
@@ -302,7 +280,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         _mapRegionLayer = mapConfig.layer;
       }
     } else {
-      // Add mode defaults
       _optionControllers =
           List.generate(4, (_) => TextEditingController());
       _correctIndices = {0};
@@ -324,7 +301,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       ...externalConfig?.appPlatforms ?? ExternalConfig.defaultAppPlatforms
     };
 
-    // Occlusion config — v2: {"v":2,"perImage":{...}}; legacy v1: raw OcclusionData JSON
+    // v2: {"v":2,"perImage":{...}}; v1: a bare OcclusionData.
     if (q?.occlusionConfig != null) {
       try {
         final occJson = jsonDecode(q!.occlusionConfig!) as Map<String, dynamic>;
@@ -335,7 +312,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
               e.key: OcclusionData.fromJson(e.value as Map<String, dynamic>)
           };
         } else {
-          // Legacy v1 — assign to first applicable image
+          // v1 belongs to the first image.
           final legacy = OcclusionData.fromJson(occJson);
           if (!legacy.isEmpty) {
             if (_answerType == 'flashcard') {
@@ -348,8 +325,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       } catch (_) {}
     }
 
-    // Image variants: load from new column if set, fall back to legacy imagePath.
-    // imageClick uses a single _imagePath managed by _pickerKey instead.
+    // imageClick has a single _imagePath instead.
     if (_answerType == 'imageClick' ||
         _answerType == 'flashcard' ||
         _answerType == 'mapRegion') {
@@ -362,13 +338,11 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         _imagePathVariants = [];
       }
     } else if (q?.imagePath != null) {
-      // Legacy single-image question: migrate into the variants list.
       _imagePathVariants = [q!.imagePath!];
     } else {
       _imagePathVariants = [];
     }
 
-    // Capture original image paths for orphan detection on save (edit mode only).
     if (widget.isEditing) {
       _originalImagePaths = <String>{};
       for (final p in _imagePathVariants) {
@@ -392,8 +366,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     _sortingFocusNodes = List.generate(_sortingControllers.length, (_) => FocusNode());
     _setFocusNodes = List.generate(_setControllers.length, (_) => FocusNode());
     _flashcardBackFocusNode = FocusNode();
-    // The front text field is multiline, so Tab would normally insert a tab
-    // character. Intercept Tab (without Shift) to jump straight to the back field.
+    // Tab moves to the back field; a multiline field would insert a tab.
     _flashcardFrontFocusNode = FocusNode(
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
@@ -497,9 +470,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                                 v!.trim().isEmpty ? l10n.required : null,
                           ),
                         ),
-                        // imageClick owns its own single image (the one the
-                        // click areas are drawn on), so it gets no clip button.
-                        // An external quiz shows no media at all.
+                        // imageClick has its own image, an external quiz none.
                         if (_answerType != 'imageClick' &&
                             _answerType != 'external' &&
                             _answerType != 'mapRegion') ...[
@@ -521,8 +492,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // A map question only makes sense with its pack's map,
-                  // so its type is fixed; only the region can change.
+                  // A map question only works with its pack's map, so its type
+                  // is fixed.
                   if (_answerType != 'mapRegion') ...[
                     AnswerTypeSelector(
                       selected: _answerType,
@@ -781,9 +752,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   );
   }
 
-  /// Swaps a flashcard's front and back: text, attachments and the
-  /// occlusion, which is keyed by side. Pending sources are paths, so they
-  /// stay valid on either side.
   void _swapFlashcardSides() {
     setState(() {
       final frontText = _flashcardFrontTextController.text;
@@ -811,40 +779,32 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
   // ── Attachment handling ────────────────────────────────────────────────────
 
-  /// Appends a picked attachment to the randomized list.
-  ///
-  /// The file is *not* copied into app storage yet — a picked source stays put
-  /// until save (tracked in [_pendingVariantSources]), which matters far more
-  /// now that an attachment can be a hundred-megabyte video.
+  /// The file is copied into storage on save, not here (tracked in
+  /// [_pendingVariantSources]).
   Future<void> _attachMediaVariant(MediaKind kind, String path) async {
     if (!mounted) return;
     setState(() {
       _imagePathVariants.add(path);
-      // A library pick is already a stored filename; an explorer pick is still
-      // an absolute path into the user's own files and stays put until save.
+      // A library pick is a stored filename, any other pick an absolute path.
       if (!isStoredMedia(path)) _pendingVariantSources.add(path);
       _isDirty = true;
     });
   }
 
-  /// Adds an attachment to one flashcard side. With more than one, a side
-  /// shows one of them at random each time the card comes up; the side's
-  /// button only offers the kind already attached, so they never mix.
+  /// Appends an attachment. The button offers only the kind already attached.
   Future<void> _attachFlashcardMedia(
       {required bool front, required String path}) async {
     final media = front ? _flashcardFrontMedia : _flashcardBackMedia;
     if (media.contains(path) || !mounted) return;
     setState(() {
       media.add(path);
-      // A library pick already lives in the content folder; an explorer pick
-      // does not and stays where it is until save.
+      // A library pick is a stored filename, any other pick an absolute path.
       if (!isStoredMedia(path)) _flashcardPendingSources.add(path);
       _isDirty = true;
     });
   }
 
-  /// Removes one attachment from a flashcard side. The side's occlusion
-  /// belongs to its first attachment, so it goes when that one does.
+  /// The occlusion belongs to the first attachment and goes with it.
   void _removeFlashcardMedia({required bool front, required String path}) {
     final media = front ? _flashcardFrontMedia : _flashcardBackMedia;
     final index = media.indexOf(path);
@@ -861,13 +821,12 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     _discardImage(path);
   }
 
-  /// Copies a flashcard side's pending picks into app storage, in place, and
-  /// returns the side's final list.
+  /// Copies pending picks into storage and returns the final list.
   Future<List<String>> _flushFlashcardMedia(List<String> media) async {
     for (var i = 0; i < media.length; i++) {
       final path = media[i];
       if (!_flashcardPendingSources.contains(path)) continue;
-      // ?? keeps the source: a failed copy must not strip the attachment.
+      // ?? keeps the source, so a failed copy does not strip the attachment.
       final stored = await copyMediaIntoStorage(path) ?? path;
       media[i] = stored;
       if (stored != path) _flashcardPendingSources.remove(path);
@@ -880,19 +839,15 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     setState(() {
       _imagePathVariants.remove(path);
       _occlusionDataByImage.remove(path);
-      // A pending source was never copied anywhere, so dropping it from the
-      // list is all there is to undo.
+      // A pending source was never copied, so there is no file to delete.
       _pendingVariantSources.remove(path);
       _isDirty = true;
     });
     _discardImage(path);
   }
 
-  /// Every image path the form still points at, so an image dropped from one
-  /// slot isn't deleted while another slot (or the other flashcard side, or a
-  /// duplicate variant) still shows it.
-  // `if` elements instead of `?x`: build_runner's bundled analyzer can't parse
-  // null-aware elements, and it scans every file.
+  /// Every image path still in use by the form.
+  // No `?x` elements: build_runner's bundled analyzer cannot parse them.
   Set<String> get _pathsStillInForm => {
         // ignore: use_null_aware_elements
         if (_imagePath != null) _imagePath!,
@@ -901,21 +856,12 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         ..._imagePathVariants,
       };
 
-  /// Called when [path] is removed from a slot (the X button) or replaced.
-  ///
-  /// Always forgets the cached decode. Deletes the file too, but only when it
-  /// is safe on every count:
-  ///
-  ///  1. not a bundled asset;
-  ///  2. inside app storage — a picked image is not copied until save, so its
-  ///     path still points at the user's *own* file and deleting it would
-  ///     destroy something we never owned;
-  ///  3. not one this question already had when the screen opened — those keep
-  ///     going through the save-time orphan prompt, so removing one and then
-  ///     discarding the edit can't strand the saved question on a deleted file;
-  ///  4. not still shown somewhere else in this form;
-  ///  5. not referenced by any other question, quiz or folder — an "existing
-  ///     image" picked from the library is shared, and stays.
+  /// Called when [path] is removed from a slot or replaced. Forgets the cached
+  /// decode, and deletes the file only when it:
+  /// - is in app storage (a pending pick is still the user's own file);
+  /// - was added since the screen opened (the save-time prompt handles older
+  /// ones, so discarding the edit loses nothing);
+  /// - is used nowhere else in this form or in the library.
   Future<void> _discardImage(String? path) async {
     if (path == null || path.isEmpty) return;
     await evictImageCache(path);
@@ -983,8 +929,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
 
   // ── Answer type switching ──────────────────────────────────────────────────
 
-  /// Returns the set of occlusion keys (with non-empty data) that cannot be
-  /// remapped to [newType] and will therefore be lost.
+  /// Occlusion keys that cannot be remapped to [newType] and will be lost.
   Set<String> _computeLostOcclusionKeys(String newType) {
     if (_occlusionDataByImage.isEmpty) return {};
     final nonEmptyKeys = _occlusionDataByImage.entries
@@ -993,19 +938,16 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         .toSet();
     if (nonEmptyKeys.isEmpty) return {};
 
-    // imageClick: no occlusion at all
     if (newType == 'imageClick') return nonEmptyKeys;
 
     final oldIsVariant = _answerType != 'flashcard' && _answerType != 'imageClick';
     final newIsVariant = newType != 'flashcard' && newType != 'imageClick';
 
-    // Between variant-based types: image paths carry over unchanged
     if (oldIsVariant && newIsVariant) return {};
 
-    // imageClick → anything: nothing to lose (imageClick had no occlusion)
     if (_answerType == 'imageClick') return {};
 
-    // flashcard → variant: 'front' remaps to carryImage; 'back' is lost
+    // 'front' moves to carryImage, 'back' is lost.
     if (_answerType == 'flashcard' && newIsVariant) {
       final canRemap = _flashcardFrontImagePath != null && nonEmptyKeys.contains('front');
       final lost = <String>{};
@@ -1014,7 +956,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       return lost;
     }
 
-    // variant → flashcard: first variant remaps to 'front'; others are lost
+    // The first variant becomes 'front', the others are lost.
     if (oldIsVariant && newType == 'flashcard') {
       final carryImage = _imagePathVariants.isNotEmpty ? _imagePathVariants.first : null;
       return nonEmptyKeys.where((k) => k != carryImage).toSet();
@@ -1023,7 +965,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     return {};
   }
 
-  /// Builds the new occlusion map after a type switch, remapping carried keys.
   Map<String, OcclusionData> _remapOcclusionForTypeSwitch(
       String newType, String? carryImage) {
     if (_occlusionDataByImage.isEmpty) return {};
@@ -1050,10 +991,9 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     return {};
   }
 
-  /// Copies the non-empty row texts of [from] into [toControllers] in order,
-  /// resizing the target (and its [toFocusNodes]) to match, with at least two
-  /// rows. Does nothing when [from] is empty, so switching away from a blank
-  /// list never wipes rows the target already had.
+  /// Copies the non-empty rows of [from] in order, resizing the target to at
+  /// least two rows. Does nothing when [from] is empty, so existing rows are
+  /// never wiped.
   void _copyRows(List<TextEditingController> from,
       List<TextEditingController> toControllers, List<FocusNode> toFocusNodes) {
     final texts = [
@@ -1080,7 +1020,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
   Future<void> _onAnswerTypeChanged(String newType) async {
     if (newType == _answerType) return;
 
-    // Warn if occlusion data would be irreversibly lost
     final lostKeys = _computeLostOcclusionKeys(newType);
     if (lostKeys.isNotEmpty && mounted) {
       final l10n = AppLocalizations.of(context);
@@ -1104,7 +1043,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       if (confirmed != true || !mounted) return;
     }
 
-    // Determine carry-over image (carry even if pending — pending state preserved)
+    // Carried even when pending.
     String? carryImage;
     bool carryIsPending = false;
     if (_answerType == 'flashcard') {
@@ -1118,17 +1057,15 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       carryIsPending = _pendingVariantSources.contains(carryImage);
     }
 
-    // The switch keeps at most carryImage; everything else the old type held is
-    // being dropped and gets the same treatment as the X button.
+    // Everything but carryImage is dropped, as with the X button.
     final droppedPaths = _pathsStillInForm
         // ignore: use_null_aware_elements
         .difference({if (carryImage != null) carryImage});
 
     final newOcclusion = _remapOcclusionForTypeSwitch(newType, carryImage);
 
-    // Carry text across the flashcard boundary so it isn't lost on switch.
-    // The question field maps to the flashcard front side; for typed questions
-    // the first accepted answer additionally maps to the flashcard back side.
+    // The question field maps to the front, a typed question's first accepted
+    // answer to the back.
     if (newType == 'flashcard' && _answerType != 'flashcard') {
       _flashcardFrontTextController.text = _questionController.text;
       if (_answerType == 'typed' && _acceptedAnswerControllers.isNotEmpty) {
@@ -1141,8 +1078,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       }
     }
 
-    // Set and sorting share the same row format (canonical, alternatives…),
-    // so their rows carry over one-to-one in the same order.
+    // Set and sorting share the same row format.
     if (_answerType == 'set' && newType == 'sorting') {
       _copyRows(_setControllers, _sortingControllers, _sortingFocusNodes);
     } else if (_answerType == 'sorting' && newType == 'set') {
@@ -1150,7 +1086,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     }
 
     setState(() {
-      // Clear old type's image state
       if (_answerType == 'flashcard') {
         _flashcardFrontMedia.clear();
         _flashcardBackMedia.clear();
@@ -1164,7 +1099,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         _pendingVariantSources.clear();
       }
 
-      // Apply carry-over to new type (preserve pending state)
       if (carryImage != null) {
         if (newType == 'flashcard') {
           _flashcardFrontMedia.add(carryImage);
@@ -1188,8 +1122,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     }
   }
 
-  /// True while [_save] runs. It awaits several writes before popping, and a
-  /// second click or Ctrl+S in that window would insert the question again.
+  /// Blocks a second save, which would insert the question again.
   bool _saving = false;
 
   Future<void> _save() async {
@@ -1209,10 +1142,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     var questionText = _questionController.text.trim();
 
     final String answerConfig;
-    // imageClick/flashcard use a single imagePath; all other types use the
-    // imagePathVariants list and derive imagePath from its first element.
     String? singleImagePath; // only set for imageClick / flashcard
-    // Wider-scoped so the orphan check below can read them after the if/else chain.
     var resolvedFrontMedia = const <String>[];
     var resolvedBackMedia = const <String>[];
 
@@ -1231,8 +1161,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       });
     } else if (_answerType == 'imageClick') {
       if (_imageClickImagePending && _imagePath != null) {
-        // ?? keeps the existing value: a failed copy must not silently strip
-        // the attachment off the question.
+        // ?? keeps the old value, so a failed copy does not strip the
+        // attachment.
         singleImagePath = await copyMediaIntoStorage(_imagePath!) ?? _imagePath;
         if (mounted) setState(() { _imagePath = singleImagePath; _imageClickImagePending = false; });
       } else {
@@ -1250,7 +1180,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
     } else if (_answerType == 'flashcard') {
       final frontText = _flashcardFrontTextController.text.trim();
       final backText = _flashcardBackTextController.text.trim();
-      // Auto-populate questionText from front side (used in list views)
+      // List views show questionText, so it is filled from the card.
       questionText = frontText.isNotEmpty ? frontText : backText.isNotEmpty ? backText : 'Flashcard';
       resolvedFrontMedia = await _flushFlashcardMedia(_flashcardFrontMedia);
       resolvedBackMedia = await _flushFlashcardMedia(_flashcardBackMedia);
@@ -1275,7 +1205,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         randomizeSides: _flashcardRandomizeSides,
       ).toJson());
     } else if (_answerType == 'sorting') {
-      // Each field is comma-separated: first form = canonical item, rest = alternatives.
+      // Comma-separated: canonical item first, then alternatives.
       final items = <String>[];
       final alternatives = <List<String>>[];
       for (final c in _sortingControllers) {
@@ -1303,7 +1233,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         manualAddItems: _sortingManualAddItems,
       ).toJson());
     } else if (_answerType == 'set') {
-      // Each field is comma-separated: first form = canonical, rest = alternatives.
+      // Comma-separated: canonical answer first, then alternatives.
       final answers = <String>[];
       final alternatives = <List<String>>[];
       for (final c in _setControllers) {
@@ -1364,7 +1294,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
           jsonEncode(MapRegionConfig(regionId: _mapRegionId, layer: _mapRegionLayer)
               .toJson());
     } else {
-      // typed
       answerConfig = jsonEncode({
         'acceptedAnswers': _acceptedAnswerControllers
             .map((c) => c.text.trim())
@@ -1373,7 +1302,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       });
     }
 
-    // Flush pending image variants — copy source files to app storage now.
     if (_pendingVariantSources.isNotEmpty) {
       final oldPaths = List<String>.from(_imagePathVariants);
       final resolved = <String>[];
@@ -1388,7 +1316,7 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
         ..clear()
         ..addAll(resolved);
       _pendingVariantSources.clear();
-      // Remap occlusion keys from old pending paths to new saved paths
+      // Occlusion is keyed by path, which changes when a file is copied.
       final remapped = <String, OcclusionData>{};
       for (int i = 0; i < oldPaths.length; i++) {
         final entry = _occlusionDataByImage[oldPaths[i]];
@@ -1400,9 +1328,8 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       _occlusionDataByImage = remapped;
     }
 
-    // Build image fields for the companion.
-    // imageClick / flashcard: singleImagePath, no variants.
-    // All other types: variants list drives both columns.
+    // imageClick and flashcard have no variants; for other types the list fills
+    // both columns.
     final bool usesVariants = _answerType != 'imageClick' &&
         _answerType != 'flashcard' &&
         _answerType != 'mapRegion';
@@ -1537,7 +1464,6 @@ class _EditQuestionScreenState extends State<EditQuestionScreen> {
       );
     }
 
-    // Insert reversed sibling
     final reversedQuestionText = backText.isNotEmpty ? backText : frontText.isNotEmpty ? frontText : 'Flashcard';
     final reversedConfig = jsonEncode(FlashcardConfig.withMedia(
       frontText: backText.isEmpty ? null : backText,

@@ -15,7 +15,7 @@ import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// The selection mode and card menu of the problem cards screen. Two leeches and two suspended cards.
+/// Two leeches and two suspended cards.
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -72,7 +72,7 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  /// Lets Hive's real file writes finish, then draws the result.
+  /// Lets Hive's file writes finish, then draws the result.
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(
@@ -81,7 +81,7 @@ void main() {
     }
   }
 
-  /// Taps in the real zone, so the Hive writes the tap starts can finish.
+  /// In the real zone, so the Hive writes can finish.
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.runAsync(() => tester.tap(finder));
     await settle(tester);
@@ -97,7 +97,6 @@ void main() {
     await settle(tester);
   }
 
-  /// Opens the three dots menu inside [parent] and picks [label].
   Future<void> pickFromMenu(
       WidgetTester tester, Finder parent, String label) async {
     await tap(tester,
@@ -139,7 +138,7 @@ void main() {
     expect(isSuspended('parked one'), isTrue);
   });
 
-  // Last: the question is gone from the shared database afterwards.
+  // Last, since it removes the question from the shared database.
   testWidgets('a card menu can delete the question, after asking',
       (tester) async {
     await open(tester);

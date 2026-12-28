@@ -1,37 +1,33 @@
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/review_log_service.dart' show ReviewLogEntry;
 
-/// Why an encouraging message is shown during a session. The screen words it
-/// (several variants each) through the localizations.
+/// Why an encouraging message is shown.
 enum EncouragementKind {
-  /// A combo milestone was reached.
   combo,
 
   /// A correct answer after a run of misses.
   comeback,
 
-  /// Halfway through a long session.
   halfway,
 
   /// Another round number of answers in a long session.
   steady,
 
-  /// Only one question left.
   oneMore,
 }
 
-/// What a card's SRS answer did to it, for the end-of-session highlights.
+/// What an SRS answer did to a card.
 class CardTransition {
-  /// A card studied for the first time and not answered Again.
+  /// First studied, and not answered Again.
   final bool newLearned;
 
-  /// A learning or relearning card that moved into review.
+  /// Moved from (re)learning into review.
   final bool promoted;
 
-  /// The card's next review is [SessionTracker.restingLongThreshold] or more away.
+  /// Next review at least [SessionTracker.restingLongThreshold] away.
   final bool restingLong;
 
-  /// A card in review answered Again.
+  /// Answered Again while in review.
   final bool lapsed;
 
   const CardTransition({
@@ -43,8 +39,7 @@ class CardTransition {
 
   static const none = CardTransition();
 
-  /// Compares a card before and after an answer. [before] is null for a card
-  /// that had no stored data yet.
+  /// [before] is null for a card without stored data.
   factory CardTransition.of(UserQuestionData? before, UserQuestionData after,
       SrsQuality quality, DateTime now) {
     final prior = before == null
@@ -66,22 +61,19 @@ class CardTransition {
   }
 }
 
-/// The in-session effects an answer earns, computed before it is recorded so
-/// the screen can celebrate at once.
+/// The effects an answer earns.
 class AnswerFeedback {
-  /// The combo after this answer (0 after a miss).
+  /// After this answer; 0 after a miss.
   final int combo;
 
-  /// The combo this answer broke, 0 when it broke none.
+  /// 0 when no combo broke.
   final int brokenCombo;
 
-  /// A combo milestone big enough for the lightning strike.
   final bool lightning;
 
-  /// An encouraging message to show, or null.
   final EncouragementKind? encouragement;
 
-  /// Answers in the session, this one included.
+  /// Including this one.
   final int answered;
 
   const AnswerFeedback({
@@ -93,17 +85,16 @@ class AnswerFeedback {
   });
 }
 
-/// Counts what happens in one quiz or SRS session: the combo, answer times
-/// and (in SRS) what answers did to cards. Owned by the session screen, which
-/// records each answer once it is final and keeps copies for undo.
+/// Combo, answer times and card transitions of one session. The session screen
+/// records final answers and keeps copies for undo.
 class SessionTracker {
-  /// Session length in questions, for the halfway and one-more messages.
+  /// In questions.
   final int total;
 
-  /// Questions between two messages (combo milestones excepted).
+  /// Minimum answers between two messages, combo milestones excepted.
   static const encouragementCooldown = 4;
 
-  /// From this length on a session gets halfway and steady messages.
+  /// Minimum length for halfway and steady messages.
   static const longSession = 20;
 
   static const restingLongThreshold = Duration(days: 30);
@@ -115,11 +106,9 @@ class SessionTracker {
   int answered = 0;
   int correct = 0;
 
-  /// Misses in a row right now.
   int missStreak = 0;
 
-  /// Whether any answer this session came after two or more misses in a row
-  /// and was correct.
+  /// Whether a correct answer followed two or more misses in a row.
   bool hadComeback = false;
 
   int newLearned = 0;
@@ -129,7 +118,7 @@ class SessionTracker {
 
   final List<Duration> answerTimes = [];
 
-  /// The answer count when the last message was shown.
+  /// Answer count at the last message.
   int _lastEncouragementAt = -encouragementCooldown;
 
   SessionTracker({required this.total, DateTime? startedAt})
@@ -152,10 +141,8 @@ class SessionTracker {
     answerTimes.addAll(o.answerTimes);
   }
 
-  /// A snapshot for undo.
   SessionTracker copy() => SessionTracker._copy(this);
 
-  /// Puts back a [copy] taken earlier.
   void restore(SessionTracker o) {
     combo = o.combo;
     bestCombo = o.bestCombo;
@@ -173,15 +160,12 @@ class SessionTracker {
       ..addAll(o.answerTimes);
   }
 
-  /// Combo milestones that earn a message.
   static bool isComboMilestone(int n) =>
       const {5, 10, 15, 20, 25, 30, 40, 50}.contains(n) || (n > 50 && n % 25 == 0);
 
-  /// Combo milestones that earn the lightning strike: 10, then every 25.
   static bool isLightningMilestone(int n) => n == 10 || (n > 0 && n % 25 == 0);
 
-  /// What answering the current question [correct]ly or not would earn,
-  /// without recording it. [record] computes the same thing.
+  /// What an answer would earn, without recording it.
   AnswerFeedback preview(bool correct) {
     final next = correct ? combo + 1 : 0;
     final number = answered + 1;
@@ -208,7 +192,7 @@ class SessionTracker {
     );
   }
 
-  /// Records a final answer and returns what it earned (as [preview] did).
+  /// Records a final answer and returns what it earned.
   AnswerFeedback record(bool correct,
       {Duration? time, CardTransition transition = CardTransition.none}) {
     final feedback = preview(correct);

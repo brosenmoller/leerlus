@@ -8,25 +8,18 @@ import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/utils/folder_navigation.dart';
 import 'package:leerlus/widgets/folder_breadcrumbs.dart';
 
-/// Live search over folders, quizzes and questions, with [FilterChip]s picking
-/// which sections are shown. Shared by the root manage screen and the folder
-/// management screen.
-///
-/// Tapping a folder opens its management screen; tapping a quiz or a question
-/// opens the question management screen (questions are scrolled to and
-/// highlighted there).
+/// Live search over folders, quizzes and questions, with a chip per section. A
+/// question opens its quiz's question list, scrolled to the question.
 class ContentSearchView extends StatefulWidget {
   final AppDatabase db;
 
-  /// The current search text. Empty means [emptyQueryChild] is shown instead of
-  /// results — the chips stay visible either way.
+  /// Empty shows [emptyQueryChild].
   final String query;
 
-  /// Limits results to this folder's subtree; null searches the whole app.
+  /// Limits results to this folder's subtree; null searches everything.
   final String? scopeFolderId;
 
-  /// Shown below the chips while [query] is empty (normally the folder's
-  /// regular contents list).
+  /// Shown below the chips while [query] is empty.
   final Widget emptyQueryChild;
 
   const ContentSearchView({
@@ -42,10 +35,7 @@ class ContentSearchView extends StatefulWidget {
 }
 
 class _ContentSearchViewState extends State<ContentSearchView> {
-  // Which result sections are shown. All three default to on: hunting for a
-  // specific card is the common case, so questions being opt-in only meant
-  // re-enabling the chip on every search. State lives here, so leaving search
-  // (which disposes this widget) restores the defaults.
+  // Kept here, so leaving the search restores the defaults.
   bool _showFolders = true;
   bool _showQuizzes = true;
   bool _showQuestions = true;
@@ -97,9 +87,8 @@ class _ContentSearchViewState extends State<ContentSearchView> {
     );
   }
 
-  /// Ids of [rootId] and every folder below it. Walked from the folder list the
-  /// stream already delivered rather than through `db.getFolderSubtreeIds`,
-  /// which is async and would mean a round trip per keystroke.
+  /// [rootId] and every folder below it. Uses the list the stream delivered,
+  /// since `db.getFolderSubtreeIds` would query on every keystroke.
   Set<String> _subtreeIds(List<Folder> allFolders, String rootId) {
     final childrenOf = <String, List<String>>{};
     for (final f in allFolders) {
@@ -135,9 +124,7 @@ class _ContentSearchViewState extends State<ContentSearchView> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                // null = unscoped. The scope folder itself is a valid home for
-                // quizzes but is never listed as a result of searching inside
-                // itself.
+                // Null = unscoped. The scope folder itself is never a result.
                 final scope = widget.scopeFolderId == null
                     ? null
                     : _subtreeIds(folderSnap.data!, widget.scopeFolderId!);
@@ -166,10 +153,8 @@ class _ContentSearchViewState extends State<ContentSearchView> {
                       ..sort((a, b) => a.title.compareTo(b.title)))
                     : const <Quiz>[];
 
-                // Resolve each matching question to the quiz it lives in so the
-                // tile knows where to navigate; skip orphans with no owner.
-                // The reverse map is built once — a per-question lookup would
-                // rescan every quiz's question list.
+                // Built once instead of scanning every quiz per question.
+                // Questions without a quiz are skipped.
                 final quizById = {for (final q in quizSnap.data!) q.id: q};
                 final questions = <_QuestionHit>[];
                 if (_showQuestions) {
@@ -262,8 +247,7 @@ class _ContentSearchViewState extends State<ContentSearchView> {
     );
   }
 
-  /// With breadcrumbs showing the path, back should walk up it, so the folder
-  /// opens on top of its ancestors. Otherwise it is a plain push.
+  /// On wide screens back walks up the breadcrumb path.
   void _openFolder(BuildContext context, Folder f, List<Folder> allFolders) {
     final db = widget.db;
     if (!showBreadcrumbs(context)) {
@@ -288,7 +272,6 @@ class _ContentSearchViewState extends State<ContentSearchView> {
     );
   }
 
-  /// Subtitle showing the parent folder's title, or null at the root.
   Widget? _parentSubtitle(String? parentFolderId) {
     if (parentFolderId == null) return null;
     final title = QuestionService().getFolder(parentFolderId)?.title;
@@ -296,14 +279,12 @@ class _ContentSearchViewState extends State<ContentSearchView> {
   }
 }
 
-/// A question search hit paired with the quiz it belongs to (for navigation).
 class _QuestionHit {
   final Question question;
   final Quiz quiz;
   const _QuestionHit(this.question, this.quiz);
 }
 
-/// Section header used in the search results list.
 class _SearchSectionHeader extends StatelessWidget {
   final String label;
   const _SearchSectionHeader({required this.label});

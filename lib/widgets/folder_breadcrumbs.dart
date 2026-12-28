@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Breadcrumbs are only shown from this width up. On phones the path is too
-/// long for the app bar, so those screens keep their plain title + back.
+/// On narrower screens the path does not fit the app bar.
 const double kBreadcrumbMinWidth = 840;
 
 bool showBreadcrumbs(BuildContext context) =>
@@ -9,9 +8,8 @@ bool showBreadcrumbs(BuildContext context) =>
 
 typedef Crumb = ({String id, String title});
 
-/// The folders from the root down to [id] (root itself excluded, [id] last).
-/// The visited set guards against a parent cycle that a bad sync could leave
-/// behind.
+/// The folders from below the root down to [id]. The visited set guards against
+/// a parent cycle.
 List<Crumb> ancestorPath(
   String? id, {
   required String? Function(String id) parentOf,
@@ -29,15 +27,14 @@ List<Crumb> ancestorPath(
   return path;
 }
 
-/// A horizontally scrolling "Root > Folder > Subfolder" row. Every crumb but
-/// the last (the current folder) is tappable; [onTap] gets null for the root.
+/// A scrolling "Root > Folder > Subfolder" row. The last crumb is not tappable;
+/// [onTap] gets null for the root.
 class FolderBreadcrumbs extends StatefulWidget {
   final String rootLabel;
   final List<Crumb> path;
   final ValueChanged<String?> onTap;
 
-  /// Colors for tappable crumbs and the current one. Default to the theme's
-  /// primary color and regular text color.
+  /// Default to the primary color and the regular text color.
   final Color? linkColor;
   final Color? currentColor;
 
@@ -50,7 +47,7 @@ class FolderBreadcrumbs extends StatefulWidget {
     this.currentColor,
   });
 
-  /// Height to reserve when used as an app bar's `bottom`.
+  /// For use as an app bar's `bottom`.
   static const double height = 44;
 
   @override
@@ -78,8 +75,7 @@ class _FolderBreadcrumbsState extends State<FolderBreadcrumbs> {
     super.dispose();
   }
 
-  /// Keeps the current (last) crumb in view when the path is wider than the
-  /// screen.
+  /// Keeps the last crumb in view.
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {

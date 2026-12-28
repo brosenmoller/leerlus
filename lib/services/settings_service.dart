@@ -19,12 +19,9 @@ class SettingsService {
 
   // ── Sync ─────────────────────────────────────────────────────────────────
   //
-  // Every setting is either synced to peers or kept on this device, and every
-  // write goes through [_set], which asserts the key is classified. When you add
-  // a setting, put its key in [syncedKeys] (the default: study preferences the
-  // user expects on every device) or [localKeys] (paths, per-day counters,
-  // anything that only makes sense on this machine). Synced keys are merged
-  // last-write-wins on the per-key timestamp [_set] records under [_kUpdatedAt].
+  // Every key belongs in [syncedKeys] (the default) or [localKeys] (paths,
+  // per-day counters and other device-specific values); [_set] asserts it.
+  // Synced keys merge last-write-wins on their timestamp in [_kUpdatedAt].
 
   static const _kLanguageCode = 'languageCode';
   static const _kUpdatedAt = 'settings_updated_at';
@@ -73,7 +70,7 @@ class SettingsService {
     _kNewReleasedToday,
   };
 
-  /// Stored as doubles; JSON may hand back an int for a whole number.
+  /// JSON may hand back an int for a whole number.
   static const _doubleKeys = {
     _kLapseMult,
     _kEaseAgain,
@@ -86,13 +83,13 @@ class SettingsService {
     _kFsrsRetention,
   };
 
-  /// Source of the change times; tests swap it for a fixed clock.
+  /// Replaceable in tests.
   DateTime Function() clock = DateTime.now;
 
   Map<String, String> _stamps() =>
       ((_box.get(_kUpdatedAt) as Map?) ?? const {}).cast<String, String>();
 
-  /// Writes [value] (null deletes it) and, for a synced key, stamps the time.
+  /// Null deletes the key. Stamps the change time of a synced key.
   Future<void> _set(String key, Object? value) async {
     assert(syncedKeys.contains(key) || localKeys.contains(key),
         'Setting "$key" is in neither syncedKeys nor localKeys');
@@ -108,17 +105,16 @@ class SettingsService {
     }
   }
 
-  /// The synced settings with their change times. Unset keys are included as
-  /// null so a hard sync can reset them on the receiver.
+  /// Unset keys are included as null, so a hard sync resets them on the
+  /// receiver.
   Map<String, dynamic> exportForSync() => {
         'values': {for (final k in syncedKeys) k: _box.get(k)},
         'updatedAt': _stamps(),
       };
 
-  /// Applies a peer's [exportForSync]. A key is taken when the peer's stamp is
-  /// strictly newer than ours (no stamp never wins), or always when
-  /// [overwrite] (hard sync), which also copies the peer's stamps verbatim so
-  /// both devices end up identical. Returns whether any value changed.
+  /// Takes a key when the peer's stamp is strictly newer; a missing stamp never
+  /// wins. [overwrite] (hard sync) takes everything, stamps included. Returns
+  /// whether any value changed.
   Future<bool> mergeFromSync(Map<String, dynamic> data,
       {required bool overwrite}) async {
     final values = (data['values'] as Map?) ?? const {};
@@ -159,16 +155,15 @@ class SettingsService {
     return changed;
   }
 
-  /// Notifier for the currently active locale. null = follow system locale.
+  /// Null follows the system locale.
   final ValueNotifier<Locale?> localeNotifier = ValueNotifier(null);
 
-  /// [firstRun] (no settings box on disk yet) seeds FSRS as the algorithm.
+  /// [firstRun] seeds FSRS as the algorithm.
   Future<void> init({bool firstRun = false}) async {
     _box = await openBoxSafely<dynamic>('settings');
     if (firstRun && !_box.containsKey(_kSrsAlgorithm)) {
-      // Unstamped on purpose: a missing stamp never wins a merge, so this
-      // default cannot switch an older peer off SM-2 (and past its pre-FSRS
-      // backup). Any explicit choice on a peer still wins over it.
+      // Unstamped, so this default never overrides a peer's algorithm in a
+      // merge.
       await _box.put(_kSrsAlgorithm, SrsAlgorithm.fsrs.name);
     }
     final code = _box.get(_kLanguageCode) as String?;
@@ -180,7 +175,7 @@ class SettingsService {
 
   // ── Theme ─────────────────────────────────────────────────────────────────
 
-  /// Drives [MaterialApp.themeMode]. System (the default) is stored as absent.
+  /// The system theme (default) is stored as absent.
   final ValueNotifier<ThemeMode> themeModeNotifier =
       ValueNotifier(ThemeMode.system);
 
@@ -197,7 +192,7 @@ class SettingsService {
 
   // ── Language ──────────────────────────────────────────────────────────────
 
-  /// The stored language code, or null for system default.
+  /// Null follows the system language.
   String? get languageCode => _box.get(_kLanguageCode) as String?;
 
   Future<void> setLanguageCode(String? code) async {
@@ -205,9 +200,8 @@ class SettingsService {
     localeNotifier.value = code == null ? null : Locale(code);
   }
 
-  /// Strings for code that runs without a BuildContext (notifications).
-  /// Resolves the locale the way MaterialApp does: the saved choice, else
-  /// the system language when it is supported, else English.
+  /// Strings for code without a BuildContext, in the locale MaterialApp
+  /// resolves.
   AppLocalizations get l10n {
     final locale = localeNotifier.value ?? PlatformDispatcher.instance.locale;
     final supported = AppLocalizations.supportedLocales
@@ -277,17 +271,15 @@ class SettingsService {
 
   static const _kSrsAlgorithm = 'srs_algorithm';
   static const _kFsrsRetention = 'fsrs_desired_retention';
-  // Steps and weights are stored as text so the sync merge compares them by
-  // value (a Hive list read back is a new object every time).
+  // Stored as text: the sync merge compares by value, and Hive returns a new
+  // list object on every read.
   static const _kFsrsLearningSteps = 'fsrs_learning_steps';
   static const _kFsrsRelearningSteps = 'fsrs_relearning_steps';
   static const _kFsrsParameters = 'fsrs_parameters';
   // Unset means no limit.
   static const _kFsrsMaxDays = 'fsrs_max_interval_days';
 
-  /// New installs are seeded with FSRS in [init]; an install that predates it
-  /// has no value and stays on SM-2 until the user opts in. Stored by enum
-  /// name; an unknown value falls back to SM-2.
+  /// Falls back to SM-2 when absent (installs that predate FSRS) or unknown.
   SrsAlgorithm get srsAlgorithm {
     final name = _box.get(_kSrsAlgorithm) as String?;
     return SrsAlgorithm.values.firstWhere(
@@ -327,12 +319,11 @@ class SettingsService {
     await _set(_kFsrsMaxDays, s.maxIntervalDays);
   }
 
-  /// Custom model weights from the optimizer, or null for the defaults.
+  /// Null uses the default weights.
   Future<void> setFsrsParameters(List<double>? w) => _set(
       _kFsrsParameters, w == null ? null : FsrsSettings.formatParameters(w));
 
-  /// Resets the FSRS knobs. Custom weights are kept: they come from the
-  /// user's own review history, not from a preference.
+  /// Keeps custom weights, which come from the user's review history.
   Future<void> resetFsrsSettings() async {
     for (final key in [
       _kFsrsRetention,
@@ -358,7 +349,6 @@ class SettingsService {
 
   static const _kLastExportDir = 'last_export_directory';
 
-  /// The directory last chosen in the desktop "save export" dialog, or null.
   String? get lastExportDirectory => _box.get(_kLastExportDir) as String?;
 
   Future<void> setLastExportDirectory(String? path) =>
@@ -366,21 +356,17 @@ class SettingsService {
 
   // ── Animations ───────────────────────────────────────────────────────────
 
-  // The on/off switch older builds have; still written beside the level so a
-  // peer on such a build keeps a matching on/off after a sync.
+  // Written beside the level, for peers on builds that only know this switch.
   static const _kAnimationsEnabled = 'animations_enabled';
   static const _kEffectsLevel = 'effects_level';
 
-  /// Stored by enum name. Without one (an install from before the levels, or
-  /// a change synced from an older peer) the old switch decides: off stays
-  /// off, on is [EffectsLevel.subtle], which is what it used to show.
+  /// Falls back to the older on/off switch when no level is stored.
   EffectsLevel get effectsLevel {
     final name = _box.get(_kEffectsLevel) as String?;
     final legacyOn = (_box.get(_kAnimationsEnabled) as bool?) ?? true;
     final stored = EffectsLevel.values.where((l) => l.name == name).firstOrNull;
     if (stored == null) return legacyOn ? EffectsLevel.subtle : EffectsLevel.off;
-    // An older peer only knows the switch: its "off" beats our level, and its
-    // "on" brings back a level it cannot see when ours was off.
+    // A switch changed by an older peer overrides the stored level.
     if (!legacyOn) return EffectsLevel.off;
     if (stored == EffectsLevel.off) return EffectsLevel.subtle;
     return stored;
@@ -391,7 +377,6 @@ class SettingsService {
     await _set(_kAnimationsEnabled, level != EffectsLevel.off);
   }
 
-  /// Whether any motion is shown at all (everything but [EffectsLevel.off]).
   bool get animationsEnabled => effectsLevel != EffectsLevel.off;
 
   // ── Typo tolerance ───────────────────────────────────────────────────────
@@ -399,8 +384,7 @@ class SettingsService {
   static const _kTypoTolerance = 'typo_tolerance';
   static const defaultTypoTolerance = 2;
 
-  /// How many characters a typed, set or sorting answer may be off and still
-  /// be offered as correct (the user confirms each such typo). 0 = exact only.
+  /// Characters a typed, set or sorting answer may be off. 0 = exact only.
   int get typoTolerance =>
       (_box.get(_kTypoTolerance) as int?) ?? defaultTypoTolerance;
 
@@ -411,18 +395,14 @@ class SettingsService {
   static const _kMapBackground = 'map_background';
   static const _kPracticeMapBorders = 'practice_map_borders';
 
-  /// Whether map questions draw online map tiles (true) or only the offline
-  /// outlines with landmarks. Per device: it depends on its connection.
-  /// Online unless the user chose offline; without a connection the map falls
-  /// back to the offline style by itself (see `MapTiles.reachable`).
+  /// Per device, since it depends on the connection.
   bool get mapOnline =>
       (_box.get(_kMapBackground) as String?) != 'offline';
 
   Future<void> setMapOnline(bool value) =>
       _set(_kMapBackground, value ? 'online' : 'offline');
 
-  /// Whether map questions outside SRS show region borders. In SRS the card's
-  /// border stage decides instead (see [SrsService.applyMapStage]).
+  /// Outside SRS only; in SRS see [SrsService.showsMapBorders].
   bool get practiceMapBorders =>
       (_box.get(_kPracticeMapBorders) as bool?) ?? true;
 
@@ -433,9 +413,7 @@ class SettingsService {
   static const _kMapBorderMisses = 'srs_map_border_misses';
   static const defaultMapBorderMisses = 2;
 
-  /// Whether map questions in SRS show borders: always, never, or by the
-  /// card's border stage (mixed, the default). Stored by enum name; an
-  /// unknown or missing value falls back to mixed.
+  /// Whether SRS map questions show borders. Falls back to mixed.
   MapBorderMode get mapBorderMode {
     final name = _box.get(_kMapBorderMode) as String?;
     return MapBorderMode.values.firstWhere(
@@ -447,8 +425,8 @@ class SettingsService {
   Future<void> setMapBorderMode(MapBorderMode value) =>
       _set(_kMapBorderMode, value.name);
 
-  /// In [MapBorderMode.mixed]: Again answers in a row without borders that
-  /// send a map card back to the map with borders.
+  /// Consecutive Again answers without borders that bring the borders back, in
+  /// [MapBorderMode.mixed].
   int get mapBorderMisses =>
       (_box.get(_kMapBorderMisses) as int?) ?? defaultMapBorderMisses;
 
@@ -457,8 +435,7 @@ class SettingsService {
   static const _kLeechThreshold = 'srs_leech_threshold';
   static const defaultLeechThreshold = 8;
 
-  /// Lapses after which a card counts as a leech (see
-  /// [SrsService.leeches]). `0` turns leech detection off.
+  /// Lapses that make a card a leech. 0 = off.
   int get leechThreshold =>
       (_box.get(_kLeechThreshold) as int?) ?? defaultLeechThreshold;
 
@@ -469,16 +446,13 @@ class SettingsService {
   static const _kSrsBatchSize = 'srs_batch_size';
   static const defaultSrsBatchSize = 20;
 
-  /// Questions per quick session. `0` means unlimited — quick review is off
-  /// and every SRS surface behaves as it did before the feature existed.
+  /// Questions per quick session. 0 = unlimited (quick review off).
   int get srsBatchSize =>
       (_box.get(_kSrsBatchSize) as int?) ?? defaultSrsBatchSize;
 
   Future<void> setSrsBatchSize(int value) => _set(_kSrsBatchSize, value);
 
-  /// The single gate every quick-review surface checks. Keeps the `0` sentinel
-  /// from leaking into UI conditions, where a bare `dueCount > srsBatchSize`
-  /// would be true for `0` and split every card.
+  /// Use this instead of comparing with [srsBatchSize], whose 0 means off.
   bool get quickReviewEnabled => srsBatchSize > 0;
 
   // ── New-question limit ───────────────────────────────────────────────────
@@ -489,24 +463,21 @@ class SettingsService {
   static const _kNewReleasedToday = 'srs_new_released_today';
   static const defaultNewCardLimit = 10;
 
-  /// At most this many never-studied cards are released into rotation per
-  /// day, and at most this many are active at once. See
+  /// Limits both the daily releases and the active never-studied cards. See
   /// [SrsService.releaseNewCards].
   int get srsNewCardLimit =>
       (_box.get(_kNewCardLimit) as int?) ?? defaultNewCardLimit;
 
   Future<void> setSrsNewCardLimit(int value) => _set(_kNewCardLimit, value);
 
-  /// Kept apart from [srsNewCardLimit] so switching the limit off and back on
-  /// remembers the chosen number.
+  /// Separate from [srsNewCardLimit], so the number survives switching off.
   bool get newCardLimitEnabled =>
       (_box.get(_kNewCardLimitEnabled) as bool?) ?? true;
 
   Future<void> setNewCardLimitEnabled(bool value) =>
       _set(_kNewCardLimitEnabled, value);
 
-  /// Cards auto-released today. Local on purpose: the synced `queued` flag
-  /// already caps the active pool across devices.
+  /// Local: the synced `queued` flag already caps the pool across devices.
   int get newCardsReleasedToday =>
       _box.get(_kNewReleaseDay) == _dayKey(DateTime.now())
           ? (_box.get(_kNewReleasedToday) as int?) ?? 0
@@ -527,8 +498,7 @@ class SettingsService {
 
   static const _kSessionProgressStyle = 'session_progress_style';
 
-  /// Stored by enum name; an unknown or missing value falls back to the
-  /// default rather than throwing.
+  /// Falls back to the default when absent or unknown.
   SessionProgressStyle get sessionProgressStyle {
     final name = _box.get(_kSessionProgressStyle) as String?;
     return SessionProgressStyle.values.firstWhere(
@@ -555,10 +525,10 @@ class SettingsService {
       _kGoodStartDays,
       _kEasyStartDays,
     ]) {
-      // Stamped like any other change, so the reset reaches peers.
+      // Stamped, so the reset reaches peers.
       await _set(key, null);
     }
-    // Retired setting (replaced by the easy start interval).
+    // Retired setting.
     await _box.delete('srs_easy_min_days');
   }
 }

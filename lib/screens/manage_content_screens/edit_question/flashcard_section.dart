@@ -4,7 +4,7 @@ import 'package:leerlus/models/media_kind.dart';
 import 'flashcard_side_editor.dart';
 
 class FlashcardSection extends StatelessWidget {
-  /// Swaps the front and back (text, attachments and occlusion).
+  /// Swaps text, attachments and occlusion.
   final VoidCallback onSwapSides;
   final TextEditingController frontTextController;
   final TextEditingController backTextController;
@@ -48,9 +48,7 @@ class FlashcardSection extends StatelessWidget {
           onRemove: onRemoveFront,
         ),
         const SizedBox(height: 4),
-        // A row of its own between the sides. Same width as the clip buttons
-        // and right-aligned like them, so it sits between the two in their
-        // column.
+        // Aligned with the clip buttons of both sides.
         Align(
           alignment: Alignment.centerRight,
           child: IconButton(

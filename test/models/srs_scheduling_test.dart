@@ -5,8 +5,7 @@ import 'package:leerlus/models/user_question_data.dart';
 const _settings = SrsSettings();
 const _day = Duration(days: 1);
 
-/// A reviewed card whose last review was [interval] + [late] ago, so it is due
-/// exactly [late] after its due date.
+/// A card last reviewed [interval] + [late] ago, so [late] past its due date.
 UserQuestionData _reviewCard(
   Duration interval, {
   Duration late = Duration.zero,
@@ -23,7 +22,7 @@ UserQuestionData _reviewCard(
   );
 }
 
-/// Applies [quality] to a copy and returns how far out it was scheduled.
+/// Applies [quality] to a copy and returns the time to its next review.
 Duration _next(UserQuestionData data, SrsQuality quality,
     [SrsSettings settings = _settings]) {
   final copy = data.copy()..updateAfterAnswer(quality, settings);
@@ -104,7 +103,7 @@ void main() {
 
     // 40d * 0.25 = 10d, fuzzed by at most a day.
     expect(_days(_next(lapsed, SrsQuality.good)), inInclusiveRange(9, 11));
-    // A short lapse still graduates at no less than the Good start interval.
+    // A short lapse graduates at no less than the Good start interval.
     final short = _reviewCard(const Duration(days: 2))
       ..updateAfterAnswer(SrsQuality.again);
     expect(_next(short, SrsQuality.good), _day);
@@ -113,8 +112,8 @@ void main() {
   test('a late review credits Good and Easy but not Hard', () {
     final onTime = _reviewCard(const Duration(days: 10));
     final late = _reviewCard(const Duration(days: 10), late: const Duration(days: 20));
-    // 10d * 0.5 = 5d either way, fuzzed by at most a day. The two cards have
-    // different fuzz seeds, so compare against the range, not each other.
+    // 10d * 0.5 = 5d, fuzzed by at most a day. The cards have different fuzz
+    // seeds, so they are not compared with each other.
     expect(_days(_next(onTime, SrsQuality.hard)), inInclusiveRange(4, 6));
     expect(_days(_next(late, SrsQuality.hard)), inInclusiveRange(4, 6));
     expect(_days(_next(late, SrsQuality.good)),

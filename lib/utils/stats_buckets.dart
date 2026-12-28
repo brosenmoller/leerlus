@@ -1,17 +1,13 @@
-/// Groups per-day counts into the bars of a statistics chart.
-///
-/// All dates are local calendar dates built with `DateTime(y, m, d)`, so a
-/// DST change never shifts a day.
+/// Groups per-day counts into chart bars. Dates are built with `DateTime(y, m,
+/// d)`, so DST changes never shift a day.
 library;
 
-/// The range a statistics chart covers.
 enum ChartRange { week, quarter, year, allTime }
 
-/// What one bar of a chart stands for.
+/// What one bar stands for.
 enum BucketUnit { day, week, month, year }
 
 class ChartBucket {
-  /// First calendar day the bucket covers.
   final DateTime start;
   final int value;
   const ChartBucket(this.start, this.value);
@@ -29,7 +25,7 @@ DateTime _date(DateTime d) => DateTime(d.year, d.month, d.day);
 
 DateTime _addDays(DateTime d, int days) => DateTime(d.year, d.month, d.day + days);
 
-/// Whole calendar days from [a] to [b].
+/// In whole calendar days.
 int _daysBetween(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day)
         .difference(DateTime.utc(a.year, a.month, a.day))
@@ -38,7 +34,7 @@ int _daysBetween(DateTime a, DateTime b) =>
 int _monthsBetween(DateTime a, DateTime b) =>
     (b.year - a.year) * 12 + b.month - a.month;
 
-/// Past activity, oldest bucket first; the last bucket holds [today].
+/// Oldest bucket first; the last one holds [today].
 ChartBuckets historyBuckets(
     Map<DateTime, int> perDay, ChartRange range, DateTime today) {
   today = _date(today);
@@ -114,8 +110,8 @@ int forecastDays(ChartRange range, DateTime today) {
   };
 }
 
-/// Upcoming reviews, from a due forecast (index 0 is [today], overdue
-/// included). The first bucket holds today.
+/// [forecast] starts at [today], overdue included. The first bucket holds
+/// today.
 ChartBuckets forecastBuckets(
     List<int> perDay, ChartRange range, DateTime today) {
   today = _date(today);

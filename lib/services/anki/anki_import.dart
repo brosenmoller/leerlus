@@ -10,19 +10,15 @@ import 'package:leerlus/services/anki/anki_html.dart';
 import 'package:leerlus/services/anki/anki_template.dart';
 import 'package:leerlus/utils/image_storage.dart';
 
-/// Ids derived from Anki's own (note guid + card ord, deck name) so importing
-/// the same deck again finds the same records: skipped by default, updated in
-/// place with "update existing", and the SRS history keyed by question id
-/// survives either way.
+/// Derived from Anki's own ids, so a re-import finds the same records and SRS
+/// history survives.
 String ankiId(String key) => const Uuid().v5(Namespace.url.value, 'anki:$key');
 
-/// Converts an `.apkg` / `.colpkg` into a content map in the `.lus`
-/// `content.json` shape, copying the media it uses into [mediaDir]. Runs
-/// inside a background isolate (synchronous I/O only). [fallbackTitle] names a
-/// flashcard whose front has no text, as the editor does.
+/// Converts an `.apkg` / `.colpkg` into a content map (the `.lus`
+/// `content.json` shape), copying media into [mediaDir]. Synchronous, for use
+/// in an isolate. [fallbackTitle] names a flashcard whose front has no text.
 ///
-/// The result carries `skipped`: cards that could not be converted (image
-/// occlusion, a note type or template that is missing, an empty front).
+/// `skipped` in the result counts cards that could not be converted.
 Map<String, dynamic> convertAnkiPackage(
   Uint8List bytes, {
   required String tempDir,
@@ -105,14 +101,12 @@ Map<String, dynamic> convertAnkiPackage(
   return builder.build();
 }
 
-/// Collects converted questions per deck and lays the decks out as folders and
-/// quizzes. Shared by the package and text file importers.
+/// Collects questions per deck and lays the decks out as folders and quizzes.
 class AnkiContentBuilder {
   final String mediaDir;
   final String fallbackTitle;
 
-  /// Bytes of a referenced media file with the name it was found under, or
-  /// null when the source does not carry it.
+  /// The file's bytes and the name it was found under; null when missing.
   final MapEntry<String, Uint8List>? Function(String name) mediaBytes;
 
   int skipped = 0;
@@ -120,10 +114,10 @@ class AnkiContentBuilder {
   final _questions = <Map<String, dynamic>>[];
   final _questionIds = <String>{};
 
-  /// Deck path → question ids, in insertion order.
+  /// Deck path -> question ids.
   final _decks = <String, List<String>>{};
 
-  /// Source media name → stored filename (null: not available).
+  /// Source media name -> stored filename; null when missing.
   final _stored = <String, String?>{};
 
   AnkiContentBuilder({
@@ -132,7 +126,7 @@ class AnkiContentBuilder {
     required this.mediaBytes,
   });
 
-  /// Adds a flashcard; returns false when there is nothing to ask.
+  /// Returns false when there is nothing to ask.
   bool addFlashcard(String deck, String id, AnkiFace front, AnkiFace back,
       {String? explanation}) {
     final frontMedia = _firstMedia(front.media);
@@ -162,7 +156,7 @@ class AnkiContentBuilder {
     });
   }
 
-  /// Adds a typed-answer question; returns false when there is nothing to ask.
+  /// Returns false when there is nothing to ask.
   bool addTyped(String deck, String id, AnkiFace question, String answer,
       {String? explanation}) {
     final media = _firstMedia(question.media);
@@ -199,8 +193,8 @@ class AnkiContentBuilder {
     return parts.isEmpty ? 'Anki' : parts.join('::');
   }
 
-  /// Stores the first media file the source carries and returns its stored
-  /// name. Leerlus shows one attachment per face, so the rest are dropped.
+  /// Stores the first available file. The rest are dropped, since a face holds
+  /// one attachment.
   String? _firstMedia(List<String> refs) {
     for (final ref in refs) {
       final stored = _stored.putIfAbsent(ref, () => _store(ref));
@@ -218,8 +212,7 @@ class AnkiContentBuilder {
     return name;
   }
 
-  /// The content map: a deck with subdecks becomes a folder (its own cards a
-  /// quiz of the same name inside it), any other deck a quiz.
+  /// A deck with subdecks becomes a folder, any other deck a quiz.
   Map<String, dynamic> build() {
     final folderPaths = <String>{};
     for (final deck in _decks.keys) {
@@ -249,7 +242,8 @@ class AnkiContentBuilder {
       for (final MapEntry(key: path, value: ids) in _decks.entries)
         {
           'id': ankiId('quiz:$path'),
-          // A deck that also has subdecks keeps its own cards inside its folder.
+          // A deck with subdecks keeps its own cards in a quiz inside its
+          // folder.
           'folderId': folderPaths.contains(path)
               ? ankiId('folder:$path')
               : parentOf(path) == null

@@ -6,9 +6,6 @@ import 'package:leerlus/models/map_border_mode.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// The border stage of map cards ([SrsService.applyMapStage]): learned with
-/// borders until the card graduates, then the schedule starts over without
-/// borders, and two Again answers in a row bring the borders back.
 void main() {
   const ease = 2.5;
   final t0 = DateTime(2026, 6, 1, 12);

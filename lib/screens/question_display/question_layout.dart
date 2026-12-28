@@ -4,13 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/widgets/question_media.dart';
 
-/// Lays out a question whose answer widget sits below its text (multiple
-/// choice, typed), together with the question's image.
-///
-/// Text at the top, [body] at the bottom, the image in between. The image fills
-/// what is left but is never squeezed below [kMinQuestionImageHeight]; the
-/// question text shrinks (and eventually scrolls) first. At that floor the
-/// image shows a zoom badge, and a tap opens it full screen.
+/// Stacks the question text, image and answer widget. The text shrinks before
+/// the image drops below [kMinQuestionImageHeight], where it shows a zoom
+/// badge.
 class QuestionLayout extends StatelessWidget {
   final Widget header;
   final Widget body;
@@ -64,11 +60,9 @@ const double _mediaBottomGap = 16;
 
 enum _Slot { header, media, body }
 
-/// Measures the answer widget first, then gives the question text whatever
-/// leaves the image its floor, and the image the rest.
+/// Measures the body first, then the text, and gives the image the rest.
 class _StackedDelegate extends MultiChildLayoutDelegate {
-  /// The question text never gives up more than this, so the question itself
-  /// stays readable even when the options alone fill the screen.
+  /// Keeps the question readable when the options alone fill the screen.
   static const double _minHeaderHeight = 72;
 
   @override

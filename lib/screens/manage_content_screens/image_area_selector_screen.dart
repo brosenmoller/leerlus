@@ -85,7 +85,6 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
     );
 
     setState(() {
-      // ── Rectangle tool ──────────────────────────────────────────────────
       if (_tool == _Tool.rectangle) {
         if (_firstRectCorner == null) {
           _firstRectCorner = normPos;
@@ -104,7 +103,6 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
         return;
       }
 
-      // ── Polygon tool, not currently drawing ─────────────────────────────
       if (_drawingPoints.isEmpty) {
         bool tappedPolygon = false;
         for (int i = _polygons.length - 1; i >= 0; i--) {
@@ -117,18 +115,16 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
         }
         if (!tappedPolygon) {
           if (_selectedIndex != null) {
-            // First tap outside with a selection → just deselect
+            // A tap outside the selection only deselects.
             _selectedIndex = null;
           } else {
-            // Nothing selected → start a new polygon
             _drawingPoints.add(normPos);
           }
         }
         return;
       }
 
-      // ── Polygon tool, currently drawing ─────────────────────────────────
-      // Close polygon when tapping near the first point (22 px in viewport)
+      // A tap within 22 screen pixels of the first point closes the polygon.
       if (_drawingPoints.length >= 3) {
         final firstScene = Offset(
           _drawingPoints.first.dx * size.width,
@@ -204,7 +200,7 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
           title: Text(AppLocalizations.of(context).areaSelectorTitle),
           actions: [
             TextButton(
-              // Direct pop bypasses UnsavedChangesGuard — always saves.
+              // A direct pop bypasses UnsavedChangesGuard.
               onPressed: () => Navigator.pop(context, _polygons),
               child: Text(AppLocalizations.of(context).save),
             ),
@@ -337,8 +333,8 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
                     ],
                   ),
                 ),
-                // Transparent tap catcher on top; translucent so pan/zoom
-                // events still reach the InteractiveViewer beneath.
+                // Translucent, so pan and zoom still reach the
+                // InteractiveViewer.
                 GestureDetector(
                   behavior: HitTestBehavior.translucent,
                   onTapUp: (details) => _handleTap(details, constraints),
@@ -352,15 +348,12 @@ class _ImageAreaSelectorScreenState extends State<ImageAreaSelectorScreen> {
   }
 }
 
-// ─── Painter ──────────────────────────────────────────────────────────────────
-
 class _AreaPainter extends CustomPainter {
   final List<List<Offset>> polygons;
   final List<Offset> drawingPoints;
   final Offset? firstRectCorner;
   final int? selectedIndex;
-  /// Current zoom level from InteractiveViewer. All pixel sizes are divided by
-  /// this so they appear the same physical size on screen at any zoom level.
+  /// Zoom level. Pixel sizes are divided by it to stay constant on screen.
   final double scale;
 
   _AreaPainter({
@@ -373,13 +366,11 @@ class _AreaPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Completed polygons
     for (int i = 0; i < polygons.length; i++) {
       if (polygons[i].length < 3) continue;
       _drawPolygon(canvas, size, polygons[i], isSelected: selectedIndex == i);
     }
 
-    // In-progress polygon
     if (drawingPoints.isNotEmpty) {
       final pts = drawingPoints
           .map((p) => Offset(p.dx * size.width, p.dy * size.height))
@@ -394,7 +385,7 @@ class _AreaPainter extends CustomPainter {
         canvas.drawLine(pts[i - 1], pts[i], strokePaint);
       }
 
-      // Closing-line preview when >= 3 points
+      // Preview of the closing line.
       if (pts.length >= 3) {
         canvas.drawLine(
           pts.last,
@@ -406,7 +397,6 @@ class _AreaPainter extends CustomPainter {
         );
       }
 
-      // Regular point dots (all except first)
       final dotPaint = Paint()
         ..color = Colors.orange.shade700
         ..style = PaintingStyle.fill;
@@ -414,7 +404,7 @@ class _AreaPainter extends CustomPainter {
         canvas.drawCircle(pts[i], 4 / scale, dotPaint);
       }
 
-      // First point: larger ring to signal "tap here to close"
+      // A larger ring marks where to tap to close.
       canvas.drawCircle(pts.first, 9 / scale,
           Paint()..color = Colors.orange.shade100..style = PaintingStyle.fill);
       canvas.drawCircle(
@@ -427,7 +417,6 @@ class _AreaPainter extends CustomPainter {
       canvas.drawCircle(pts.first, 3 / scale, dotPaint);
     }
 
-    // First rectangle corner marker
     if (firstRectCorner != null) {
       final pt = Offset(
         firstRectCorner!.dx * size.width,
@@ -479,7 +468,6 @@ class _AreaPainter extends CustomPainter {
           ..strokeWidth = 2.5 / scale
           ..style = PaintingStyle.stroke);
 
-    // Vertex dots
     for (final p in pts) {
       canvas.drawCircle(
           p, 4 / scale, Paint()..color = border..style = PaintingStyle.fill);

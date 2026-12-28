@@ -3,14 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Returns the directory where app-internal data (SQLite DB, Hive boxes)
-/// should be stored.
-///
-/// On Windows: %AppData%\Roaming\<app> (via [getApplicationSupportDirectory]).
-/// On other platforms: the application documents directory.
-///
-/// In debug builds a `debug` subdirectory is appended so debug state never
-/// pollutes live data.
+/// Directory of the database and Hive boxes: %AppData%\Roaming\<app> on
+/// Windows, the documents directory elsewhere. Debug builds use a `debug`
+/// subdirectory, so they never touch live data.
 Future<Directory> getAppStorageDir() async {
   final base = Platform.isWindows
       ? await getApplicationSupportDirectory()

@@ -1,9 +1,7 @@
 # Builds windows/runner/resources/app_icon.ico from assets/icons/leerlus_icon_transparent.png.
 #
-# flutter_launcher_icons only writes a single 256px entry, which Windows then
-# downscales poorly for the taskbar (16-48px). This crops the artwork to its
-# bounds, pads it to a square with a thin margin, and embeds every standard
-# size, each resampled with high-quality bicubic filtering.
+# Embeds every standard size, since flutter_launcher_icons only writes a 256px
+# entry, which looks blurry on the taskbar.
 #
 # Run from the repo root:  pwsh tool/generate_windows_icon.ps1
 
@@ -15,8 +13,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
-# Touch GDI+ once so every assembly it is split across is loaded, then
-# reference them all; the exact set differs between .NET versions.
+# Using GDI+ once loads all its assemblies, whose set differs per .NET version.
 $null = New-Object System.Drawing.Bitmap 1, 1
 $refs = [AppDomain]::CurrentDomain.GetAssemblies() |
     Where-Object { -not $_.IsDynamic -and $_.Location } |

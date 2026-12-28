@@ -56,7 +56,6 @@ class SortingSection extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
-                // Position badge
                 SizedBox(
                   width: 28,
                   child: Center(
@@ -130,7 +129,7 @@ class SortingSection extends StatelessWidget {
           onChanged: onShowPreFilledChanged,
         ),
 
-        // Manual-add only applies to typed mode; drag mode always shows the chips.
+        // Drag mode always shows the chips.
         if (!showPreFilled)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

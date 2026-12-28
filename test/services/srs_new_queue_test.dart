@@ -11,10 +11,8 @@ import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// Tests for the new-question queue ([SrsService.releaseNewCards]). The rules
-/// that matter: at most `limit` cards are auto-released per day, the active
-/// never-studied pool never grows past `limit`, and a manual release always
-/// adds one more batch.
+/// [SrsService.releaseNewCards]: at most `limit` cards per day and `limit`
+/// active never-studied cards; a manual release adds a batch.
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -29,7 +27,7 @@ void main() {
     }
     await settings.init();
     await srs.init();
-    // The queue reads quiz order from here; an empty library is fine.
+    // The queue reads the quiz order from here; an empty library is fine.
     db = AppDatabase.forTesting(NativeDatabase.memory());
     await QuestionService().init(db);
   });
@@ -62,8 +60,8 @@ void main() {
       .where((d) => d.spacedRepetitionEnabled && !d.queued && !d.hasProgress)
       .length;
 
-  /// Enrolls [count] fresh cards the way the quiz tile does: one
-  /// [SrsService.setQuestionSrs] per question, then one release.
+  /// Enrolls like the quiz tile: [SrsService.setQuestionSrs] per question, then
+  /// one release.
   Future<void> enroll(int count, {String prefix = 'q'}) async {
     for (var i = 0; i < count; i++) {
       await srs.setQuestionSrs(question('$prefix$i'), true);
@@ -71,7 +69,7 @@ void main() {
     await srs.releaseNewCards();
   }
 
-  /// Pretends the stored release day is yesterday, so the daily budget resets.
+  /// Moves the stored release day to yesterday.
   Future<void> nextDay() async {
     final y = DateTime.now().subtract(const Duration(days: 1));
     await Hive.box('settings').put('srs_new_release_day',
@@ -140,7 +138,7 @@ void main() {
     await enroll(12);
     final released = all().where((d) => !d.queued);
     expect(released.length, 10);
-    // nextReview is "now", so it is due as soon as the clock moves on.
+    // nextReview is "now", so it is due once the clock moves on.
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(released.every((d) => d.isDue), isTrue);
   });

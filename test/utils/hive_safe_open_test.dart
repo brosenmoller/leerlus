@@ -7,8 +7,6 @@ import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 import 'package:path/path.dart' as p;
 
-/// [openBoxSafely] never silently loses a box: an unreadable file is copied
-/// aside before the box is reset, and an already open box is never reset.
 void main() {
   late Directory dir;
 
@@ -31,9 +29,8 @@ void main() {
     final original =
         await File(p.join(dir.path, 'cards.hive')).readAsBytes();
 
-    // A build without the adapter cannot read the file (unknown type id).
-    // Hive also reports the failed open on an internal future nobody
-    // listens to, so keep that out of the test zone.
+    // An unknown type id makes the file unreadable. Hive also reports the error
+    // on an internal future, which the zone catches.
     final reader = HiveImpl()..init(dir.path);
     final reopened = await runZonedGuarded(
         () => openBoxSafely<dynamic>('cards', hive: reader), (_, _) {});

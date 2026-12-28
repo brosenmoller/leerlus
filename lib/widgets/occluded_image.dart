@@ -2,20 +2,12 @@
 import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/widgets/app_image.dart';
 
-/// Wraps [AppImage] with an occlusion overlay.
-///
-/// Hidden areas are drawn as opaque black polygons before [revealed] is true,
-/// and as semi-transparent green overlays after reveal (so the student can see
-/// what was hidden).
-///
-/// Highlight shapes (rect/circle borders) are always drawn regardless of
-/// [revealed].
+/// [AppImage] with an occlusion overlay. Hidden areas are black, or translucent
+/// green once [revealed]. Highlight shapes always show.
 class OccludedImage extends StatelessWidget {
   final String? imagePath;
   final OcclusionData occlusionData;
 
-  /// When false, hidden areas are fully opaque (blocking view).
-  /// When true, hidden areas become semi-transparent to show the reveal.
   final bool revealed;
 
   final BoxFit fit;
@@ -56,7 +48,6 @@ class _OcclusionOverlayPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // ── Hidden areas ──────────────────────────────────────────────────────
     for (final polygon in occlusionData.hiddenAreas) {
       if (polygon.length < 3) continue;
       final pts =
@@ -68,7 +59,6 @@ class _OcclusionOverlayPainter extends CustomPainter {
       path.close();
 
       if (revealed) {
-        // Semi-transparent green tint so the student sees what was hidden
         canvas.drawPath(
             path,
             Paint()
@@ -81,7 +71,6 @@ class _OcclusionOverlayPainter extends CustomPainter {
               ..strokeWidth = 2
               ..style = PaintingStyle.stroke);
       } else {
-        // Fully opaque black block
         canvas.drawPath(
             path,
             Paint()
@@ -90,7 +79,6 @@ class _OcclusionOverlayPainter extends CustomPainter {
       }
     }
 
-    // ── Highlight shapes (always visible) ─────────────────────────────────
     for (final h in occlusionData.highlights) {
       final x1 = h.p1.dx * size.width;
       final y1 = h.p1.dy * size.height;

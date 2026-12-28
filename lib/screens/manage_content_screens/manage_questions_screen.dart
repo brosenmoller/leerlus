@@ -14,8 +14,7 @@ class ManageQuestionsScreen extends StatefulWidget {
   final AppDatabase db;
   final Quiz quiz;
 
-  /// When set, the screen opens scrolled to and highlighting this question
-  /// (used when navigating here from the global content search).
+  /// Question to scroll to and highlight on open.
   final String? highlightQuestionId;
 
   const ManageQuestionsScreen({
@@ -40,11 +39,9 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
   bool _pendingScrollToHighlight = false;
   final _highlightKey = GlobalKey();
 
-  /// Question to scroll into view on open (set when navigating here from the
-  /// global content search). This — not [_highlightId] — decides which tile
-  /// carries [_highlightKey], because it never changes after initState: a tile
-  /// gaining or losing a key is rebuilt from scratch, which unmounts an open
-  /// PopupMenuButton and makes it silently drop its onSelected callback.
+  /// Question to scroll to on open. Decides which tile carries [_highlightKey],
+  /// since it never changes: a tile that gains or loses a key is rebuilt, and
+  /// an open PopupMenuButton then drops its onSelected.
   String? _scrollTargetId;
   bool _searching = false;
   String _query = '';
@@ -58,18 +55,14 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     if (widget.highlightQuestionId != null) {
       _highlightId = widget.highlightQuestionId;
       _scrollTargetId = widget.highlightQuestionId;
-      // The tint timer starts when the scroll lands (see _scrollToHighlight),
-      // not here: the row does not exist until the stream delivers it, so on a
-      // slow first load half the 1800 ms would be spent before it appears.
+      // The timer starts once the scroll lands, since the row does not exist
+      // until the stream delivers it.
       _pendingScrollToHighlight = true;
     }
   }
 
-  /// Clears the highlight after a moment. Always restart through here: a bare
-  /// `Future.delayed` can't be cancelled, so a timer left over from an earlier
-  /// edit fires late and wipes the *next* highlight — possibly before the
-  /// stream has delivered the new row, stranding [_pendingScrollToEnd] and
-  /// making the duplicate look like it did nothing.
+  /// Cancels the previous timer, which would otherwise clear the next
+  /// highlight.
   void _startHighlightTimer() {
     _highlightTimer?.cancel();
     _highlightTimer = Timer(const Duration(milliseconds: 1800), () {
@@ -77,15 +70,9 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     });
   }
 
-  /// Brings the search target into view. A lazy ListView only builds tiles near
-  /// the viewport, so on open the target usually has no element yet and
-  /// [Scrollable.ensureVisible] silently does nothing — which is why this used
-  /// to fail for anything below the fold. So jump into the neighbourhood first
-  /// using the index and the sliver's own extent estimate, let it build, then
-  /// retry: each jump lets the sliver measure more children, so maxScrollExtent
-  /// (an average of the built extents) converges. ensureVisible then finishes
-  /// the job exactly, which matters because tiles vary in height (a one-line
-  /// title is shorter than a wrapped two-line one).
+  /// A lazy ListView has no element for an off-screen tile, so ensureVisible
+  /// does nothing. Jumps to an estimated offset first and retries: each jump
+  /// builds more tiles, which improves the estimate.
   void _scrollToHighlight(int index, int count, [int attempt = 0]) {
     if (!mounted || !_scrollController.hasClients) return;
     final ctx = _highlightKey.currentContext;
@@ -103,8 +90,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     if (attempt >= 8 || count < 2 || position.maxScrollExtent <= 0) return;
     final target = (position.maxScrollExtent * index / (count - 1))
         .clamp(0.0, position.maxScrollExtent);
-    // The estimate stopped moving but the tile still isn't there — stop rather
-    // than spin on the same offset for the remaining attempts.
+    // The estimate has converged without the tile.
     if ((target - position.pixels).abs() < 1.0) return;
     _scrollController.jumpTo(target);
     WidgetsBinding.instance.addPostFrameCallback(
@@ -121,8 +107,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     super.dispose();
   }
 
-  /// Ctrl+F and the search action. Pressing it again with the bar already open
-  /// puts the caret back in the field instead of doing nothing.
+  /// Focuses the field again when the search bar is already open.
   void _startSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -304,10 +289,8 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     final l10n = AppLocalizations.of(context);
     return ScreenShortcuts(
       onSearch: _selectionMode ? null : _startSearch,
-      // Ctrl+Space mirrors the FAB, which is hidden in selection mode.
+      // Mirrors the FAB, which is hidden in selection mode.
       onNew: _selectionMode ? null : _openAddScreen,
-      // Escape / back backs out of search or selection mode — whichever is
-      // active — before leaving the screen.
       onEscape: _searching
           ? _stopSearch
           : _selectionMode
@@ -351,18 +334,15 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
             return Center(child: Text(l10n.searchNoResults));
           }
 
-          // Keep the visible list available for the "select all" action, and
-          // drop any selected ids that are no longer present (e.g. after a
-          // delete or move updates the stream).
+          // For "select all". Selected ids that no longer exist are dropped.
           _visibleQuestions = filtered;
           if (_selectionMode) {
             final visibleIds = questions.map((q) => q.id).toSet();
             _selectedIds.removeWhere((id) => !visibleIds.contains(id));
           }
 
-          // Scroll to the end once the newly added question appears in the list.
-          // Clear the flag as soon as the row exists — even when an active
-          // search filters it out — so a stale pending scroll can't fire later.
+          // Cleared as soon as the row exists, even when a search hides it, so
+          // a stale scroll cannot fire later.
           if (_pendingScrollToEnd &&
               _highlightId != null &&
               questions.any((q) => q.id == _highlightId)) {
@@ -380,8 +360,6 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
             }
           }
 
-          // Scroll an arbitrary highlighted question into view (e.g. when
-          // navigating here from the global search).
           if (_pendingScrollToHighlight) {
             final index =
                 filtered.indexWhere((q) => q.id == _scrollTargetId);
@@ -406,13 +384,9 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
                   final isHighlighted = question.id == _highlightId;
                   final isSelected = _selectedIds.contains(question.id);
                   return ListTile(
-                    // One stable key per question for the tile's whole life.
-                    // A key that appears/disappears (as the highlight one used
-                    // to) makes the sliver rebuild the tile from scratch, which
-                    // unmounts an open PopupMenuButton — and an unmounted
-                    // PopupMenuButton silently drops its onSelected callback,
-                    // so "Duplicate" would do nothing. _scrollTargetId is set
-                    // once in initState and never changes, so this never flips.
+                    // A key that comes and goes rebuilds the tile, and an open
+                    // PopupMenuButton then drops its onSelected. See
+                    // _scrollTargetId.
                     key: question.id == _scrollTargetId
                         ? _highlightKey
                         : ValueKey(question.id),
@@ -544,8 +518,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
   }
 
   Future<void> _duplicateQuestion(Question q) async {
-    // Copy every field except the id so insertQuestion mints a fresh UUID,
-    // making the copy a fully independent question.
+    // Without the id, so the copy gets its own.
     final newId = await widget.db.insertQuestionIntoQuiz(
       quizId: widget.quiz.id,
       question: QuestionsCompanion(
@@ -579,8 +552,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
       toQuizId: targetId,
     );
     await QuestionService().refresh();
-    // SRS data is keyed by questionId and travels with the card; enroll it if the
-    // target quiz already has SRS on. Never delete its progress.
+    // SRS data is keyed by question id, so it moves along.
     await SrsService().enrollIfQuizEnabled(targetId, q.id);
     if (mounted) {
       ScaffoldMessenger.of(context)
@@ -614,8 +586,6 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
       ),
     );
   }
-
-  // ── Bulk actions (selection mode) ────────────────────────────────────────
 
   Future<void> _bulkDelete() async {
     final l10n = AppLocalizations.of(context);
@@ -666,7 +636,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
         fromQuizId: widget.quiz.id,
         toQuizId: targetId,
       );
-      // SRS data travels with the card; enroll it if the target quiz has SRS on.
+      // SRS data is keyed by question id, so it moves along.
       await SrsService().enrollIfQuizEnabled(targetId, id);
     }
     await QuestionService().refresh();
@@ -683,7 +653,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
     final all = await widget.db.getQuestionsForQuiz(widget.quiz.id);
     final toCopy = all.where((q) => ids.contains(q.id)).toList();
     for (final q in toCopy) {
-      // Copy every field except the id so a fresh UUID is minted per copy.
+      // Without the id, so each copy gets its own.
       final newId = await widget.db.insertQuestionIntoQuiz(
         quizId: widget.quiz.id,
         question: QuestionsCompanion(
@@ -708,10 +678,7 @@ class _ManageQuestionsScreenState extends State<ManageQuestionsScreen> {
   }
 }
 
-// ── Move-to-quiz picker dialog ─────────────────────────────────────────────────
-
-/// Shows a searchable flat list of quizzes (excluding [excludeQuizId]), each with
-/// its folder name as a subtitle. Returns the chosen quiz id, or null on cancel.
+/// Searchable list of quizzes. Returns the chosen id, or null on cancel.
 Future<String?> _showMoveToQuizDialog({
   required BuildContext context,
   required AppDatabase db,

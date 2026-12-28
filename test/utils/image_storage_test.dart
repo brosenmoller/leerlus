@@ -4,16 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/utils/image_storage.dart';
 import 'package:path/path.dart' as p;
 
-/// Guards the two rules that keep image files from stepping on each other.
-///
-///  - The stored name carries the file's content, so replacing a picture and
-///    picking it again under the same original name produces a *different*
-///    file instead of overwriting the old one (and every question pointing at
-///    it silently changing image).
-///  - Only files already stored in the content folder may be deleted. A picked
-///    file is not copied until save, so it is still an absolute path pointing at
-///    the user's own file — deleting that would destroy something we never
-///    owned.
+/// Stored names carry the content, so files never overwrite each other. Only
+/// files in the content folder may be deleted, never a pick that is still the
+/// user's own file.
 void main() {
   group('hashedImageName', () {
     test('is stable for identical bytes and differs for different bytes', () {
@@ -50,7 +43,7 @@ void main() {
     });
 
     test('a freshly picked file is rejected', () {
-      // Still pointing at the user's own file until save copies it in.
+      // Still the user's own file until save copies it in.
       expect(
         isStoredMedia(p.join(Directory.systemTemp.path, 'downloads', 'a.png')),
         isFalse,

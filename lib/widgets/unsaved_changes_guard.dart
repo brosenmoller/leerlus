@@ -1,17 +1,12 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 
-/// Wraps a screen with a [PopScope] that intercepts the back button (and
-/// system back gesture) when [hasChanges] is true and shows a confirmation
-/// dialog before discarding.
-///
-/// Direct [Navigator.pop] calls (e.g. from a Save button) bypass this guard
-/// and always succeed, so only the back-navigation path is protected.
+/// Asks for confirmation when leaving with unsaved changes. A direct
+/// [Navigator.pop] bypasses it.
 class UnsavedChangesGuard extends StatefulWidget {
   final bool hasChanges;
   final Widget child;
 
-  /// Optional override for the dialog body text.
   final String? message;
 
   const UnsavedChangesGuard({
@@ -26,8 +21,7 @@ class UnsavedChangesGuard extends StatefulWidget {
 }
 
 class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
-  // Set to true after the user confirms discard so the programmatic pop
-  // that follows is not blocked again by canPop: false.
+  // Lets the pop after a confirmed discard through.
   bool _allowPop = false;
 
   @override

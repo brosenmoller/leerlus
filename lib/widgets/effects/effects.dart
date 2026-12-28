@@ -21,8 +21,8 @@ String effectsLevelDescription(EffectsLevel level, AppLocalizations l10n) =>
       EffectsLevel.full => l10n.effectsFullDesc,
     };
 
-/// The effects level to show in [context]: the setting, capped at
-/// [EffectsLevel.subtle] when the system asks for reduced motion.
+/// The setting, capped at [EffectsLevel.subtle] under the system's reduced
+/// motion.
 EffectsLevel effectsLevelOf(BuildContext context) {
   final level = SettingsService().effectsLevel;
   final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -30,8 +30,7 @@ EffectsLevel effectsLevelOf(BuildContext context) {
   return level;
 }
 
-/// A vibration for a celebration, only at [EffectsLevel.full] and only on
-/// phones (desktops have nothing to vibrate).
+/// Phones only, at [EffectsLevel.full].
 void effectsHaptic(EffectsLevel level, {bool strong = false}) {
   if (level != EffectsLevel.full) return;
   if (defaultTargetPlatform != TargetPlatform.android &&
@@ -41,8 +40,7 @@ void effectsHaptic(EffectsLevel level, {bool strong = false}) {
   strong ? HapticFeedback.heavyImpact() : HapticFeedback.lightImpact();
 }
 
-/// The combo meter's colour, warming as the combo grows. Saturated enough to
-/// read on both the light and the dark theme.
+/// Warms as the combo grows. Readable on both themes.
 Color comboColor(int combo) {
   if (combo >= 50) return Colors.deepPurpleAccent;
   if (combo >= 25) return Colors.deepOrange;

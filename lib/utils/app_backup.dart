@@ -13,7 +13,7 @@ import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:path/path.dart' as p;
 
-/// Why a backup was made. Stored by name in its `info.json`.
+/// Stored by name in `info.json`.
 enum BackupReason { manual, preFsrs, preRestore }
 
 class BackupInfo {
@@ -21,11 +21,11 @@ class BackupInfo {
   final DateTime createdAt;
   final BackupReason reason;
 
-  /// The algorithm that was active when the backup was made.
+  /// The active algorithm at the time.
   final SrsAlgorithm algorithm;
   final int cardCount;
 
-  /// False for the older backups that hold only the SRS data and settings.
+  /// False for older backups, which hold only SRS data and settings.
   final bool full;
 
   const BackupInfo({
@@ -38,26 +38,16 @@ class BackupInfo {
   });
 }
 
-/// Manual backups of everything the app stores except media: the database
-/// (folders, quizzes, questions, tombstones) and every Hive box (SRS data,
-/// review log, statistics, streak, settings, favorites). They live in
-/// `<storage>/backups/backup_<timestamp>/`, beside the live files.
+/// Backups of the database and every Hive box, in
+/// `<storage>/backups/backup_<timestamp>/`.
 ///
-/// Media is left out on purpose: it can be large, and files are named by
-/// their content hash and only deleted by an explicit cleanup, so a restored
-/// database still finds them.
-///
-/// The files are plain copies (the database through `VACUUM INTO`, which is
-/// safe while it is open), so any build of the app can read them. A restore
-/// cannot swap files the running app holds open, so [scheduleRestore] only
-/// records it and [applyPendingRestore] performs it at the next launch,
-/// before anything is opened.
-///
-/// Older SRS-only backups (`srs_<timestamp>`, the userQuestions and settings
-/// boxes) are still listed and restored the same way.
+/// Media is left out for its size; files are only deleted by an explicit
+/// cleanup, so a restored database still finds them. A restore cannot replace
+/// open files, so [scheduleRestore] records it and [applyPendingRestore]
+/// performs it at the next launch. Older SRS-only backups (`srs_<timestamp>`)
+/// restore the same way.
 class AppBackup {
-  /// How many manual and pre-restore backups are kept. The pre-FSRS backup is
-  /// never pruned.
+  /// Manual and pre-restore backups. The pre-FSRS one is never pruned.
   static const keep = 4;
 
   static const _info = 'info.json';
@@ -75,7 +65,7 @@ class AppBackup {
     FavoritesService.tombstoneBoxName,
   ];
 
-  /// The folder holding the database and Hive boxes. Set in `main()`.
+  /// The folder with the database and Hive boxes. Set in `main()`.
   static late String storagePath;
 
   static Directory _root() => Directory(p.join(storagePath, 'backups'));
@@ -112,8 +102,7 @@ class AppBackup {
         cardCount: SrsService().getAllUserData().length,
         full: true,
       );
-      // Written last: a folder without it is an unfinished backup and is
-      // never listed.
+      // Written last, so an unfinished backup is never listed.
       await File(p.join(dir.path, _info)).writeAsString(jsonEncode({
         'createdAt': now.toIso8601String(),
         'reason': reason.name,
@@ -129,8 +118,7 @@ class AppBackup {
     }
   }
 
-  /// Writes [box]'s pending changes to disk. Hive hands out an open box only
-  /// under the type it was opened with.
+  /// Hive returns an open box only under the type it was opened with.
   static Future<void> _flush(String box) async {
     if (!Hive.isBoxOpen(box)) return;
     if (box == SrsService.boxName) {
@@ -143,7 +131,7 @@ class AppBackup {
     return Hive.box(box).flush();
   }
 
-  /// Deletes all but the newest [keep] manual and pre-restore backups.
+  /// Keeps the newest [keep] manual and pre-restore backups.
   static Future<void> _prune({Directory? protect}) async {
     final prunable = (await list())
         .where((b) => b.reason != BackupReason.preFsrs)
@@ -154,8 +142,7 @@ class AppBackup {
     }
   }
 
-  /// All backups, newest first. Folders without a readable `info.json` are
-  /// skipped.
+  /// Newest first. Skips folders without a readable `info.json`.
   static Future<List<BackupInfo>> list() async {
     final root = _root();
     if (!await root.exists()) return [];
@@ -184,21 +171,19 @@ class AppBackup {
     return out;
   }
 
-  /// Whether a backup from before the first switch to FSRS exists.
   static Future<bool> hasPreFsrsBackup() async =>
       (await list()).any((b) => b.reason == BackupReason.preFsrs);
 
-  /// Backs up the current state, then marks [backup] to be restored at the
-  /// next launch. The caller closes the app afterwards.
+  /// Backs up the current state and marks [backup] for the next launch. The
+  /// caller closes the app.
   static Future<void> scheduleRestore(BackupInfo backup) async {
     await create(BackupReason.preRestore, protect: backup.dir);
     await File(p.join(_root().path, _pending))
         .writeAsString(jsonEncode({'dir': backup.dir.path}));
   }
 
-  /// Performs a restore scheduled by [scheduleRestore]. Call at the very start
-  /// of `main()`, before the database or any Hive box is opened. Returns true
-  /// when a restore was applied.
+  /// Must run before the database or any Hive box opens. Returns whether a
+  /// restore was applied.
   static Future<bool> applyPendingRestore() async {
     final marker = File(p.join(_root().path, _pending));
     if (!await marker.exists()) return false;
@@ -207,7 +192,7 @@ class AppBackup {
       dirPath = (jsonDecode(await marker.readAsString()) as Map)['dir']
           as String;
     } finally {
-      // Removed first, so a failure below can never repeat on every launch.
+      // Removed first, so a failure cannot repeat on every launch.
       await marker.delete();
     }
     final dir = Directory(dirPath);

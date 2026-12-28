@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/models/sync_models.dart';
 
-/// Sync timestamps travel in UTC, so last-write-wins compares instants no
-/// matter the time zone of either device, and older payloads still parse.
 void main() {
   test('timestamps are sent in UTC and read back as the same instant', () {
     final local = DateTime(2026, 3, 29, 2, 30);

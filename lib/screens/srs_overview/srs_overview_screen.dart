@@ -23,7 +23,7 @@ import 'package:leerlus/widgets/collapsible_app_bar_title.dart';
 enum SrsViewMode { list, folder }
 
 class SrsOverviewScreen extends StatefulWidget {
-  /// For editing a problem card from [ProblemCardsScreen].
+  /// For editing a card from [ProblemCardsScreen].
   final AppDatabase db;
 
   const SrsOverviewScreen({super.key, required this.db});
@@ -47,8 +47,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     _topUpNewCards();
   }
 
-  /// Daily top-up of the new-question queue. Cheap and idempotent within a
-  /// day, so it runs on open and whenever a pushed screen returns.
+  /// Idempotent within a day, so it runs on open and on every return.
   Future<void> _topUpNewCards() async {
     final released = await srsService.releaseNewCards();
     if (released > 0 && mounted) setState(() {});
@@ -76,12 +75,10 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
 
     final entries = computeSrsEntries(questionService, srsService);
 
-    // Order is randomized by SrsSessionScreen (see scrambleQuestions), which
-    // also keeps chained flashcards apart, so no shuffle is needed here.
+    // SrsSessionScreen shuffles the order.
     final allDueQuestions = entries.expand((e) => e.dueQuestions).toList();
 
-    // The view toggle (bottom-left) is always there, so even with no FAB the
-    // last card must clear it.
+    // The view toggle is always there, so the last card must clear it.
     final bottomPadding = max(
       SrsReviewFab.bottomClearance(context, allDueQuestions.length),
       88 + MediaQuery.paddingOf(context).bottom,
@@ -157,7 +154,6 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
         ],
           ),
 
-          // View-mode toggle, floating bottom-left (mirrors the FAB).
           Positioned(
             left: 16,
             bottom: 16,
@@ -170,8 +166,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     );
   }
 
-  /// Deliberately quiet: a muted line, not a card, so it never competes with
-  /// the due reviews.
+  /// A muted line rather than a card, so it does not compete with due reviews.
   Widget _buildQueueRow(ColorScheme colorScheme, AppLocalizations l10n) {
     final queued = srsService.queuedCount;
     final settings = SettingsService();
@@ -202,15 +197,13 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
     );
   }
 
-  /// Leeches that are not suspended, and suspended cards (leech or not), as
-  /// [ProblemCardsScreen] lists them.
+  /// Leeches that are not suspended, and all suspended cards.
   (int, int) _problemCounts() => (
         srsService.leeches().where((d) => !d.suspended).length,
         srsService.suspendedCards().length,
       );
 
-  /// Tucked in a menu because problem cards are rarely needed. The counts are
-  /// taken when it opens, not in [build], which runs every second.
+  /// The counts are taken when the menu opens, since [build] runs every second.
   Widget _buildMenu(Color iconColor, AppLocalizations l10n) {
     return PopupMenuButton<void>(
       iconColor: iconColor,
@@ -301,14 +294,14 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
   Widget _buildFolderSliver(List<SrsQuizEntry> entries, double bottomPadding) {
     final entryByQuizId = {for (final e in entries) e.quiz.id: e};
 
-    // Root level: only folders containing an SRS quiz somewhere below them.
+    // Only folders with an SRS quiz somewhere below them.
     final nodes = <SrsFolderNode>[];
     for (final folder in questionService.getRootFolders()) {
       final node = buildSrsFolderNode(questionService, folder, entryByQuizId);
       if (node != null) nodes.add(node);
     }
 
-    // Quizzes not assigned to any folder show as loose cards below the folders.
+    // Quizzes without a folder.
     final looseEntries =
         entries.where((e) => e.quiz.parentFolderId == null).toList();
 
@@ -372,8 +365,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
 
   void _start(BuildContext context, List<QuestionData> questions, String title,
       {bool quick = false}) {
-    // takeMostOverdue returns everything for a limit of 0, so this stays
-    // correct even if a quick call arrives while quick review is off.
+    // takeMostOverdue returns everything for a limit of 0 (quick review off).
     final batch = quick
         ? srsService.takeMostOverdue(questions, SettingsService().srsBatchSize)
         : questions;

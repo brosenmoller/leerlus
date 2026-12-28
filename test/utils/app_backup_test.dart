@@ -11,9 +11,6 @@ import 'package:leerlus/services/srs_service.dart';
 import 'package:leerlus/utils/app_backup.dart';
 import 'package:path/path.dart' as p;
 
-/// [AppBackup]: a backup holds the database and the Hive boxes, only the
-/// newest [AppBackup.keep] are kept, and a scheduled restore swaps the files
-/// in at the next launch without losing the backup it restores.
 void main() {
   late Directory tempDir;
   late AppDatabase db;
@@ -69,7 +66,7 @@ void main() {
         isTrue);
   });
 
-  // Last: it closes Hive to simulate the restart.
+  // Last, since it closes Hive to simulate the restart.
   test('a scheduled restore is applied at the next launch', () async {
     for (final b in await AppBackup.list()) {
       await AppBackup.delete(b);

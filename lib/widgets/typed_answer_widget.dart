@@ -29,7 +29,7 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
   late final FocusNode _focusNode;
   bool _submitted = false;
 
-  // Accepted with a typo: the correct answer is still shown underneath.
+  // Accepted with a typo, so the correct answer is still shown.
   bool _hadTypo = false;
 
   @override
@@ -81,9 +81,8 @@ class _TypedAnswerWidgetState extends State<TypedAnswerWidget> {
             ? constraints.maxWidth * 0.5
             : constraints.maxWidth;
 
-        // Only the answer field: the question screen places the text and
-        // image (QuestionLayout), so this must not grow taller than its
-        // content.
+        // QuestionLayout places the text and image, so this must not grow
+        // taller than its content.
         return Center(
           heightFactor: 1,
           child: ConstrainedBox(

@@ -49,7 +49,6 @@ class _QuizTileState extends State<QuizTile> {
           ? _srsService.getUserData(questions.first).spacedRepetitionEnabled
           : false;
     } catch (_) {
-      // Leave defaults (false) on failure
     }
 
     if (mounted) setState(() => _initialized = true);
@@ -251,7 +250,6 @@ class _QuizTileState extends State<QuizTile> {
                   height: 80,
                   child: Row(
                     children: [
-                      // Left image strip, only shown when there is a cover image
                       if (hasImage)
                         SizedBox(
                           width: 76,
@@ -259,7 +257,7 @@ class _QuizTileState extends State<QuizTile> {
                             fit: StackFit.expand,
                             children: [
                               AppImage(path: widget.quiz.imagePath, fit: BoxFit.cover),
-                              // Right-edge fade into the content area
+                              // Fades into the content area.
                               DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
@@ -276,7 +274,6 @@ class _QuizTileState extends State<QuizTile> {
                             ],
                           ),
                         ),
-                      // Content area
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
@@ -315,7 +312,6 @@ class _QuizTileState extends State<QuizTile> {
                           ),
                         ),
                       ),
-                      // Icon toggles
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 2),
                         child: Column(

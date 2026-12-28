@@ -40,7 +40,6 @@ class QuestionService {
     _quizzes.clear();
     _exactQuestionIds.clear();
 
-    // ── Folders ──────────────────────────────────────────────────
     final allFolderRows = await _db.getAllFolders();
     for (final row in allFolderRows) {
       _folders[row.id] = FolderData(
@@ -52,7 +51,6 @@ class QuestionService {
         quizIds: [],
       );
     }
-    // Wire up parent → child relationships
     for (final row in allFolderRows) {
       if (row.parentFolderId != null) {
         _folders[row.parentFolderId!]
@@ -60,10 +58,9 @@ class QuestionService {
       }
     }
 
-    // ── Quizzes + Questions ───────────────────────────────────────
     final allQuizRows = await _db.getAllQuizzes();
-    // One query for every quiz's questions (already in quiz order) instead of
-    // one per quiz: with ~1000 quizzes those round trips took seconds.
+    // A single query for all quizzes, already in quiz order: one per quiz takes
+    // seconds with a large library.
     final rowsByQuiz = <String, List<Question>>{};
     for (final (quizId, qRow) in await _db.getAllQuizQuestionRows()) {
       (rowsByQuiz[quizId] ??= []).add(qRow);
@@ -75,7 +72,7 @@ class QuestionService {
 
       for (final qRow in questionRows) {
         final questionId = qRow.id;
-        // Shared by an earlier quiz: same row, already parsed.
+        // Already parsed for an earlier quiz.
         if (_questions.containsKey(questionId)) {
           questionIds.add(questionId);
           continue;
@@ -106,9 +103,8 @@ class QuestionService {
           questionVariants = [qRow.questionText];
         }
 
-        // imagePathVariants: prefer the new column; fall back to legacy imagePath.
-        // For imageClick the variants list is intentionally empty — imagePath
-        // is used directly by ImageClickWidget for the background image.
+        // Falls back to the legacy imagePath. Empty for imageClick, which uses
+        // imagePath.
         List<String> imagePathVariants;
         if (answerType == AnswerType.imageClick ||
             answerType == AnswerType.mapRegion) {
@@ -190,7 +186,6 @@ class QuestionService {
 
       if (!quizRow.typoTolerance) _exactQuestionIds.addAll(questionIds);
 
-      // Wire quiz into its folder
       if (folderId != null) {
         _folders[folderId]?.quizIds.add(quizId);
       }
@@ -202,8 +197,6 @@ class QuestionService {
   void _ensureInitialized() {
     if (!_initialized) throw Exception('QuestionService not initialized');
   }
-
-  // ── Folder queries ────────────────────────────────────────────
 
   List<FolderData> getRootFolders() {
     _ensureInitialized();
@@ -224,9 +217,7 @@ class QuestionService {
 
   FolderData? getFolder(String id) => _folders[id];
 
-  // ── Quiz queries ──────────────────────────────────────────────
-
-  /// Quizzes directly inside [folderId]; pass null for root-level quizzes.
+  /// Null = root.
   List<QuizData> getQuizzesInFolder(String? folderId) {
     _ensureInitialized();
     return _quizzes.values
@@ -241,16 +232,12 @@ class QuestionService {
 
   QuizData? getQuiz(String id) => _quizzes[id];
 
-  /// The typo tolerance for a typed answer to [questionId]: the one set in
-  /// Settings, or 0 when any quiz holding the question asks for exact answers.
-  /// Per question rather than per quiz, because an SRS session mixes quizzes
-  /// and a question can sit in several.
+  /// 0 when any quiz with this question asks for exact answers. Per question,
+  /// since an SRS session mixes quizzes.
   int typoToleranceFor(String questionId) =>
       _exactQuestionIds.contains(questionId)
           ? 0
           : SettingsService().typoTolerance;
-
-  // ── Question queries ──────────────────────────────────────────
 
   List<QuestionData> getAllQuestions() {
     _ensureInitialized();

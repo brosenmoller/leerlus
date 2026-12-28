@@ -4,15 +4,14 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
 
-/// One tappable region of a [MapData]: its rings (outer rings and holes,
-/// filled even-odd) in grid coordinates.
+/// A tappable region. Its rings (outlines and holes) fill even-odd, in grid
+/// coordinates.
 class MapRegion {
   final String id;
   final String name;
   final List<Float32List> rings;
 
-  /// The layer the region belongs to on a map shared by several quizzes
-  /// (see [MapData.forLayer]); null on a map without layers.
+  /// See [MapData.forLayer]. Null on a map without layers.
   final String? layer;
   final Rect bounds;
   final Path path;
@@ -22,8 +21,7 @@ class MapRegion {
       : bounds = _boundsOf(rings),
         path = _pathOf(rings);
 
-  /// Even-odd point in polygon over all rings, so a point in a hole (an
-  /// enclave that is its own region) is outside.
+  /// Even-odd over all rings, so a point in an enclave is outside.
   bool contains(Offset p) {
     if (!bounds.contains(p)) return false;
     var inside = false;
@@ -41,7 +39,6 @@ class MapRegion {
     return inside;
   }
 
-  /// Shortest distance from [p] to the region's outline.
   double distanceTo(Offset p) {
     var best = double.infinity;
     for (final r in rings) {
@@ -98,8 +95,8 @@ void _addRing(Path path, Float32List r) {
   path.close();
 }
 
-/// A named place on a map, drawn as a dot with a label. Lower [rank] is more
-/// important (Natural Earth's scalerank: 0 is a capital, 10 a small town).
+/// A landmark. Lower [rank] is more important (Natural Earth scalerank: 0 is a
+/// capital, 10 a small town).
 class MapPlace {
   final String name;
   final Offset position;
@@ -108,9 +105,8 @@ class MapPlace {
   const MapPlace(this.name, this.position, this.rank);
 }
 
-/// Where a map's grid sits on the Web Mercator plane, for drawing map tiles
-/// under it: grid point `g` is Mercator `g / scale + (x0, y0)` in radians,
-/// with y pointing down as tile rows do.
+/// Places the grid on the Web Mercator plane: grid point `g` is Mercator `g /
+/// scale + (x0, y0)`, in radians with y down.
 class MapGeo {
   final double x0;
   final double y0;
@@ -118,28 +114,22 @@ class MapGeo {
 
   const MapGeo(this.x0, this.y0, this.scale);
 
-  /// Grid point of Mercator point ([mx], [my]).
   Offset toGrid(double mx, double my) =>
       Offset((mx - x0) * scale, (my - y0) * scale);
 
-  /// Mercator point of grid point [g].
   (double, double) toMercator(Offset g) => (g.dx / scale + x0, g.dy / scale + y0);
 }
 
-/// How the regions of one layer are shown (the `.lmap`'s `layers` map).
+/// Options of one layer (the `.lmap`'s `layers` map).
 class MapLayerOptions {
-  /// Whether the map's place labels show; off where they would give the
-  /// answers away (a cities quiz).
+  /// Off where the place labels would give the answers away.
   final bool places;
 
-  /// The regions are places (cities) on the country's land: the context is
-  /// drawn as land, and the regions show only with borders on, so hiding the
-  /// borders hides them.
+  /// The regions are places on the land. They show only with borders on.
   final bool points;
 
-  /// How the regions are drawn, on the context drawn as land: [water]
-  /// (rivers and lakes, in the river colour) or [relief] (mountain ranges, in
-  /// brown). Null: the usual regions. They show with borders off too.
+  /// [water] or [relief], drawn on the land with borders off too. Null =
+  /// ordinary regions.
   final String? style;
 
   static const water = 'water';
@@ -148,17 +138,16 @@ class MapLayerOptions {
   const MapLayerOptions({this.places = true, this.points = false, this.style});
 }
 
-/// A parsed `.lmap` file: the offline vector map of a mapRegion question.
+/// A parsed `.lmap` file: gzipped JSON written by lus_builder's Mapquizdata.
 ///
-/// The file is gzip-compressed JSON written by lus_builder's Mapquizdata
-/// pipeline: `{v: 1, w, h, regions: [{id, name, rings: [[x0, y0, ...]]}],
-/// context: [[...]], geo: [x0, y0, scale], lines: [{k, pts}],
-/// places: [{n, x, y, r}], layers: {name: {places, points, style}}}`. Regions may
-/// carry a `layer`, so one map serves several quizzes ([forLayer]). Coordinates are already projected and quantized
-/// into a `w` x `h` grid, so drawing only scales them to the screen. `context`
-/// is non-tappable neighbouring land, drawn grey; `lines` (roads and rivers)
-/// and `places` are offline landmarks; `geo` places the grid for online map
-/// tiles. All but `regions` are optional.
+/// `{v: 1, w, h, regions: [{id, name, layer, rings: [[x0, y0, ...]]}], context:
+/// [[...]], geo: [x0, y0, scale], lines: [{k, pts}], places: [{n, x, y, r}],
+/// layers: {name: {places, points, style}}}`
+///
+/// Coordinates are projected and quantized into a `w` x `h` grid. `context` is
+/// non-tappable neighbouring land, `lines` (roads, rivers) and `places` are
+/// offline landmarks, `geo` positions online tiles. All keys but `regions` are
+/// optional.
 class MapData {
   final double width;
   final double height;
@@ -169,13 +158,13 @@ class MapData {
   final List<MapPlace> places;
   final MapGeo? geo;
 
-  /// Whether [regions] are places on the land (see [MapLayerOptions.points]).
+  /// See [MapLayerOptions.points].
   final bool points;
 
-  /// How [regions] are drawn (see [MapLayerOptions.style]).
+  /// See [MapLayerOptions.style].
   final String? style;
 
-  /// Every region of the file, in all layers: the land for [onLand].
+  /// The regions of all layers.
   final List<MapRegion> land;
   final Map<String, MapLayerOptions> layerOptions;
   final Map<String, MapRegion> _byId;
@@ -201,9 +190,8 @@ class MapData {
 
   MapRegion? region(String id) => _byId[id];
 
-  /// The map as one quiz sees it: only the regions of [layer], with that
-  /// layer's options applied. Null (or a map without layers) is the whole
-  /// map. Views are cached, so their paths are built once.
+  /// The map with only the regions and options of [layer]; null is the whole
+  /// map. Cached, so the paths are built once.
   MapData forLayer(String? layer) {
     if (layer == null || layer.isEmpty) return this;
     return _layers.putIfAbsent(layer, () {
@@ -225,16 +213,15 @@ class MapData {
     });
   }
 
-  /// Whether grid point [p] is on land: the context or any region, in any
-  /// layer. A tap there that hits no answer is a miss, not the sea.
+  /// Whether [p] is on the context or any region. A tap there is a miss; a tap
+  /// at sea is ignored.
   bool onLand(Offset p) =>
       context.contains(p) || land.any((r) => r.contains(p));
 
-  /// Parses [bytes] of an `.lmap` file. Runs fine in an isolate up to the
-  /// [Path] building, which is why [decodeRaw] is split out.
+  /// Not isolate-safe, since it builds [Path]s; see [decodeRaw].
   factory MapData.fromBytes(List<int> bytes) => MapData.fromRaw(decodeRaw(bytes));
 
-  /// The isolate-safe half of parsing: gunzip, JSON and typed arrays.
+  /// The isolate-safe half of parsing.
   static RawMapData decodeRaw(List<int> bytes) {
     final json = jsonDecode(utf8.decode(gzip.decode(bytes))) as Map<String, dynamic>;
     final version = json['v'];
@@ -332,10 +319,9 @@ class MapData {
     );
   }
 
-  /// The region tapped at grid point [p]: the one containing it, else the
-  /// [markerRegions] whose marker (a circle of [markerRadius] around its
-  /// centre) contains it, else the region whose outline is nearest within
-  /// [tolerance]. All distances are in grid units.
+  /// The region containing [p], else a [markerRegions] region whose
+  /// [markerRadius] circle contains it, else the nearest outline within
+  /// [tolerance]. Distances are in grid units.
   MapRegion? hitTest(
     Offset p, {
     double tolerance = 0,
@@ -379,8 +365,7 @@ typedef RawLine = ({String kind, Float32List points});
 typedef RawPlace = ({String name, double x, double y, int rank});
 typedef RawGeo = ({double x0, double y0, double scale});
 
-/// [MapData] before its [Path]s are built: plain data that can cross an
-/// isolate boundary.
+/// A map before its [Path]s are built, so it can cross isolates.
 class RawMapData {
   final double width;
   final double height;

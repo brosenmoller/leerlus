@@ -8,30 +8,22 @@ import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/models/media_kind.dart';
 import 'package:leerlus/utils/image_storage.dart';
 
-/// How much of media_kit's control overlay a picture is big enough to carry.
-/// See [_MediaPlayerWidgetState._controlsTierFor].
+/// How much of media_kit's controls fit on the picture. See
+/// [_MediaPlayerWidgetState._controlsTierFor].
 enum _ControlsTier { full, compact, none }
 
-/// Plays an audio clip or a video attachment.
-///
-/// Audio renders as a compact transport bar (play/pause, scrubber, elapsed and
-/// total time); video renders the picture with a tap-to-start poster overlay.
-/// The player is owned by this widget's state and disposed with it, so leaving
-/// a question always stops the sound.
+/// Plays an audio clip (a transport bar) or a video (the picture with a play
+/// overlay). The player is disposed with the widget, which stops the sound.
 class MediaPlayerWidget extends StatefulWidget {
   final String path;
 
-  /// Starts playback as soon as the widget mounts. Audio questions use this so
-  /// a listening drill plays without an extra tap; video never does, so it
-  /// can't surprise the user with sound.
+  /// Used for audio questions. Ignored for video, so sound never starts
+  /// unasked.
   final bool autoPlay;
 
-  /// Cap for the video picture. Ignored for audio, which is a fixed-height bar.
+  /// Video only.
   final double maxHeight;
 
-  /// Cap for the width of either player. Left unbounded by default so the
-  /// picture grows into whatever the caller gives it; the preview dialog passes
-  /// its real width so a video fills the window instead of a hardcoded box.
   final double maxWidth;
 
   const MediaPlayerWidget({
@@ -55,20 +47,17 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
 
-  /// The clip's own pixel size, so the picture can be laid out at its real
-  /// aspect ratio instead of inside a fixed box with black bars.
+  /// In pixels, for the picture's real aspect ratio.
   int? _videoWidth;
   int? _videoHeight;
 
-  /// Set while the user drags the audio scrubber. The position stream keeps
-  /// ticking during a drag and would otherwise yank the thumb back out from
-  /// under the finger, so the drag value wins until the finger lifts.
+  /// Set during a drag, when the position stream would otherwise pull the thumb
+  /// back.
   double? _dragValue;
 
   bool get _isVideo => mediaKindOf(widget.path).isVideo;
 
-  /// 16:9 until the real size arrives — a sane box for the first frame rather
-  /// than a jump from square to widescreen.
+  /// 16:9 until the real size arrives.
   double get _aspectRatio {
     final w = _videoWidth ?? 0;
     final h = _videoHeight ?? 0;
@@ -96,7 +85,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
     _player.stream.height.listen((v) {
       if (mounted) setState(() => _videoHeight = v);
     });
-    // Leave the last frame/position visible instead of snapping back to zero.
+    // Keeps the last frame and position visible.
     _player.stream.completed.listen((done) {
       if (done && mounted) setState(() => _playing = false);
     });
@@ -105,8 +94,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
   }
 
   Future<void> _open() async {
-    // play: false always — autoplay is applied explicitly below so video can
-    // open (and show its first frame) without ever starting on its own.
+    // Autoplay is applied below, so a video opens without starting.
     await _player.open(Media(mediaFileFor(widget.path).path), play: false);
     if (!mounted) return;
     if (widget.autoPlay && !_isVideo) {
@@ -137,7 +125,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
 
   Future<void> _toggle() async {
     _started = true;
-    // Past the end, play() would no-op; rewind first so the button always plays.
+    // play() is a no-op at the end, so rewind first.
     if (!_playing && _duration > Duration.zero && _position >= _duration) {
       await _player.seek(Duration.zero);
     }
@@ -170,17 +158,13 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
         maxHeight: widget.maxHeight,
         maxWidth: widget.maxWidth,
       ),
-      // The picture defines the box, not the other way round. media_kit's
-      // Video is a Container with null width/height flooded with `fill`
-      // (black), so inside a fixed-height box it letterboxes itself; sizing the
-      // box to the clip's own ratio removes the bars entirely.
+      // Sized to the clip's own ratio. media_kit's Video fills any other box
+      // with black bars.
       child: AspectRatio(
         aspectRatio: _aspectRatio,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          // Inside the AspectRatio the constraints are tight, so this reports
-          // the picture's real size — which is what decides how much control
-          // bar it can carry.
+          // Inside the AspectRatio, so this measures the picture itself.
           child: LayoutBuilder(
             builder: (context, constraints) {
               final tier = _controlsTierFor(constraints.biggest);
@@ -191,29 +175,21 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
                   children: [
                     Video(
                       controller: controller,
-                      // Always the real controls. media_kit's VideoState
-                      // captures `controls` once into a `late final` and
-                      // defines no didUpdateWidget, so a builder picked from
-                      // state here freezes on whatever it was at first build —
-                      // which is how the seek bar, volume and pause button went
-                      // missing entirely. What the bar *contains* is tuned
-                      // through the themes below, which are read live.
+                      // VideoState keeps the first `controls` it gets, so a
+                      // builder chosen from state would never update. The
+                      // themes below are read live.
                       controls: AdaptiveVideoControls,
                     ),
-                    // Poster overlay: the first frame is already showing
-                    // underneath, so this is just the affordance that playback
-                    // needs a tap. It covers the controls, but only until that
-                    // first tap — except at [_ControlsTier.none], where there
-                    // are no controls to cover and it stays as the only one.
+                    // Shows that a tap starts playback. At [_ControlsTier.none]
+                    // it stays as the only control.
                     if (!_started || tier == _ControlsTier.none)
                       Positioned.fill(
                         child: Material(
                           color: _playing ? Colors.transparent : Colors.black26,
                           child: InkWell(
                             onTap: _toggle,
-                            // While it plays the overlay is nothing but a tap
-                            // target: a badge parked over a picture this small
-                            // would hide more than it offers.
+                            // While playing only a tap target, since a badge
+                            // would hide a small picture.
                             child: _playing
                                 ? const SizedBox.expand()
                                 : Center(
@@ -236,23 +212,17 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
     );
   }
 
-  /// media_kit's control overlays are laid out at fixed sizes and will happily
-  /// overflow a picture that is smaller than they are: the desktop bar stacks a
-  /// 56dp top row, a 36dp seek bar and a 56dp button row, and its volume button
-  /// widens by ~70dp the moment the pointer touches it. A question thumbnail or
-  /// a flashcard face on a phone is nowhere near that big, so the overlay is
-  /// scaled back to what the picture can actually hold.
+  /// media_kit's controls have fixed sizes and overflow a small picture (the
+  /// desktop bar stacks rows of 56, 36 and 56dp), so they are reduced to what
+  /// fits.
   _ControlsTier _controlsTierFor(Size size) {
     if (size.width >= 360 && size.height >= 200) return _ControlsTier.full;
     if (size.width >= 180 && size.height >= 110) return _ControlsTier.compact;
     return _ControlsTier.none;
   }
 
-  /// Both control themes are declared, not just the one for this platform:
-  /// they are plain [InheritedWidget]s, cost nothing when unused, and this way
-  /// the widget doesn't have to duplicate `AdaptiveVideoControls`' own
-  /// platform switch. Fullscreen always gets the package defaults — there is
-  /// room for everything on a whole screen.
+  /// Declares both platforms' themes, which avoids repeating the platform
+  /// switch of `AdaptiveVideoControls`. Fullscreen keeps the package defaults.
   Widget _withControlsTheme(_ControlsTier tier, Widget child) {
     final (desktop, mobile) = switch (tier) {
       _ControlsTier.full => (
@@ -267,8 +237,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
             seekBarMargin: EdgeInsets.symmetric(horizontal: 6),
             bottomButtonBarMargin: EdgeInsets.symmetric(horizontal: 4),
             primaryButtonBar: [],
-            // No volume button: its hover expansion is exactly what was
-            // painting overflow stripes across the picture.
+            // No volume button: it widens on hover and overflows the picture.
             bottomButtonBar: [
               MaterialDesktopPlayOrPauseButton(),
               Spacer(),
@@ -290,9 +259,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
             ],
           ),
         ),
-      // Every bar emptied and the seek bar dropped, so the overlay cannot be
-      // taller or wider than the picture whatever its size. The poster overlay
-      // above stays put and carries play/pause on its own.
+      // Everything is removed; the overlay above handles play and pause.
       _ControlsTier.none => (
           const MaterialDesktopVideoControlsThemeData(
             buttonBarHeight: 0,
@@ -320,9 +287,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
     );
   }
 
-  /// Below this the transport buttons and the scrubber can't share a line
-  /// without squeezing the scrubber down to a few dozen pixels, so it gets a
-  /// full-width row of its own underneath.
+  /// Below this width the scrubber gets a row of its own.
   static const _stackedMaxWidth = 380.0;
 
   Widget _buildAudio(BuildContext context) {
@@ -333,10 +298,7 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
         _position.inMilliseconds.clamp(0, total == 0 ? 1 : total).toDouble();
 
     final seekBar = SliderTheme(
-      // The card sits on surfaceContainerHighest, which is exactly the M3
-      // default inactive track colour — the bar was invisible against its own
-      // background. Spell both track colours out, and fatten the track so it
-      // reads as something draggable.
+      // The default inactive track has the same colour as the card.
       data: SliderTheme.of(context).copyWith(
         trackHeight: 4,
         activeTrackColor: theme.colorScheme.primary,
@@ -389,14 +351,8 @@ class _MediaPlayerWidgetState extends State<MediaPlayerWidget> {
             if (constraints.maxWidth >= _stackedMaxWidth) {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                // Column here for its height only. A Slider fills whatever
-                // bounded height it is handed, and a Row passes its own down
-                // as the cross-axis max — so on a tall desktop face the
-                // scrubber grew to the full height and stretched the card's
-                // background with it. A min-height Column hands the row
-                // unbounded height, which is what makes the Slider fall back
-                // to its natural size — the same path the stacked layout
-                // below already takes, hence the identical bar there.
+                // A Slider fills a bounded height, and a Row passes its own
+                // down. The min-height Column leaves it unbounded.
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

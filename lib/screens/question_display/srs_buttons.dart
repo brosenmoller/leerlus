@@ -12,8 +12,7 @@ import 'package:leerlus/services/srs_service.dart';
 class SrsButtons extends StatefulWidget {
   final QuestionData question;
   final Function(SrsQuality quality)? onAnswered;
-  // When false, keyboard focus is not claimed until this flips to true.
-  // Used by FlashcardWidget to defer focus until the card has been flipped.
+  // Focus is claimed once this turns true (a flashcard being flipped).
   final bool autofocus;
 
   const SrsButtons({
@@ -59,7 +58,7 @@ class _SrsButtonsState extends State<SrsButtons> {
 
   void _handleKey(KeyEvent event) {
     if (event is! KeyDownEvent) return;
-    final qualities = SrsQuality.values; // [again, hard, good, easy]
+    final qualities = SrsQuality.values;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
       widget.onAnswered?.call(qualities[0]);
@@ -129,9 +128,8 @@ class _SrsButtonsState extends State<SrsButtons> {
     return content;
   }
 
-  /// What answering [quality] would do: the next review, and whether it moves
-  /// a map card on to the map without borders (its schedule then restarts,
-  /// so the time would read 0m).
+  /// The next review after [quality], and whether it moves a map card to the
+  /// stage without borders (which restarts its schedule).
   ({DateTime nextReview, bool promoted}) _preview(SrsQuality quality) {
     final srs = SrsService();
     final current = srs.getUserData(widget.question);
@@ -139,8 +137,7 @@ class _SrsButtonsState extends State<SrsButtons> {
     srs.applyAnswer(simulated, quality);
     return (
       nextReview: simulated.nextReview,
-      // Only mixed mode restarts the schedule on promotion; never mode moves
-      // the stage silently.
+      // Never mode changes the stage without restarting the schedule.
       promoted: SettingsService().mapBorderMode == MapBorderMode.mixed &&
           simulated.mapStage > current.mapStage,
     );
@@ -157,8 +154,7 @@ class _SrsButtonsState extends State<SrsButtons> {
   }
 }
 
-/// The colour of each SRS grade button. The statistics screen derives its
-/// muted grade chips from these, so the hues match.
+/// The statistics screen derives its grade chips from these.
 Color srsQualityColor(SrsQuality quality) => switch (quality) {
       SrsQuality.again => Colors.red.shade400,
       SrsQuality.hard => Colors.orange.shade400,
@@ -173,7 +169,7 @@ class _SrsChip extends StatelessWidget {
   final String? keyHint;
   final VoidCallback onTap;
 
-  /// The grade moves a map card on to no borders: show that, not the time.
+  /// Shows "No borders" instead of the time.
   final bool promoted;
 
   const _SrsChip({
@@ -189,8 +185,7 @@ class _SrsChip extends StatelessWidget {
   static const double _iconSize = 14;
   static const double _iconGap = 3;
 
-  /// The border icon with "No borders" beside it when that fits the button,
-  /// else the icon alone (the tooltip explains it). Never wraps or overflows.
+  /// Icon and text when they fit, else the icon alone.
   Widget _promotedLine(BuildContext context) {
     final text = AppLocalizations.of(context).srsMapNoBorders;
     return LayoutBuilder(builder: (context, constraints) {

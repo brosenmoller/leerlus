@@ -1,21 +1,18 @@
 import 'dart:math';
 
-/// Typo-tolerant answer matching for typed, set and sorting questions.
+/// Typo-tolerant answer matching.
 ///
-/// Answers are compared on their normalized form ([normalizeAnswer]), so case,
-/// spaces and punctuation never count as typos. The distance is the optimal
-/// string alignment distance (restricted Damerau-Levenshtein): one extra,
-/// missing or wrong character costs 1, and so does swapping two neighbours.
-/// An extra character therefore counts once, however many characters follow
-/// it and end up shifted by one.
+/// Answers are compared normalized ([normalizeAnswer]), with the optimal string
+/// alignment distance: an extra, missing or wrong character costs 1, and so
+/// does swapping two neighbours.
 
 final _nonAlphanumeric = RegExp(r'[^a-z0-9]');
 
-/// Lowercases [text] and strips everything except a-z and 0-9.
+/// Lowercases and strips everything except a-z and 0-9.
 String normalizeAnswer(String text) =>
     text.toLowerCase().replaceAll(_nonAlphanumeric, '');
 
-/// A run of characters in a [TypoMatch], marked when it differs.
+/// A run of characters, marked when it differs.
 class DiffSpan {
   final String text;
   final bool changed;
@@ -26,10 +23,9 @@ class DiffSpan {
   String toString() => changed ? '[$text]' : text;
 }
 
-/// An answer that is only correct thanks to the typo tolerance: what was
-/// typed, the accepted form it is closest to, and both split into spans that
-/// mark the characters that differ (on the original text, so spaces and
-/// punctuation show but are never marked).
+/// An answer that is only correct thanks to the typo tolerance, with the
+/// nearest accepted form. The spans cover the original text; spaces and
+/// punctuation are never marked.
 class TypoMatch {
   final String input;
   final String answer;
@@ -46,8 +42,7 @@ class TypoMatch {
   });
 }
 
-/// The normalized characters of [text], each with the index of the original
-/// character it came from.
+/// The normalized characters of [text], each with its original index.
 class _Normalized {
   final List<String> chars = [];
   final List<int> source = [];
@@ -66,7 +61,7 @@ class _Normalized {
   int get length => chars.length;
 }
 
-/// The optimal string alignment matrix between [a] and [b].
+/// Optimal string alignment matrix.
 List<List<int>> _osaMatrix(List<String> a, List<String> b) {
   final d = List.generate(a.length + 1, (_) => List.filled(b.length + 1, 0));
   for (var i = 0; i <= a.length; i++) {
@@ -91,17 +86,15 @@ List<List<int>> _osaMatrix(List<String> a, List<String> b) {
   return d;
 }
 
-/// How many typos separate [input] from [answer], after normalizing both.
+/// The number of typos, after normalizing both.
 int answerDistance(String input, String answer) {
   final a = normalizeAnswer(input).split('');
   final b = normalizeAnswer(answer).split('');
   return _osaMatrix(a, b)[a.length][b.length];
 }
 
-/// Whether a distance of [distance] between normalized strings of length
-/// [inputLength] and [answerLength] is a typo the [tolerance] forgives: never
-/// an exact match, never an empty input, and at least one character must
-/// still be right (replacing every character costs the longer length).
+/// Never for an exact match or an empty input, and at least one character must
+/// be right (replacing all of them costs the longer length).
 bool isForgivableTypo(
     int distance, int inputLength, int answerLength, int tolerance) {
   return inputLength > 0 &&
@@ -110,9 +103,8 @@ bool isForgivableTypo(
       distance < max(inputLength, answerLength);
 }
 
-/// The accepted form in [forms] that [input] is a forgivable typo of (the
-/// nearest one, first on a tie), or null when [input] matches a form exactly
-/// or none is close enough.
+/// The nearest form [input] is a forgivable typo of (the first on a tie). Null
+/// for an exact match or when none is close enough.
 TypoMatch? closestTypo(String input, Iterable<String> forms, int tolerance) {
   final a = _Normalized(input);
   if (a.length == 0) return null;
@@ -140,7 +132,7 @@ TypoMatch? closestTypo(String input, Iterable<String> forms, int tolerance) {
   return _buildMatch(input, a, bestForm, bestNorm!, bestMatrix!);
 }
 
-/// Backtracks the alignment to mark which original characters differ.
+/// Backtracks the alignment to mark the differing original characters.
 TypoMatch _buildMatch(String input, _Normalized a, String answer,
     _Normalized b, List<List<int>> d) {
   final inputMarked = List.filled(input.length, false);
@@ -162,7 +154,7 @@ TypoMatch _buildMatch(String input, _Normalized a, String answer,
         a.chars[i - 1] == b.chars[j - 2] &&
         a.chars[i - 2] == b.chars[j - 1] &&
         d[i][j] == d[i - 2][j - 2] + 1) {
-      // Two neighbours swapped.
+      // Swapped neighbours.
       markA(i - 1);
       markA(i - 2);
       markB(j - 1);

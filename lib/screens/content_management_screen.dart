@@ -16,9 +16,7 @@ import 'package:leerlus/widgets/media_player_widget.dart';
 import 'package:leerlus/widgets/media_preview.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// Browses everything sitting in the content folder — images, audio and video
-/// alike — and shows what each file is used by, so an orphan can be found and
-/// deleted.
+/// Browses the content folder, showing what each file is used by.
 class ContentManagementScreen extends StatefulWidget {
   final AppDatabase db;
 
@@ -39,9 +37,6 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
   bool _searching = false;
   String _query = '';
 
-  /// Which kinds the grid shows. All three on by default — the library is for
-  /// finding one file, and starting from "nothing is shown" would mean a chip
-  /// tap before every visit.
   final Set<MediaKind> _kinds = {...MediaKind.values};
 
   @override
@@ -57,12 +52,8 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     super.dispose();
   }
 
-  /// Ctrl+F and the search action. Pressing it again with the bar already open
-  /// puts the caret back in the field instead of doing nothing.
-  ///
-  /// Focus is requested imperatively rather than with `autofocus: true`:
-  /// [ScreenShortcuts] wraps the screen in its own autofocusing [Focus], and
-  /// competing autofocus requests resolve first-registered-wins.
+  /// Focuses the field again when the search bar is already open. Requested
+  /// imperatively: an `autofocus` would lose to the one in [ScreenShortcuts].
   void _startSearch() {
     setState(() => _searching = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,17 +72,12 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
 
-    // Stored references and directory entries are both bare filenames, so they
-    // compare directly — this used to need a debug-mode asset-key remap and a
-    // separate pass for paths that had been stored in a different form.
     final usageMap = await widget.db.getImageUsageMap();
 
     final files = <_ContentInfo>[];
     if (contentDir.existsSync()) {
       for (final f in contentDir.listSync().whereType<File>()) {
-        // Any attachable media, not only pictures — audio and video live in the
-        // same directory and would otherwise be invisible here, leaving an
-        // orphaned clip with no way to find or delete it.
+        // Includes audio and video, which live in the same directory.
         if (!isMediaPath(f.path)) continue;
         final name = p.basename(f.path);
         files.add(_ContentInfo(
@@ -110,8 +96,6 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     });
   }
 
-  /// Everything currently on screen: the kind chips, the search text and the
-  /// unused-only toggle applied in turn.
   List<_ContentInfo> get _displayed {
     final query = _query.trim().toLowerCase();
     return _files.where((f) {
@@ -124,16 +108,14 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     }).toList();
   }
 
-  /// The unused files *among those on screen*. The sweep deletes what the user
-  /// can actually see, so a filtered view can never take out files it is
-  /// hiding — and the count in the confirmation matches the grid.
+  /// Only files on screen, so the cleanup never deletes files a filter hides.
   List<_ContentInfo> get _unusedFiles =>
       _displayed.where((i) => i.isUnused).toList();
 
   Future<void> _uploadMedia() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      // allMediaExtensions carries the leading dot; file_picker wants it off.
+      // file_picker wants extensions without the leading dot.
       allowedExtensions: allMediaExtensions.map((e) => e.substring(1)).toList(),
       allowMultiple: false,
     );
@@ -216,7 +198,6 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     return ScreenShortcuts(
       onSearch: _startSearch,
       onNew: _uploadMedia,
-      // Escape / back closes the search bar before leaving the screen.
       onEscape: _searching ? _stopSearch : null,
       child: _buildScaffold(l10n),
     );
@@ -291,13 +272,9 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
     );
   }
 
-  /// "Nothing here at all" and "nothing matches" are different problems, and
-  /// only the second one is the user's to fix.
   String _emptyLabel(AppLocalizations l10n) =>
       _files.isEmpty ? l10n.contentLibraryEmpty : l10n.searchNoResults;
 
-  /// Always visible, not just while searching: narrowing to clips is as much a
-  /// browsing tool as a search one.
   Widget _buildKindChips(AppLocalizations l10n) {
     Widget chip(MediaKind kind, String label) => FilterChip(
           avatar: Icon(iconForMediaKind(kind), size: 18),
@@ -329,7 +306,6 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
   Widget _buildGrid(List<_ContentInfo> displayed) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 2 columns on narrow (mobile), scaling up for wider windows.
         final crossAxisCount = (constraints.maxWidth / 160).floor().clamp(2, 8);
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
@@ -352,17 +328,14 @@ class _ContentManagementScreenState extends State<ContentManagementScreen> {
   }
 }
 
-// ── Content tile ──────────────────────────────────────────────────────────────
-
 class _ContentTile extends StatelessWidget {
   final _ContentInfo info;
   final VoidCallback onTap;
 
   const _ContentTile({required this.info, required this.onTap});
 
-  /// Audio and video have no still to show. They get a tinted icon tile rather
-  /// than [MediaThumbnail], which at this size draws the basename itself and
-  /// would double up with the caption this tile already stacks on top.
+  /// Audio and video get an icon tile; [MediaThumbnail] would repeat the file
+  /// name shown in the caption.
   Widget _preview(BuildContext context) {
     final kind = info.kind;
     if (kind.isImage) return AppImage(path: info.path, fit: BoxFit.cover);
@@ -456,15 +429,8 @@ class _ContentTile extends StatelessWidget {
   }
 }
 
-// ── Content detail dialog ─────────────────────────────────────────────────────
-
-/// One file at full size, with the list of what references it.
-///
-/// A bare [Dialog], not an [AlertDialog], for the reason spelled out on
-/// [MediaPreviewDialog]: AlertDialog wraps its column in an `IntrinsicWidth`,
-/// so the only way to stop it collapsing is `width: double.maxFinite` — which
-/// pins the box to the whole window and leaves a short, extremely wide preview
-/// band. Stating the size outright gives a picture as tall as it is wide.
+/// A file at full size with the list of what uses it. A bare [Dialog], for the
+/// reason given on [MediaPreviewDialog].
 class _ContentDetailDialog extends StatelessWidget {
   final _ContentInfo info;
   final AppLocalizations l10n;
@@ -525,8 +491,7 @@ class _ContentDetailDialog extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: Text(info.filename, style: theme.textTheme.bodySmall),
             ),
-            // Flexible so a file used by dozens of quizzes scrolls its own list
-            // instead of pushing the dialog past maxHeight.
+            // Flexible, so a long usage list scrolls within the dialog.
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
@@ -586,12 +551,9 @@ class _ContentDetailDialog extends StatelessWidget {
     );
   }
 
-  /// Audio deliberately skips the tall box: it renders a fixed-height transport
-  /// bar, and 560dp of empty space around a scrubber is just dead air.
+  /// Audio has a fixed height, so it skips the tall box.
   Widget _media(MediaKind kind, double mediaHeight, double width) {
-    // Centred: both players cap their own width (audio at 520dp, video at its
-    // aspect ratio), and the column aligns to start, so without this they hug
-    // the left edge of a wide dialog.
+    // The players cap their own width and would hug the left edge.
     if (kind.isAudio) {
       return Center(
         child: MediaPlayerWidget(path: info.path, maxWidth: width - 32),
@@ -614,14 +576,11 @@ class _ContentDetailDialog extends StatelessWidget {
   }
 }
 
-// ── Data model ────────────────────────────────────────────────────────────────
-
 class _ContentInfo {
   final String path;
   final String filename;
 
-  /// Derived once at load: the kind chips re-filter on every keystroke and
-  /// every tile asks for it again while painting.
+  /// Stored because filtering and painting read it often.
   final MediaKind kind;
   final List<String> usedBy;
 

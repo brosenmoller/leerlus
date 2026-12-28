@@ -38,7 +38,7 @@ class _SyncScreenState extends State<SyncScreen> {
   bool _setupError = false;
   String _setupErrorMessage = '';
 
-  // Permission state (Android 12+ only)
+  // Android 12+ only.
   bool _permissionGranted = true;
   bool _permissionPermanentlyDenied = false;
 
@@ -78,8 +78,7 @@ class _SyncScreenState extends State<SyncScreen> {
       _initAndStartDiscovery();
       return;
     }
-    // NEARBY_WIFI_DEVICES is a runtime permission only on Android 12+ (API 31+).
-    // On older versions, UDP socket operations need no dangerous permission.
+    // A runtime permission only on Android 12+ (API 31+).
     final sdkInt = await _wifiChannel.invokeMethod<int>('getSdkInt') ?? 0;
     if (sdkInt < 31) {
       _initAndStartDiscovery();
@@ -109,13 +108,13 @@ class _SyncScreenState extends State<SyncScreen> {
   Future<void> _initAndStartDiscovery() async {
     if (mounted) setState(() { _setupError = false; _setupErrorMessage = ''; });
     try {
-      // Start the HTTP server (triggers Windows Firewall prompt if needed).
+      // Triggers the Windows Firewall prompt if needed.
       await _syncService.init(widget.db);
 
       String deviceName;
       try {
         if (Platform.isAndroid) {
-          // Platform.localHostname returns "localhost" on Android — use Build.MODEL.
+          // Platform.localHostname is "localhost" on Android.
           deviceName = await _wifiChannel.invokeMethod<String>('getDeviceName')
               ?? 'Android Device';
         } else {
@@ -140,7 +139,6 @@ class _SyncScreenState extends State<SyncScreen> {
 
   @override
   void dispose() {
-    // Shut down the server so no background ports are held open.
     _syncService.shutdown();
     _peersSub.cancel();
     _requestSub.cancel();
@@ -215,7 +213,6 @@ class _SyncScreenState extends State<SyncScreen> {
     final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
 
-    // First dialog: choose sync mode
     bool hardSync = false;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -279,7 +276,6 @@ class _SyncScreenState extends State<SyncScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    // Second dialog when hard sync is enabled
     if (hardSync) {
       final overrideConfirmed = await showDialog<bool>(
         context: context,
@@ -524,7 +520,7 @@ class _SyncScreenState extends State<SyncScreen> {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      const SizedBox(width: 36), // align with text above
+                      const SizedBox(width: 36),
                       Icon(Icons.smartphone, size: 14,
                           color: cs.onSecondaryContainer.withValues(alpha: 0.7)),
                       const SizedBox(width: 6),
@@ -788,8 +784,6 @@ class _SyncScreenState extends State<SyncScreen> {
 
 // ── Shared widgets ────────────────────────────────────────────────
 
-/// Shows two device chips connected by a sync-arrow, indicating which devices
-/// are involved in the current operation.
 class _DevicePairRow extends StatelessWidget {
   final String thisDevice;
   final String otherDevice;

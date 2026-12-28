@@ -4,8 +4,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 import 'package:uuid/uuid.dart';
 
-/// One entry of an [OriginLog]: identified by the device that recorded it
-/// and its sequence number there.
+/// Identified by the recording device and its sequence number there.
 abstract class OriginLogEntry {
   const OriginLogEntry();
 
@@ -18,22 +17,19 @@ abstract class OriginLogEntry {
 
 /// An append-only, synced log in its own Hive box.
 ///
-/// Entries are keyed `origin:seq`: each device numbers its own entries 1, 2,
-/// 3, ... under a random origin id. Sync therefore only has to exchange
-/// "heads" (the highest seq seen per origin) and send what the other side is
-/// missing, and merging is a plain union: idempotent, never double counted.
-/// Hard sync unions too, since a log is history, not state.
+/// Each device numbers its entries under a random origin id, keyed
+/// `origin:seq`. Sync exchanges the highest seq per origin ("heads") and sends
+/// what the other side lacks. Merging is an idempotent union, in a hard sync
+/// too.
 abstract class OriginLog<E extends OriginLogEntry> {
   OriginLog(this._boxName);
 
   final String _boxName;
 
-  /// Null for an entry that does not parse, so one bad row from a peer cannot
-  /// abort a sync.
+  /// Null when unparseable, so one bad row cannot abort a sync.
   E? parse(Map raw);
 
-  // Meta keys share the box; entry keys always contain a ':' after a uuid, so
-  // they never start with '_'.
+  // Entry keys start with a uuid, so never with '_'.
   static const _kOrigin = '_origin';
   static const _kHeads = '_heads';
 
@@ -59,7 +55,7 @@ abstract class OriginLog<E extends OriginLogEntry> {
     return origin;
   }
 
-  /// Highest sequence number held per origin.
+  /// Highest seq held per origin.
   Map<String, int> get heads =>
       ((_b.get(_kHeads) as Map?) ?? const {}).map(
           (k, v) => MapEntry(k as String, (v as num).toInt()));
@@ -74,7 +70,7 @@ abstract class OriginLog<E extends OriginLogEntry> {
     }
   }
 
-  /// Stores the entry [build] makes from this device's origin and next seq.
+  /// [build] receives this device's origin and the next seq.
   Future<E> append(E Function(String origin, int seq) build) async {
     final origin = _origin;
     final h = heads;
@@ -84,24 +80,21 @@ abstract class OriginLog<E extends OriginLogEntry> {
     return entry;
   }
 
-  /// Deletes this device's entry [key] (an undone answer). Entries of other
-  /// origins are never removed. The head is deliberately not rewound: a seq
-  /// gap is harmless (export compares against heads, merge is a union), while
-  /// reusing a seq a peer may already hold would make it skip the new entry.
-  /// If a sync ran since the entry was appended, the peer keeps its copy.
+  /// Deletes an entry of this device. The head is not rewound: a gap is
+  /// harmless, but a peer would skip an entry with a reused seq. A peer that
+  /// already synced keeps its copy.
   Future<void> removeOwn(String key) async {
     if (!key.startsWith('$_origin:')) return;
     await _b.delete(key);
   }
 
-  /// Entries the holder of [theirHeads] lacks: those past its head for their
-  /// origin. An empty map (older peer) gets everything.
+  /// Entries past [theirHeads]. An empty map (older peer) gets everything.
   List<Map<String, dynamic>> exportSince(Map<String, int> theirHeads) => [
         for (final e in entries)
           if (e.seq > (theirHeads[e.origin] ?? 0)) e.toJson(),
       ];
 
-  /// Adds [incoming] entries not held yet. Returns how many were new.
+  /// Returns how many entries were new.
   Future<int> merge(Iterable<Map> incoming) async {
     final h = heads;
     final toPut = <String, Map<String, dynamic>>{};
@@ -117,6 +110,5 @@ abstract class OriginLog<E extends OriginLogEntry> {
     return toPut.length;
   }
 
-  /// Wipes the log (tests only).
   Future<void> debugClear() => _b.clear();
 }

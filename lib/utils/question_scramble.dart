@@ -1,14 +1,8 @@
 import 'package:leerlus/models/answer_type.dart' show AnswerType;
 import 'package:leerlus/models/question_data.dart';
 
-/// Returns a randomly ordered copy of [questions] with one light constraint:
-/// two back-to-back flashcards never have the first card's **back** side equal
-/// to the second card's **front** side (which would reveal the answer early).
-///
-/// Cost is effectively linear. We shuffle once, then place cards greedily;
-/// the only extra work happens when a conflict is actually encountered, which
-/// is rare. Front/back keys are short strings normalized on demand, so even
-/// thousands of questions stay comfortably under a frame — no lag.
+/// A shuffled copy of [questions] in which a flashcard's back is never followed
+/// by a card with that same text on its front, where avoidable.
 List<QuestionData> scrambleQuestions(List<QuestionData> questions) {
   final pool = List<QuestionData>.of(questions)..shuffle();
   final n = pool.length;
@@ -26,16 +20,14 @@ List<QuestionData> scrambleQuestions(List<QuestionData> questions) {
     return (t == null || t.isEmpty) ? null : t;
   }
 
-  // Greedy placement over the shuffled pool. Elements in [0, start) are placed;
-  // [start, n) is the active region. "Consuming" an element swaps it to `start`
-  // and advances `start`, so removal is O(1) and order stays random.
+  // [0, start) is placed. Consuming an element swaps it to `start`, so removal
+  // is O(1) and the order stays random.
   final result = <QuestionData>[];
   String? prevBack;
   for (int start = 0; start < n; start++) {
     int pick = start;
     if (prevBack != null) {
-      // Find the first remaining card that doesn't continue the chain. If every
-      // remaining card conflicts (unavoidable), we fall back to `start`.
+      // Falls back to `start` when every remaining card conflicts.
       for (int k = start; k < n; k++) {
         if (frontKey(pool[k]) != prevBack) {
           pick = k;

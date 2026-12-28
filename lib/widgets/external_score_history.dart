@@ -3,15 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/external_score_service.dart';
 
-/// Recent rounds of an external quiz: a sparkline of the score share, with
-/// the latest rounds listed below it as text.
+/// A sparkline of recent scores, with the latest rounds listed below.
 class ExternalScoreHistory extends StatelessWidget {
   final String questionId;
 
-  /// Share of a round that counts as well remembered, drawn as a guide line.
+  /// Drawn as a guide line.
   final double? target;
 
-  /// How many rounds the chart and list show at most.
   static const int maxRounds = 20;
   static const int listedRounds = 3;
 
@@ -96,7 +94,7 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Inset so markers at 0% / 100% and at the ends are not clipped.
+    // Keeps markers at the edges from being clipped.
     const inset = _markerRadius + 2;
     final h = size.height - inset * 2;
     final w = size.width - inset * 2;

@@ -4,13 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:leerlus/services/streak_service.dart';
 
-/// Tests for [StreakService.recomputeFromHistory] / [reconcileOnOpen] — the
-/// resolver that rebuilds the streak from the combined set of studied days plus
-/// the weekly freeze budget (2 per Mon–Sun week), with a trailing-gap lapse.
+/// [StreakService.recomputeFromHistory] and [reconcileOnOpen]: the weekly
+/// freeze budget (2, Mon to Sun) and the lapse of a trailing gap.
 void main() {
   late Directory tempDir;
 
-  // Anchor cases to a real Monday so Mon..Sun day offsets stay in one week.
+  // A Monday, so the day offsets stay within one week.
   final monday = () {
     final b = DateTime(2026, 6, 1);
     return b.subtract(Duration(days: b.weekday - 1));
@@ -60,7 +59,7 @@ void main() {
   });
 
   test('more than two missed days in one week breaks the streak', () async {
-    // Mon, Fri → miss Tue,Wed,Thu (3 in one week) exceeds the 2/week budget.
+    // Mon and Fri: 3 missed days exceed the weekly budget of 2.
     await streak.recomputeFromHistory({day(0), day(4)}, now: day(4));
     expect(streak.currentStreak, 1); // run is just the latest day (Fri)
     expect(streak.freezeDates, isEmpty);
@@ -75,8 +74,8 @@ void main() {
   });
 
   test('trailing gap the budget cannot bridge lapses the streak to 0', () async {
-    // Studied Mon+Tue, but "today" is the next Monday: Wed..Sun (5 missed) blows
-    // through the 2 freezes for that week, so the live streak is 0.
+    // Studied Mon and Tue, today is the next Monday: 5 missed days, so the
+    // streak has lapsed.
     await streak.recomputeFromHistory({day(0), day(1)}, now: day(7));
     expect(streak.currentStreak, 0);
     expect(streak.highestStreak, 2); // the achieved run is still the all-time best
@@ -88,15 +87,14 @@ void main() {
     expect(streak.currentStreak, 0);
     expect(streak.pendingLapseNotice, 2); // ended run length
 
-    // Second open on the same lapse must not re-notify.
+    // Opening again must not repeat the notice.
     streak.pendingLapseNotice = null;
     await streak.reconcileOnOpen({day(0), day(1)}, now: day(7));
     expect(streak.pendingLapseNotice, isNull);
   });
 
   test('a still-bridgeable trailing gap keeps the streak alive', () async {
-    // Studied Mon+Tue, today is Thu: only Wed is missed (1, within budget), so
-    // the streak is alive and the user can still practise today.
+    // Studied Mon and Tue, today is Thu: 1 missed day, so the streak is alive.
     await streak.recomputeFromHistory({day(0), day(1)}, now: day(3));
     expect(streak.currentStreak, 2);
   });

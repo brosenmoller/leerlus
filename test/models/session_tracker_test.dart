@@ -77,7 +77,7 @@ void main() {
       final t = SessionTracker(total: 40);
       final kinds = <int, EncouragementKind>{};
       for (var i = 1; i <= 40; i++) {
-        // Alternate so no combo milestone gets in the way.
+        // Alternating, so no combo milestone gets in the way.
         final f = t.record(i.isOdd);
         if (f.encouragement != null) kinds[i] = f.encouragement!;
       }

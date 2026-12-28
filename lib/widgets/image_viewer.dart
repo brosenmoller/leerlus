@@ -4,11 +4,8 @@ import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/widgets/question_image.dart';
 
-/// Opens a question image full screen with pinch and scroll-wheel zoom.
-///
-/// It is its own route, so the viewer's pan and zoom drags never reach the
-/// explanation overlay's swipe detector, and Escape or system back pop it
-/// before they would leave the quiz.
+/// Opens an image full screen with zoom. A route of its own, so its drags do
+/// not reach the explanation swipe and back closes it before the quiz.
 Future<void> showImageViewer(
   BuildContext context, {
   required String path,
@@ -59,8 +56,7 @@ class _ImageViewerState extends State<_ImageViewer> {
     super.dispose();
   }
 
-  // A tap closes the viewer only while unzoomed, so tapping around a zoomed
-  // image does not throw the user out of it.
+  // Closes only while unzoomed.
   void _onTap() {
     if (_transform.value.getMaxScaleOnAxis() <= 1.01) {
       Navigator.of(context).maybePop();

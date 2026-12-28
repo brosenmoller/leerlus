@@ -2,21 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// Delay before showing the progress dialog. Quick work finishes first and
-/// never shows a dialog (avoids a flash); anything slower shows it promptly.
+/// Quick work finishes within this delay, without the dialog flashing.
 const _progressDelay = Duration(milliseconds: 500);
 
-/// One progress dialog shared by a run of consecutive steps (several files in
-/// one import, say), so it stays open from one step to the next instead of
-/// closing and reopening in between. Each [track] call updates the label.
+/// A progress dialog shared by consecutive steps; [track] updates its label.
 ///
-/// The dialog is debounced: it only appears once the session has been busy for
-/// [_progressDelay]. With [onCancel] it gets a Cancel button labelled
-/// [cancelLabel] (which should hard-cancel the work); without it the dialog
-/// cannot be dismissed. Always call [close] when the run ends.
-///
-/// The navigator is captured up front, so the dialog still opens and closes
-/// when the context unmounts mid-work (a deleted tile's context, for one).
+/// It appears once the work has taken [_progressDelay]. [onCancel] adds a
+/// Cancel button; without it the dialog cannot be dismissed. Always call
+/// [close] at the end. The navigator is captured up front, so an unmounted
+/// context is no problem.
 class ProgressDialogSession {
   ProgressDialogSession(
     BuildContext context, {
@@ -33,9 +27,8 @@ class ProgressDialogSession {
   bool _open = false;
   bool _closed = false;
 
-  /// Awaits [work] with [label] shown in the dialog, starting the debounce on
-  /// the first call. Returns the result or rethrows its error; the dialog stays
-  /// open for the next step either way.
+  /// Awaits [work] with [label] shown. The dialog stays open for the next step,
+  /// also after an error.
   Future<T> track<T>(Future<T> work, String label) {
     _label.value = label;
     if (!_closed && !_open) _timer ??= Timer(_progressDelay, _show);
@@ -75,7 +68,7 @@ class ProgressDialogSession {
     );
   }
 
-  /// Closes the dialog (if it opened) and stops the debounce timer.
+  /// Also stops the debounce timer.
   void close() {
     if (_closed) return;
     _closed = true;
@@ -86,9 +79,6 @@ class ProgressDialogSession {
 }
 
 /// Awaits [result] behind a single-step [ProgressDialogSession].
-///
-/// Returns the result, or rethrows whatever [result] fails with. The dialog is
-/// always closed and the debounce timer cancelled before returning.
 Future<T> awaitWithProgress<T>(
   BuildContext context, {
   required Future<T> result,

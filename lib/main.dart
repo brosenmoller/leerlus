@@ -28,11 +28,11 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The layouts are built for portrait only; no-op on desktop.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  // Sets up the native audio/video backend used by attachment playback.
+  // Native audio/video backend.
   MediaKit.ensureInitialized();
 
   final storageDir = await getAppStorageDir();
-  // A restore chosen in Settings swaps the files in before anything opens them.
+  // Must run before the database or any Hive box opens.
   AppBackup.storagePath = storageDir.path;
   await AppBackup.applyPendingRestore();
   Hive.init(storageDir.path);
@@ -41,11 +41,10 @@ void main() async {
 
   final db = AppDatabase();
 
-  // Resolve the content folder before anything renders: imageProviderFor is
-  // synchronous, and QuestionService loads media references immediately below.
+  // Before anything renders: imageProviderFor is synchronous.
   await initContentDir();
   await MediaMigration.run(db);
-  // Nothing may sit under a folder that no longer exists, or it is unreachable.
+  // Items under a missing folder would be unreachable.
   await db.rescueOrphans();
 
   final srsService = SrsService();
@@ -55,26 +54,21 @@ void main() async {
   final notificationService = NotificationService();
   final streakService = StreakService();
 
-  // Settings first: SRS enrollment reads the new-question limit. Every install
-  // that ever launched has a settings box, so its absence means a first run.
+  // Before SRS, whose enrollment reads the new-question limit. No settings box
+  // on disk means a first run.
   await settingsService.init(
       firstRun: !File(p.join(storageDir.path, 'settings.hive')).existsSync());
   await srsService.init();
   await questionService.init(db);
-  // Back-fill SRS enrollment for questions added to already-enabled quizzes.
   await srsService.reconcileQuizEnrollment();
-  // Daily top-up of the new-question queue.
   await srsService.releaseNewCards();
   await favoritesService.init();
   await notificationService.init();
   await streakService.init();
   await StatisticsService().init();
 
-  // Reconcile the streak from real practice history on launch: self-heals the
-  // stored count and flags a one-time notice if the streak has just lapsed.
   await streakService.reconcileOnOpen(StatisticsService().getActiveDays());
 
-  // Restore scheduled reminder after app restart.
   await streakService.refreshReminder();
 
   runApp(Leerlus(db: db));
@@ -91,7 +85,7 @@ class Leerlus extends StatefulWidget {
 class _LeerlusState extends State<Leerlus> {
   final SettingsService _settings = SettingsService();
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  // Built once so a rebuild (locale or theme change) does not recreate them.
+  // Built once, so a locale or theme change does not recreate them.
   final ThemeData _lightTheme = buildLightTheme();
   final ThemeData _darkTheme = buildDarkTheme();
 
@@ -104,8 +98,6 @@ class _LeerlusState extends State<Leerlus> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowStreakLapse());
   }
 
-  /// Shows a one-time notice when the streak lapsed while the app was closed,
-  /// so the user learns their streak ended on open rather than mid-quiz.
   void _maybeShowStreakLapse() {
     final ended = StreakService().pendingLapseNotice;
     if (ended == null) return;

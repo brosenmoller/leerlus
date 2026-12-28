@@ -1,4 +1,2 @@
-# A test that waits on something that never happens (a drift stream under
-# fake async, a pumpAndSettle that never settles) fails after this instead of
-# stalling the run for many minutes.
+# Fails a stuck test quickly instead of stalling the whole run.
 timeout: 30s

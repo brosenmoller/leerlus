@@ -6,24 +6,17 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:leerlus/l10n/app_localizations.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// Wraps a question screen with a "?" tab low on the right edge (above the
-/// answer controls, so it does not cover the question) that slides an
-/// explanation panel in over everything, the SRS rating panel included.
+/// Slides the explanation in over the whole question screen, through a "?" tab
+/// on the right edge or a swipe.
 ///
-/// The tab rides on the panel's left edge, so it stays visible (and closes the
-/// panel again) while the panel is open. Swiping left anywhere opens it and
-/// swiping right closes it. The drag listens on the whole screen rather than
-/// the right edge because Android's gesture navigation claims edge swipes as
-/// "back", which would leave the quiz. Child widgets that drag horizontally
-/// still win the gesture arena, since they are hit first. The swipe is touch
-/// and stylus only: a mouse drag selects text instead (the tab covers mouse).
+/// The swipe works anywhere, since Android's back gesture claims edge swipes.
+/// Touch and stylus only: a mouse drag selects text.
 class ExplanationOverlay extends StatefulWidget {
-  /// Markdown source. Ignored while [enabled] is false.
+  /// Markdown.
   final String explanation;
 
-  /// Whether the explanation may be shown yet: false until the question has
-  /// been answered (or a flashcard flipped), since it usually gives the answer
-  /// away.
+  /// False until answered (or a flashcard flipped), since the explanation
+  /// usually gives the answer away.
   final bool enabled;
 
   final Widget child;
@@ -35,13 +28,12 @@ class ExplanationOverlay extends StatefulWidget {
     required this.child,
   });
 
-  /// Cap shared with the answer widgets' body content.
+  /// Same cap as the answer widgets.
   static const double maxPanelWidth = 800;
   static const double tabWidth = 40;
   static const double tabHeight = 56;
 
-  /// Room left below the tab for the tallest bottom control, the SRS rating
-  /// panel (about 160 at normal text size).
+  /// Room for the tallest control below the tab, the SRS rating panel.
   static const double tabBottomClearance = 180;
 
   @override
@@ -53,8 +45,7 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
   late final AnimationController _controller;
   final FocusNode _panelFocusNode = FocusNode();
 
-  // Focus held before the panel opened (the continue button or the SRS
-  // buttons), handed back on close so Enter and the 1-4 keys keep working.
+  // Restored on close, so Enter and the 1-4 keys keep working.
   FocusNode? _focusBeforeOpen;
 
   double _panelWidth = ExplanationOverlay.maxPanelWidth;
@@ -86,8 +77,7 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
   }
 
   void _onStatusChanged(AnimationStatus status) {
-    // Rebuild so PopScope.canPop and the scrim's hit testing follow the
-    // open/closed state.
+    // PopScope.canPop and the scrim depend on the open state.
     if (mounted) setState(() {});
     if (status == AnimationStatus.dismissed) _restoreFocus();
   }
@@ -134,16 +124,14 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
-    // Leave room for the tab beside the panel so it stays reachable.
+    // Keeps the tab reachable beside the panel.
     _panelWidth = min(
       screenWidth - ExplanationOverlay.tabWidth,
       ExplanationOverlay.maxPanelWidth,
     );
 
-    // The tab sits low on the right edge, above the answer controls (the
-    // continue arrow, the flashcard and SRS buttons, the rating panel), so it
-    // does not cover the question. The gap grows with the text size, as those
-    // controls do, but never pushes the tab up behind the app bar.
+    // The clearance grows with the text size like the answer controls, but
+    // never pushes the tab behind the app bar.
     final padding = MediaQuery.paddingOf(context);
     final screenHeight = MediaQuery.sizeOf(context).height;
     final tabBottom = max(
@@ -162,14 +150,14 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
     final dragEnabled = widget.enabled;
 
     return PopScope(
-      // Escape and system back close the panel before they leave the quiz.
+      // Escape and system back close the panel first.
       canPop: !_isOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _isOpen) _close();
       },
       child: GestureDetector(
         // A mouse's drag slop is smaller than text selection's, so a mouse
-        // swipe would beat drag-to-select over the question text.
+        // swipe would beat drag-to-select.
         supportedDevices: const {
           PointerDeviceKind.touch,
           PointerDeviceKind.stylus,
@@ -189,7 +177,6 @@ class _ExplanationOverlayState extends State<ExplanationOverlay>
                   final panelOffset = _panelWidth * (1 - t);
                   return Stack(
                     children: [
-                      // Scrim: dims the question and closes on tap.
                       Positioned.fill(
                         child: IgnorePointer(
                           ignoring: !_isOpen,
@@ -257,7 +244,6 @@ class _ExplanationTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return TweenAnimationBuilder<double>(
-      // Slides in from the edge once the explanation becomes available.
       tween: Tween(begin: 1, end: 0),
       duration: SettingsService().animationsEnabled
           ? const Duration(milliseconds: 300)

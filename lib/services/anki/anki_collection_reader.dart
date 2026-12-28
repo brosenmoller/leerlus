@@ -8,7 +8,6 @@ import 'package:sqlite3/sqlite3.dart';
 
 import 'package:leerlus/services/lus_archive_service.dart';
 
-/// Thrown when a file is not an Anki package Leerlus can read.
 class AnkiFormatException implements Exception {
   final String message;
   const AnkiFormatException(this.message);
@@ -54,21 +53,20 @@ class AnkiCard {
   const AnkiCard(this.noteId, this.deckId, this.ord);
 }
 
-/// The parts of an Anki collection the importer needs, read out of an
-/// `.apkg` or `.colpkg` (both are the same container: a ZIP with the SQLite
-/// collection, a media manifest and numbered media files).
+/// The parts of an `.apkg` or `.colpkg` the importer needs. Both are a ZIP with
+/// the SQLite collection, a media manifest and numbered media files.
 class AnkiCollection {
   final Map<int, AnkiNotetype> notetypes;
 
-  /// Deck id → full name, levels joined with `::`.
+  /// Deck id -> full name, levels joined with `::`.
   final Map<int, String> decks;
   final Map<int, AnkiNote> notes;
 
-  /// In the order Anki stores them (card id, i.e. creation order).
+  /// In creation order.
   final List<AnkiCard> cards;
   final Archive _archive;
 
-  /// Media filename → its ZIP entry name.
+  /// Media filename -> ZIP entry name.
   final Map<String, String> _media;
 
   AnkiCollection._(
@@ -82,8 +80,8 @@ class AnkiCollection {
 
   bool hasMedia(String name) => _media.containsKey(name);
 
-  /// The bytes of the media file Anki knows as [name], or null when the
-  /// package does not carry it. Modern packages zstd-compress every file.
+  /// Null when the package lacks the file. Modern packages compress each file
+  /// with zstd.
   Uint8List? mediaBytes(String name) {
     final entryName = _media[name];
     if (entryName == null) return null;
@@ -93,8 +91,7 @@ class AnkiCollection {
     return _isZstd(bytes) ? _unzstd(bytes) : bytes;
   }
 
-  /// Reads the package [bytes]. [tempDir] holds the extracted SQLite file
-  /// while it is read (sqlite3 needs a real file); it is deleted afterwards.
+  /// [tempDir] holds the extracted SQLite file while it is read.
   static AnkiCollection read(Uint8List bytes, String tempDir) {
     final Archive archive;
     try {
@@ -103,8 +100,8 @@ class AnkiCollection {
       throw const AnkiFormatException('Not a valid Anki package');
     }
 
-    // Modern exports also carry a dummy collection.anki2 that only says
-    // "please update Anki", so the newest format present wins.
+    // Modern exports also carry a dummy collection.anki2, so the newest format
+    // wins.
     Uint8List? dbBytes;
     final modern = archive.findFile('collection.anki21b');
     if (modern != null) {
@@ -126,8 +123,8 @@ class AnkiCollection {
     dbFile.writeAsBytesSync(dbBytes, flush: true);
     final db = sqlite3.open(dbFile.path, mode: OpenMode.readOnly);
     try {
-      // Schema 18 declares its name columns `COLLATE unicase`, an Anki
-      // extension; without it any statement touching them fails.
+      // Schema 18 uses `COLLATE unicase`, an Anki extension. Statements on
+      // those columns fail without it.
       db.createCollation(
         name: 'unicase',
         function: (a, b) =>
@@ -253,9 +250,9 @@ class AnkiCollection {
 
   // ── Media manifest ──────────────────────────────────────────────────────
 
-  /// Legacy packages map ZIP entry → filename as JSON (`{"0": "a.jpg"}`).
-  /// Modern ones store a zstd protobuf `MediaEntries` whose list index is the
-  /// ZIP entry name (unless an entry carries `legacy_zip_filename`, 255).
+  /// Legacy: JSON of ZIP entry -> filename. Modern: a zstd protobuf
+  /// `MediaEntries` whose list index is the ZIP entry name, unless
+  /// `legacy_zip_filename` (255) is set.
   static Map<String, String> _readMediaManifest(Uint8List? bytes) {
     if (bytes == null || bytes.isEmpty) return {};
     if (!_isZstd(bytes)) {
@@ -294,9 +291,7 @@ Uint8List _unzstd(List<int> bytes) {
   }
 }
 
-/// Just enough protobuf to read Anki's config blobs: varints and
-/// length-delimited fields, keyed by field number. Fixed-width fields are
-/// skipped.
+/// Minimal protobuf reader: varints and length-delimited fields by number.
 class _Proto {
   final Map<int, List<Object>> _fields;
   _Proto._(this._fields);

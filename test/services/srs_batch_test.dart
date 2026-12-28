@@ -7,10 +7,8 @@ import 'package:leerlus/models/question_data.dart';
 import 'package:leerlus/models/user_question_data.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// Tests for [SrsService.takeMostOverdue], the selection behind bite-size quick
-/// review sessions. The behaviour that matters: a batch must take the *most
-/// overdue* cards, so each one measurably shrinks the backlog rather than
-/// sampling randomly and leaving the oldest cards to rot.
+/// [SrsService.takeMostOverdue] must pick the most overdue cards, not a random
+/// sample.
 void main() {
   late Directory tempDir;
   final srs = SrsService();
@@ -39,7 +37,7 @@ void main() {
         answerType: AnswerType.flashcard,
       );
 
-  /// Enrolls [id] with a [nextReview] of now minus [overdueDays].
+  /// Enrolls [id], due [overdueDays] ago.
   Future<QuestionData> due(String id, int overdueDays) async {
     final q = question(id);
     await srs.updateUserData(UserQuestionData(
@@ -73,7 +71,7 @@ void main() {
   test('a limit of 0 means unlimited, not empty', () async {
     final questions = [await due('a', 1), await due('b', 2)];
 
-    // 0 is the "quick review off" sentinel; it must never blank a session.
+    // 0 means quick review is off, and must never empty a session.
     expect(srs.takeMostOverdue(questions, 0).map((q) => q.id), ['b', 'a']);
     expect(srs.takeMostOverdue(questions, -1).length, 2);
   });

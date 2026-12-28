@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:leerlus/models/session_tracker.dart';
 
-/// Everything the end screen celebrates about a finished session.
+/// Input for the end screen's highlights.
 class SessionSummary {
   final int answered;
   final int correct;
@@ -15,11 +15,10 @@ class SessionSummary {
   final List<Duration> answerTimes;
   final Duration duration;
 
-  /// Answers ever, this session included.
+  /// Including this session.
   final int allTimeAnswered;
 
-  /// Answers and correct answers over the last 30 days before this session,
-  /// for comparing accuracy. Null when there is too little to compare with.
+  /// The 30 days before this session. Null when there is too little to compare.
   final ({int answered, int correct})? recent;
 
   const SessionSummary({
@@ -83,7 +82,7 @@ enum HighlightKind {
   marathon,
 }
 
-/// One achievement chip. [value] is the count it shows, where it has one.
+/// An achievement chip. [value] is the count it shows, if any.
 class Highlight {
   final HighlightKind kind;
   final int value;
@@ -105,7 +104,7 @@ const speedyMedian = Duration(seconds: 5);
 const marathonAnswers = 50;
 const comboHighlightMin = 5;
 
-/// The chips for [s], most notable first.
+/// Most notable first.
 List<Highlight> sessionHighlights(SessionSummary s) {
   final median = s.medianAnswer;
   return [
@@ -130,8 +129,8 @@ enum FunFactKind {
   studyTime,
 }
 
-/// One line of trivia about the session. [value] is a count, a percentage
-/// or milliseconds, by kind; [other] is the comparison where there is one.
+/// [value] is a count, a percentage or milliseconds, by kind; [other] is what
+/// it is compared with.
 class FunFact {
   final FunFactKind kind;
   final int value;
@@ -142,7 +141,6 @@ class FunFact {
   String toString() => 'FunFact($kind, $value, $other)';
 }
 
-/// Every fun fact that applies to [s].
 List<FunFact> funFactsFor(SessionSummary s) {
   final fastest = s.fastestAnswer;
   final recent = s.recent;
@@ -162,8 +160,7 @@ List<FunFact> funFactsFor(SessionSummary s) {
   return facts;
 }
 
-/// One fun fact for [s], picked at random (with [random], for tests), or
-/// null when none applies.
+/// Null when no fact applies. [random] is for tests.
 FunFact? pickFunFact(SessionSummary s, [Random? random]) {
   final facts = funFactsFor(s);
   if (facts.isEmpty) return null;

@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/models/user_question_data.dart';
 
-/// Tests for [ExternalConfig]: its JSON form, which platforms it can be
-/// practised on, and how a round's score maps to an SRS grade.
 void main() {
   group('gradeFor', () {
     SrsQuality grade(int correct, int total, double target) =>

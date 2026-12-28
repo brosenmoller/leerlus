@@ -33,29 +33,29 @@ class _SortingWidgetState extends State<SortingWidget> {
   late bool _showPreFilled;
   late bool _manualAddItems;
 
-  // Drag mode: current arrangement of item text
+  // Drag mode.
   late List<String> _currentOrder;
 
-  // Type mode: one controller per entry, in the student's chosen order.
+  // Type mode: one per entry, in the user's order.
   late List<TextEditingController> _typeControllers;
 
-  // Type mode (manual): input for adding a new entry.
+  // Type mode with manual entries.
   final _manualInputController = TextEditingController();
   final _manualInputFocus = FocusNode();
 
-  // null = not yet checked. Drag mode: one bool per correct position. Type mode:
-  // one bool per entered row.
+  // Null until checked. One per position in drag mode, one per row in type
+  // mode.
   List<bool>? _correctness;
   bool _allCorrect = false;
 
-  // Type mode: true while the typo popup is open, and the rows accepted with a
-  // typo (which still show the right spelling).
+  // Type mode: whether the typo popup is open, and the rows accepted with a
+  // typo.
   bool _checking = false;
   final Set<int> _typoRows = {};
 
   late final FocusNode _focusNode;
 
-  // The attachment shown this time, picked once from the variants.
+  // Picked once per showing.
   late final String? _mediaPath = widget.question.pickMediaVariant();
 
   bool get _isMobile =>
@@ -133,12 +133,10 @@ class _SortingWidgetState extends State<SortingWidget> {
             ? null
             : config.typoAt(i, entries[i], tolerance),
       );
-      // Extra or missing entries also make the answer wrong, so the entry count
-      // must match the number of items exactly.
+      // Extra or missing entries make the answer wrong.
       final countMatches = entries.length == config.items.length;
       final typoMatches = typos.whereType<TypoMatch>().toList();
-      // Only ask when the typos are all that stands between the answer and
-      // correct; otherwise it is wrong either way.
+      // Asks only when typos are all that keeps the answer from being correct.
       if (countMatches &&
           typoMatches.isNotEmpty &&
           List.generate(entries.length, (i) => correctness[i] || typos[i] != null)
@@ -189,8 +187,8 @@ class _SortingWidgetState extends State<SortingWidget> {
     });
   }
 
-  // Enter/done in the manual input adds the entry (and, on desktop, is consumed
-  // so the surrounding Enter-to-check handler doesn't also fire).
+  // Consumed on desktop, so the surrounding Enter-to-check handler does not
+  // fire too.
   KeyEventResult _handleManualInputKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey != LogicalKeyboardKey.enter) {
@@ -259,7 +257,7 @@ class _SortingWidgetState extends State<SortingWidget> {
     );
   }
 
-  // Shown directly below the tiles once an incorrect answer is checked.
+  // Shown after an incorrect answer.
   Widget? _buildIncorrectHint(BuildContext context) {
     if (_correctness == null || _allCorrect) return null;
     return Padding(
@@ -274,7 +272,7 @@ class _SortingWidgetState extends State<SortingWidget> {
     );
   }
 
-  // Small numbered position badge reused by the type editor and results.
+  // Shared by the type editor and the results.
   Widget _positionBadge(BuildContext context, int i) {
     return SizedBox(
       width: 28,
@@ -325,8 +323,7 @@ class _SortingWidgetState extends State<SortingWidget> {
     final isCorrect = _correctness?[index] ?? false;
     final dragLocked = widget.locked || isChecked;
 
-    // Only correct slots are highlighted (green). An unplaced item isn't "wrong",
-    // so it keeps the default colors and instead reveals what belongs here.
+    // Only correct slots are colored; the others show what belongs there.
     Color? tileColor;
     Color? textColor;
     if (isChecked && isCorrect) {
@@ -422,8 +419,7 @@ class _SortingWidgetState extends State<SortingWidget> {
               focusNode: _manualInputFocus,
               readOnly: widget.locked,
               onTap: collapseSelectionOnTap(_manualInputController),
-              // Mobile: the Enter/done key adds the entry. Desktop: suppress the
-              // default so our onKeyEvent handler owns Enter.
+              // Desktop suppresses the default Enter, which onKeyEvent handles.
               textInputAction:
                   _isMobile ? TextInputAction.done : TextInputAction.none,
               onSubmitted:

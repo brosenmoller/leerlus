@@ -15,9 +15,8 @@ import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/srs_service.dart';
 
-/// How SRS treats external quizzes: graded from the round's score, kept out
-/// of the review log (so out of the optimizer and retention statistics),
-/// never held in the new-question queue, and never back within a day.
+/// External quizzes stay out of the review log and the new-question queue, and
+/// never come back within a day.
 void main() {
   late Directory tempDir;
   late AppDatabase db;

@@ -20,15 +20,14 @@ class SrsSettings {
   final double initialEase;
   final int maxIntervalDays;
 
-  /// On "Hard" a reviewed card's interval is multiplied by this, so Hard
-  /// brings the card back sooner than last time.
+  /// Multiplies the interval on Hard; below 1, the card comes back sooner.
   final double hardMultiplier;
 
-  /// Extra multiplier on top of the ease factor for "Easy".
+  /// On top of the ease factor.
   final double easyBonus;
 
-  /// Each start value is both the interval a new card gets for that button and
-  /// the floor for that button on later reviews.
+  /// Each start value is the first interval for that button and its floor on
+  /// later reviews.
   final int hardStartMinutes;
   final int goodStartDays;
   final int easyStartDays;

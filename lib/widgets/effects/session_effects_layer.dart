@@ -7,10 +7,9 @@ import 'package:leerlus/models/session_tracker.dart';
 import 'package:leerlus/widgets/effects/effects.dart';
 import 'package:leerlus/widgets/effects/lightning_overlay.dart';
 
-/// The lightning strike and the encouraging messages of a session, drawn
-/// over the question screen. It lives in the session screen rather than the
-/// question screen, so an effect keeps playing when a flashcard moves on to
-/// the next question at once. Never takes a tap.
+/// Lightning and encouraging messages over the question screen. Lives in the
+/// session screen, so an effect keeps playing when a flashcard advances. Never
+/// takes a tap.
 class SessionEffectsLayer extends StatefulWidget {
   final Widget child;
 
@@ -34,7 +33,7 @@ class SessionEffectsLayerState extends State<SessionEffectsLayer>
   String? _message;
   Color? _messageColor;
 
-  /// The last variant shown per kind, so a message never repeats right away.
+  /// The last variant per kind, so a message never repeats right away.
   final Map<EncouragementKind, int> _lastVariant = {};
 
   @override
@@ -44,7 +43,6 @@ class SessionEffectsLayerState extends State<SessionEffectsLayer>
     super.dispose();
   }
 
-  /// Plays what [feedback] earned at the current effects level.
   void celebrate(AnswerFeedback feedback) {
     if (!mounted) return;
     final level = effectsLevelOf(context);

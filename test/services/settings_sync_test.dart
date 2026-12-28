@@ -11,11 +11,8 @@ import 'package:leerlus/models/session_progress_style.dart';
 import 'package:leerlus/models/srs_settings.dart';
 import 'package:leerlus/services/settings_service.dart';
 
-/// Tests for [SettingsService.exportForSync] / [SettingsService.mergeFromSync]:
-/// per-key last-write-wins on the change time [SettingsService] stamps.
-///
-/// Both "devices" share one Hive box; a device switch is `resetDevice`, which
-/// clears the box. The clock is fixed per write so ordering is deterministic.
+/// Both "devices" share one Hive box, cleared by `resetDevice`. The clock is
+/// fixed per write, so the order is deterministic.
 void main() {
   late Directory tempDir;
   late Box box;
@@ -46,7 +43,7 @@ void main() {
 
   void tick() => now = now.add(const Duration(minutes: 1));
 
-  /// Payloads cross the wire as JSON, so round-trip them.
+  /// Sync sends JSON, so payloads are round-tripped.
   Map<String, dynamic> wire(Map<String, dynamic> payload) =>
       Map<String, dynamic>.from(jsonDecode(jsonEncode(payload)) as Map);
 
@@ -75,8 +72,8 @@ void main() {
     expect(await svc.mergeFromSync(fromA, overwrite: false), isTrue);
     expect(svc.effectsLevel, EffectsLevel.full);
 
-    // An older peer only turns the switch off: that wins, and turning it
-    // back on restores the level it could not see.
+    // An older peer only knows the switch: off wins, and turning it back on
+    // restores the level.
     await box.put('animations_enabled', false);
     expect(svc.effectsLevel, EffectsLevel.off);
     expect(svc.animationsEnabled, isFalse);
@@ -158,7 +155,7 @@ void main() {
   test('whole-number doubles survive the JSON round trip as doubles',
       () async {
     await svc.setSrsSettings(const SrsSettings(easyBonus: 2.0));
-    // Simulate a JSON encoder that writes 2.0 as 2.
+    // A JSON encoder may write 2.0 as 2.
     final fromA = wire(svc.exportForSync());
     (fromA['values'] as Map)['srs_easy_bonus'] = 2;
 
@@ -191,7 +188,7 @@ void main() {
     expect(svc.themeMode, ThemeMode.dark);
     expect(svc.themeModeNotifier.value, ThemeMode.dark);
 
-    // Back to system is a stamped reset, so a newer one propagates too.
+    // Back to system is a stamped reset, so it propagates.
     await resetDevice();
     await svc.setThemeMode(ThemeMode.light);
     final olderLight = wire(svc.exportForSync());
@@ -232,8 +229,7 @@ void main() {
     expect(f.parameters![0], 0.5);
     expect(f.parameters!.sublist(1), fsrs.defaultParameters.sublist(1));
 
-    // A second identical merge changes nothing: the text encoding compares
-    // equal, unlike a list read back from Hive.
+    // The stored text compares equal, unlike a list read back from Hive.
     expect(await svc.mergeFromSync(fromA, overwrite: false), isFalse);
 
     tick();
@@ -253,8 +249,7 @@ void main() {
     final fresh = wire(svc.exportForSync());
     expect((fresh['updatedAt'] as Map).containsKey('srs_algorithm'), isFalse);
 
-    // An upgraded install (no value) and one that explicitly chose SM-2 both
-    // stay on SM-2.
+    // No value (an upgraded install) and an explicit SM-2 both stay on SM-2.
     await resetDevice();
     expect(await svc.mergeFromSync(fresh, overwrite: false), isFalse);
     expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
@@ -262,7 +257,7 @@ void main() {
     await svc.mergeFromSync(fresh, overwrite: false);
     expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
 
-    // A later launch (not a first run) leaves the stored choice alone.
+    // A later launch leaves the stored choice alone.
     await svc.init();
     expect(svc.srsAlgorithm, SrsAlgorithm.sm2);
   });

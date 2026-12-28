@@ -55,7 +55,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.question_mark));
     await tester.pumpAndSettle();
     expect(find.text('Explanation'), findsOneWidget);
-    // Rendered, not raw: the heading text appears without its ### marker.
+    // Rendered Markdown, without the ### marker.
     expect(find.textContaining('Incorrect Answers'), findsOneWidget);
     expect(find.textContaining('###'), findsNothing);
 

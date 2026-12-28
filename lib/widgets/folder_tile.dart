@@ -46,7 +46,7 @@ class _FolderTileState extends State<FolderTile> {
     super.dispose();
   }
 
-  /// Recursively collect every question in this folder's subtree.
+  /// Includes subfolders.
   List<QuestionData> _collectAllQuestions(String folderId) {
     final result = <QuestionData>[];
     for (final quiz in _questionService.getQuizzesInFolder(folderId)) {
@@ -58,8 +58,7 @@ class _FolderTileState extends State<FolderTile> {
     return result;
   }
 
-  /// Recompute enrollment counts from the SRS box. Returns whether anything
-  /// changed so callers can avoid needless rebuilds.
+  /// Returns whether anything changed.
   bool _recomputeCounts() {
     final questions = _collectAllQuestions(widget.folder.id);
     final total = questions.length;
@@ -77,15 +76,13 @@ class _FolderTileState extends State<FolderTile> {
       await _srsService.init();
       _recomputeCounts();
     } catch (_) {
-      // Leave defaults on failure.
     }
 
     if (mounted) setState(() => _initialized = true);
   }
 
-  /// React to enrollment changes made elsewhere (e.g. a child quiz toggled on
-  /// another screen). Ignored while this tile is mid-toggle to avoid flicker;
-  /// the toggle settles its own final state.
+  /// Follows enrollment changes made elsewhere. Ignored mid-toggle, to avoid
+  /// flicker.
   void _onEnrollmentChanged() {
     if (!_initialized || _toggling || !mounted) return;
     if (_recomputeCounts()) setState(() {});
@@ -94,7 +91,7 @@ class _FolderTileState extends State<FolderTile> {
   void _toggleSrs() async {
     if (!_initialized || _toggling) return;
     final questions = _collectAllQuestions(widget.folder.id);
-    // Mixed or none → enroll all; fully enrolled → unenroll all.
+    // A partly enrolled folder enrolls the rest.
     final target = !(_totalQuestions > 0 && _enabledCount == _totalQuestions);
     _toggling = true;
     setState(() => _enabledCount = target ? questions.length : 0);
@@ -147,7 +144,6 @@ class _FolderTileState extends State<FolderTile> {
                       path: widget.folder.imagePath,
                       fit: BoxFit.cover,
                     ),
-                    // Gradient overlay: transparent top, dark bottom
                     AnimatedOpacity(
                       opacity: _hovering ? 0.85 : 1.0,
                       duration: const Duration(milliseconds: 150),
@@ -179,7 +175,6 @@ class _FolderTileState extends State<FolderTile> {
                     ),
                   ],
 
-                  // Top-right controls: SRS toggle + play-all
                   Positioned(
                     top: 3,
                     right: 3,
@@ -208,7 +203,6 @@ class _FolderTileState extends State<FolderTile> {
                     ),
                   ),
 
-                  // Content
                   Padding(
                     padding: const EdgeInsets.all(10),
                     child: Column(

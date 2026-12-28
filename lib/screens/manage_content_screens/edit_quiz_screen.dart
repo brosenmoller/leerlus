@@ -9,11 +9,9 @@ import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/image_picker_field.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-// ── Screen ────────────────────────────────────────────────────────────────────
-
 class EditQuizScreen extends StatefulWidget {
   final AppDatabase db;
-  /// The folder this quiz belongs to; null means root level.
+  /// Null = root.
   final String? folderId;
   final Quiz? existing;
 
@@ -50,11 +48,8 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
         TextEditingController(text: codeToDisplay(defaultLang));
     _imagePath = widget.existing?.imagePath;
 
-    // Focus the title on open, like the question field in EditQuestionScreen.
-    // Has to be an explicit request rather than `autofocus: true`: the
-    // ScreenShortcuts wrapper autofocuses itself, and whichever autofocus is
-    // registered first wins — the ancestor. An imperative requestFocus does not
-    // race, it just takes the focus.
+    // Requested imperatively: an `autofocus` would lose to the one in
+    // [ScreenShortcuts].
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _titleFocusNode.requestFocus();
     });
@@ -108,7 +103,6 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // ── Language picker ───────────────────────────────────────
                 DropdownMenu<String>(
                   controller: _languageController,
                   expandedInsets: EdgeInsets.zero,
@@ -153,8 +147,7 @@ class _EditQuizScreenState extends State<EditQuizScreen> {
     );
   }
 
-  /// True while [_save] runs. It awaits several writes before popping, and a
-  /// second click or Ctrl+S in that window would insert the quiz again.
+  /// Blocks a second save, which would insert the quiz again.
   bool _saving = false;
 
   Future<void> _save() async {

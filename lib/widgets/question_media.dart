@@ -6,23 +6,18 @@ import 'package:leerlus/widgets/image_viewer.dart';
 import 'package:leerlus/widgets/media_player_widget.dart';
 import 'package:leerlus/widgets/question_image.dart';
 
-/// The smallest a question image is squeezed to before the question text has
-/// to give way instead. At this size it shows a zoom badge.
+/// Below this the question text shrinks instead. At this size the image shows a
+/// zoom badge.
 const double kMinQuestionImageHeight = 120;
 
-/// Renders whatever attachment a question resolved to.
-///
-/// Images go straight through to [QuestionImage], occlusion overlay and all, so
-/// that path is entirely unchanged. Audio and video get a player instead: audio
-/// starts on its own (a listening drill shouldn't need a tap), video waits for
-/// one so it never surprises the user with sound.
-///
-/// With [zoomable] (the default) tapping an image opens [showImageViewer].
+/// A question's attachment: an image, or a player. Audio starts by itself,
+/// video waits for a tap. With [zoomable], tapping an image opens
+/// [showImageViewer].
 class QuestionMedia extends StatelessWidget {
   final String path;
   final double maxHeight;
 
-  /// Only ever set for images — occlusion is an image-only feature.
+  /// Images only.
   final OcclusionData? occlusionData;
   final bool occlusionRevealed;
   final bool zoomable;
@@ -71,8 +66,7 @@ class QuestionMedia extends StatelessWidget {
     }
     return Center(
       child: MediaPlayerWidget(
-        // Keyed on the path so switching questions builds a fresh player
-        // instead of reusing one that is still holding the previous clip.
+        // Keyed on the path, so another question gets a fresh player.
         key: ValueKey(path),
         path: path,
         autoPlay: kind.isAudio,
@@ -82,8 +76,7 @@ class QuestionMedia extends StatelessWidget {
   }
 }
 
-/// Hint on an image squeezed to [kMinQuestionImageHeight] that a tap shows it
-/// bigger.
+/// Shown on an image squeezed to [kMinQuestionImageHeight].
 class _ZoomBadge extends StatelessWidget {
   const _ZoomBadge();
 

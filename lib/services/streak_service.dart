@@ -5,22 +5,19 @@ import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/utils/hive_safe_open.dart';
 
-// ── Value types ───────────────────────────────────────────────────────────────
-
 enum StreakEvent {
-  /// Streak system is disabled in settings.
   disabled,
 
-  /// Quiz was already counted today — no change.
+  /// Already counted today.
   sameDay,
 
-  /// Streak extended by one day (consecutive or first ever).
+  /// Extended by one day, or started.
   continued,
 
-  /// One or more freeze(s) consumed to bridge missed day(s); streak intact.
+  /// Freezes bridged the missed days.
   freezeUsed,
 
-  /// Ran out of freezes — streak broke and restarted at 1.
+  /// Restarted at 1.
   reset,
 }
 
@@ -42,28 +39,25 @@ class StreakState {
   });
 }
 
-/// Result of deriving the streak from a set of studied days (pure computation,
-/// no persistence). See [StreakService._calc].
+/// A streak derived from a set of studied days. See [StreakService._calc].
 class _StreakCalc {
-  /// Live streak as of today — 0 when the trailing gap to today can no longer
-  /// be bridged by the weekly freeze budget ([lapsed]).
+  /// Streak as of today; 0 when [lapsed].
   final int current;
 
-  /// Length of the achieved run ending at [last] (independent of [lapsed]);
-  /// used for the all-time highest and the "streak ended" notice.
+  /// Length of the run ending at [last], also when [lapsed].
   final int run;
 
-  /// Most recent studied day, or null when there is no history.
+  /// Most recent studied day; null without history.
   final DateTime? last;
 
-  /// Freeze days that bridged gaps *inside* the run, as 'YYYY-MM-DD' strings.
+  /// Freeze days inside the run, as 'YYYY-MM-DD'.
   final List<String> bridged;
 
-  /// True when a missed day between [last] and today exhausts the freeze budget,
-  /// so the streak has effectively ended.
+  /// Whether the gap between [last] and today is more than the freezes can
+  /// bridge.
   final bool lapsed;
 
-  /// Freezes charged to the current (Mon–Sun) week by in-run bridges.
+  /// Freezes used in the current week (Mon to Sun).
   final int freezesUsedThisWeek;
 
   const _StreakCalc({
@@ -76,8 +70,6 @@ class _StreakCalc {
   });
 }
 
-// ── Service ───────────────────────────────────────────────────────────────────
-
 class StreakService {
   StreakService._internal();
   static final StreakService _instance = StreakService._internal();
@@ -86,7 +78,6 @@ class StreakService {
   late Box _box;
   bool _initialized = false;
 
-  // Hive keys (all stored in the 'streak' box)
   static const _kStreakCount = 'streak_count';
   static const _kHighestStreak = 'streak_highest';
   static const _kLastActivity = 'streak_last_activity';
@@ -102,21 +93,17 @@ class StreakService {
   static const _kNotifsVibration = 'streak_notifs_vibration';
   static const _kLapseNotified = 'streak_lapse_notified';
 
-  /// Set by [reconcileOnOpen] when the streak has just lapsed since it was last
-  /// surfaced; holds the ended run length for a one-time UI notice. The UI reads
-  /// it once on startup and clears it.
+  /// Length of a run that just lapsed, for a one-time notice. Set by
+  /// [reconcileOnOpen], cleared by the UI.
   int? pendingLapseNotice;
 
   static const _notifTitle = 'Leerlus';
 
   static const maxFreezesPerWeek = 2;
 
-  /// Reactive state — safe to use in ValueListenableBuilder.
   final ValueNotifier<StreakState> streakNotifier = ValueNotifier(
     const StreakState(streakCount: 0, highestStreak: 0, freezesRemaining: 2, streakEnabled: true, completedToday: false),
   );
-
-  // ── Getters ────────────────────────────────────────────────────────────────
 
   bool get streakEnabled => (_box.get(_kStreakEnabled) as bool?) ?? true;
   int get currentStreak => (_box.get(_kStreakCount) as int?) ?? 0;
@@ -132,18 +119,15 @@ class StreakService {
   bool get notifsSound => (_box.get(_kNotifsSound) as bool?) ?? false;
   bool get notifsVibration => (_box.get(_kNotifsVibration) as bool?) ?? false;
 
-  /// All days a freeze bridged a missed day, as 'YYYY-MM-DD' strings.
+  /// As 'YYYY-MM-DD'.
   List<String> get freezeDates =>
       (_box.get(_kFreezeDates) as List?)?.cast<String>() ?? const [];
 
-  /// Freeze days normalized to date-only [DateTime]s — for calendar display.
   Set<DateTime> freezeDaySet() => freezeDates
       .map(DateTime.tryParse)
       .whereType<DateTime>()
       .map((d) => DateTime(d.year, d.month, d.day))
       .toSet();
-
-  // ── Init ───────────────────────────────────────────────────────────────────
 
   Future<void> init() async {
     if (_initialized) return;
@@ -152,13 +136,9 @@ class StreakService {
     _refreshNotifier();
   }
 
-  // ── Core logic ─────────────────────────────────────────────────────────────
-
-  /// Call whenever the user completes a quiz or SRS session. Derives the whole
-  /// streak from the real practice-day history ([StatisticsService.getActiveDays])
-  /// — including today — so partial-session days count and freezes are charged
-  /// to the week the missed day actually falls in. Returns what happened for the
-  /// completion-screen message.
+  /// Call when a quiz or SRS session completes. Derives the streak from the
+  /// full practice history, so partial-session days count and freezes are
+  /// charged to the week of the missed day.
   Future<StreakEvent> recordActivity() async {
     if (!streakEnabled) return StreakEvent.disabled;
 
@@ -167,7 +147,6 @@ class StreakService {
     final todayStr = _dateStr(todayD);
     final prevLast = lastActivityDate;
 
-    // Recompute from history with today included (the user just practised).
     final studied = <DateTime>{...StatisticsService().getActiveDays(), todayD};
     await recomputeFromHistory(studied);
 
@@ -175,7 +154,7 @@ class StreakService {
 
     StreakEvent event;
     if (prevLast == null) {
-      event = StreakEvent.continued; // first activity ever (or after a reset)
+      event = StreakEvent.continued;
     } else {
       final lastDt = DateTime.parse(prevLast);
       final gap = todayD
@@ -183,9 +162,8 @@ class StreakService {
           .inDays -
           1;
       if (gap <= 0) {
-        event = StreakEvent.continued; // consecutive day
+        event = StreakEvent.continued;
       } else {
-        // Gap existed — freezeUsed if every missed day was bridged, else reset.
         final frozen = freezeDaySet();
         var allBridged = true;
         for (var i = 1; i <= gap; i++) {
@@ -203,11 +181,8 @@ class StreakService {
     return event;
   }
 
-  /// Reconciles the streak on app open from the real practice history. Self-heals
-  /// the stored count and, when the streak has just lapsed (a trailing gap the
-  /// freeze budget can no longer bridge), sets [pendingLapseNotice] once so the
-  /// UI can tell the user their streak ended — instead of it silently vanishing
-  /// on their next quiz.
+  /// Recomputes the streak when the app opens, and sets [pendingLapseNotice]
+  /// once if it has just lapsed.
   Future<void> reconcileOnOpen(Set<DateTime> studiedDays, {DateTime? now}) async {
     if (!streakEnabled) return;
     final today = now ?? DateTime.now();
@@ -222,24 +197,21 @@ class StreakService {
     }
   }
 
-  // ── Settings ───────────────────────────────────────────────────────────────
-
   Future<void> setStreakEnabled(bool v) async {
     await _box.put(_kStreakEnabledAt,
         SettingsService().clock().toUtc().toIso8601String());
     await _applyStreakEnabled(v);
   }
 
-  /// The streak on/off toggle syncs like the settings box (see
-  /// [SettingsService.syncedKeys]): last-write-wins on its change time. The
-  /// reminder settings stay on this device.
+  /// The toggle syncs last-write-wins on its change time. Reminder settings
+  /// stay on this device.
   Map<String, dynamic> exportEnabledForSync() => {
         'value': streakEnabled,
         'updatedAt': _box.get(_kStreakEnabledAt) as String?,
       };
 
-  /// Applies a peer's [exportEnabledForSync] with the same rules as
-  /// [SettingsService.mergeFromSync]. Returns whether the toggle changed.
+  /// Same rules as [SettingsService.mergeFromSync]. Returns whether the toggle
+  /// changed.
   Future<bool> mergeEnabledFromSync(Map<String, dynamic>? data,
       {required bool overwrite}) async {
     final value = data?['value'] as bool?;
@@ -297,15 +269,13 @@ class StreakService {
     if (notifsEnabled && streakEnabled) await _reschedule();
   }
 
-  /// Re-registers the daily reminder with the current settings. Called on app
-  /// start and after a language change, since the reminder text is baked
-  /// into the scheduled notification.
+  /// Call on app start and after a language change: the reminder text is fixed
+  /// when it is scheduled.
   Future<void> refreshReminder() async {
     if (notifsEnabled && streakEnabled) await _reschedule();
   }
 
-  /// Raises the stored all-time highest streak to [remoteHighest] if larger
-  /// (normal sync — highest is monotonic across both devices).
+  /// Normal sync: only ever raises the highest streak.
   Future<void> mergeHighestStreak(int remoteHighest) async {
     if (remoteHighest > highestStreak) {
       await _box.put(_kHighestStreak, remoteHighest);
@@ -313,28 +283,17 @@ class StreakService {
     }
   }
 
-  /// Forces the stored all-time highest streak to [value], which may *lower* it
-  /// (hard sync — this device mirrors the initiator).
+  /// Hard sync: may also lower the highest streak.
   Future<void> setHighestStreak(int value) async {
     await _box.put(_kHighestStreak, value);
     _refreshNotifier();
   }
 
-  /// Rebuilds the entire streak state purely from the merged set of studied
-  /// days, applying the weekly freeze budget ([maxFreezesPerWeek] per Mon–Sun
-  /// week). Called after a sync unions in the other device's practice history
-  /// so both devices resolve to the *same* streak regardless of sync order:
+  /// Rebuilds the streak from [studiedDays] and re-registers the reminder.
   ///
-  ///  * a day missed on one device but studied on the other closes the gap
-  ///    (the loss is redeemed — a real study day beats a freeze), and
-  ///  * a gap that neither device covered, and that the weekly freeze budget
-  ///    cannot bridge, breaks the streak on both devices.
-  ///
-  /// The run is anchored at the most recent studied day (not "today"), matching
-  /// the daily-path semantics where a streak persists until the next practice.
-  ///
-  /// Also re-registers the reminder, since a session here or a sync that
-  /// brought in today's practice from a peer may have just covered today.
+  /// After a sync merges both histories, both devices reach the same streak in
+  /// any sync order. The run is anchored at the most recent studied day, not at
+  /// today.
   Future<void> recomputeFromHistory(Set<DateTime> studiedDays,
       {DateTime? now}) async {
     final today = now ?? DateTime.now();
@@ -342,12 +301,10 @@ class StreakService {
     await refreshReminder();
   }
 
-  /// Pure derivation of the streak from [studiedDays] as of [today]. See the
-  /// field docs on [_StreakCalc]. No persistence — call [_persist] to store.
+  /// Pure; [_persist] stores the result.
   _StreakCalc _calc(Set<DateTime> studiedDays, DateTime today) {
     final todayD = DateTime(today.year, today.month, today.day);
 
-    // Normalize to date-only, dedupe, sort most-recent first.
     final days = studiedDays
         .map((d) => DateTime(d.year, d.month, d.day))
         .toSet()
@@ -368,21 +325,19 @@ class StreakService {
     final latest = days.first;
     var run = 1;
     final bridged = <String>[];
-    final weekUsed = <String, int>{}; // Monday 'YYYY-MM-DD' -> freezes used.
+    final weekUsed = <String, int>{}; // Monday 'YYYY-MM-DD' -> freezes used
 
-    var prev = latest; // more-recent day of the pair being compared
+    var prev = latest;
     for (var i = 1; i < days.length; i++) {
-      final cur = days[i]; // earlier studied day
-      final gap = prev.difference(cur).inDays - 1; // missed days strictly between
+      final cur = days[i];
+      final gap = prev.difference(cur).inDays - 1;
 
       if (gap == 0) {
-        // Consecutive studied days — no freeze needed.
         run++;
         prev = cur;
         continue;
       }
 
-      // Try to bridge every missed day within its week's freeze budget.
       final tentative = <String>[];
       final tentativeWeek = <String, int>{};
       var bridgeable = true;
@@ -398,7 +353,7 @@ class StreakService {
           break;
         }
       }
-      if (!bridgeable) break; // Gap can't be covered — run ends at [prev].
+      if (!bridgeable) break; // The run ends at [prev].
 
       tentativeWeek.forEach((k, v) => weekUsed[k] = (weekUsed[k] ?? 0) + v);
       bridged.addAll(tentative);
@@ -406,9 +361,7 @@ class StreakService {
       prev = cur;
     }
 
-    // Trailing gap: days strictly between the last studied day and today (today
-    // itself is not "missed" — it can still be practised). If the budget can't
-    // cover them the streak has lapsed and the live count is 0.
+    // Today itself does not count as missed, since it can still be practised.
     var lapsed = false;
     final trailingMissed = todayD.difference(latest).inDays - 1;
     for (var d = 1; d <= trailingMissed; d++) {
@@ -438,8 +391,7 @@ class StreakService {
     );
   }
 
-  /// Persists a [_StreakCalc]. The all-time highest is raised to the achieved
-  /// [run] (never lowered — the getter falls back to the live count when unset).
+  /// The highest streak is raised to [run], never lowered.
   Future<void> _persist(_StreakCalc calc, {DateTime? now}) async {
     final priorHighest = highestStreak;
     await _box.put(_kStreakCount, calc.current);
@@ -463,8 +415,6 @@ class StreakService {
     _refreshNotifier();
   }
 
-  // ── Private helpers ────────────────────────────────────────────────────────
-
   static String _dateStr(DateTime dt) =>
       '${dt.year.toString().padLeft(4, '0')}-'
       '${dt.month.toString().padLeft(2, '0')}-'
@@ -474,9 +424,7 @@ class StreakService {
       DateTime(dt.year, dt.month, dt.day)
           .subtract(Duration(days: dt.weekday - 1));
 
-  /// Every reschedule leaves out today once it has been studied, so a reminder
-  /// never fires on a day the streak was already extended (also when the
-  /// reschedule comes from an app start or a settings change, not a session).
+  /// Skips today once it has been studied, whatever caused the reschedule.
   Future<void> _reschedule() => NotificationService().rescheduleReminder(
         hour: notifsHour,
         minute: notifsMinute,

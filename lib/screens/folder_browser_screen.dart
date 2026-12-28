@@ -13,7 +13,7 @@ import 'package:leerlus/widgets/folder_tile.dart';
 import 'package:leerlus/widgets/quiz_tile.dart';
 import 'package:leerlus/widgets/screen_shortcuts.dart';
 
-/// Browsable folder/quiz screen. Pass [folder] = null to show the root level.
+/// A null [folder] shows the root.
 class FolderBrowserScreen extends StatelessWidget {
   final FolderData? folder;
 
@@ -51,7 +51,7 @@ class FolderBrowserScreen extends StatelessWidget {
         delegate: GlobalSearchDelegate(hint: l10n.searchBrowseHint),
       );
 
-  /// Wide screens only, and only inside a folder (the root is one crumb).
+  /// Wide screens only, and not at the root.
   PreferredSizeWidget? _buildBreadcrumbs(
       BuildContext context, AppLocalizations l10n, HeaderPalette header) {
     final current = folder;
@@ -130,8 +130,7 @@ class FolderBrowserScreen extends StatelessWidget {
                   ),
                 ],
                 flexibleSpace: FlexibleSpaceBar(
-                  // The flexible space also sits behind the breadcrumbs, so
-                  // the title is lifted above them.
+                  // The flexible space extends behind the breadcrumbs.
                   titlePadding: EdgeInsets.fromLTRB(0, 0, 20, 16 + crumbHeight),
                   title: CollapsibleAppBarTitle(
                     child: Text(
@@ -180,8 +179,7 @@ class FolderBrowserScreen extends StatelessWidget {
                     ),
                   ),
                   SliverPadding(
-                    // Last section when there are no quizzes: give it the same
-                    // bottom margin the quiz list has.
+                    // The last section needs the bottom margin.
                     padding: EdgeInsets.fromLTRB(
                         hPad, 0, hPad, quizzes.isEmpty ? 24 : 0),
                     sliver: SliverGrid(

@@ -30,40 +30,31 @@ class QuestionDisplayScreen extends StatefulWidget {
   final bool spacedRepetitionMode;
   final Function(bool wasCorrect, SrsQuality? quality) onContinue;
 
-  /// An external quiz's round score. The session schedules it (and records
-  /// the score); this screen only counts the answer in the statistics.
+  /// The session schedules and records the score; this screen only counts the
+  /// answer in the statistics.
   final void Function(int correct, int total)? onExternalScored;
 
-  /// Leaves the question ungraded and moves on (an external quiz that cannot
-  /// be practised on this platform). Null hides the option.
+  /// Moves on without a grade (external quizzes). Null hides the option.
   final VoidCallback? onSkip;
 
-  /// 1-based position of this question within the session, and the session
-  /// length. Null when the caller has no session context; the progress
-  /// indicator is then hidden regardless of the setting.
+  /// 1-based. Null hides the progress indicator.
   final int? questionNumber;
   final int? totalQuestions;
 
-  /// Takes back the session's previous answer (or suspend). Shows an undo
-  /// button in the app bar and binds Ctrl+Z. Null hides both.
+  /// Takes back the previous answer or suspend. Also bound to Ctrl+Z.
   final VoidCallback? onUndo;
 
-  /// Suspends this card and moves on, offered in the app bar's menu. Null
-  /// hides the menu.
+  /// Null hides the menu item.
   final VoidCallback? onSuspend;
 
-  /// Opens this question in the editor, offered in the app bar's menu. The
-  /// session rebuilds the screen with the updated question after a save.
-  /// Null leaves the item out.
+  /// Null hides the menu item.
   final VoidCallback? onEdit;
 
-  /// The session's combo before this question, for the combo meter.
+  /// The combo before this question.
   final int combo;
 
-  /// Called once, the moment the answer is known (before the continue button
-  /// or the SRS grade), with how long it took. The session works out what it
-  /// earns, plays its effects and returns it, so the combo meter can update at
-  /// once. The answer is only recorded later, through [onContinue].
+  /// Called once the answer is known, before it is recorded through
+  /// [onContinue].
   final AnswerFeedback Function(bool correct, Duration elapsed)? onRevealed;
 
   const QuestionDisplayScreen({
@@ -95,28 +86,23 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   late final ConfettiController _confettiController;
   late final FocusNode _continueFocusNode;
 
-  // The SRS rating panel lives in this screen's own Stack rather than a modal
-  // route, so the explanation overlay can slide in above it.
+  // In this screen's Stack rather than a modal route, so the explanation
+  // overlay can slide in above it.
   bool _showSrsPanel = false;
 
-  // Flashcards advance as soon as they are graded, so their explanation is
-  // offered once the back has been shown instead of after answering.
+  // Flashcards advance once graded, so their explanation is offered after the
+  // first flip.
   bool _flashcardFlipped = false;
 
-  // Multiple choice and typed questions lay their image out here rather than
-  // in the answer widget, so it can sit beside the whole question on wide
-  // screens and keep a minimum size against long text and options.
+  // Whether [QuestionLayout] places the image, instead of the answer widget.
   late final bool _usesQuestionLayout;
   late final bool? _mapShowBorders;
   String? _mediaPath;
 
-  /// Time from showing the question to its answer.
   final Stopwatch _stopwatch = Stopwatch()..start();
 
-  /// What the answer earned, once it is known.
   AnswerFeedback? _feedback;
 
-  /// Reports the answer to the session once.
   void _reveal(bool correct) {
     final onRevealed = widget.onRevealed;
     if (onRevealed == null || _feedback != null) return;
@@ -131,11 +117,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
   void initState() {
     super.initState();
     final type = widget.question.answerType;
-    // A map card in SRS follows the border mode setting; in mixed mode it is
-    // learned with borders until it graduates, then without (see
-    // SrsService.applyMapStage). Read once: answering moves the stage, but
-    // the map then shows the borders anyway. Outside SRS the map's own toggle
-    // decides (null).
+    // Read once, since answering can change the stage. Null outside SRS, where
+    // the map's own toggle decides.
     _mapShowBorders = type == AnswerType.mapRegion && widget.spacedRepetitionMode
         ? SrsService.showsMapBorders(
             SrsService().getStoredUserData(widget.question.id),
@@ -158,11 +141,9 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     HardwareKeyboard.instance.addHandler(_handleUndoKey);
   }
 
-  /// Ctrl+Z (Cmd+Z on macOS) runs [QuestionDisplayScreen.onUndo]. A global
-  /// handler rather than a [Shortcuts] ancestor: an ancestor only sees keys
-  /// from a focused descendant, and autofocusing one would steal focus from
-  /// the typed-answer field. Left alone while a text field has focus, so
-  /// Ctrl+Z still undoes typing there.
+  /// A global handler, since a [Shortcuts] ancestor needs a focused descendant
+  /// and autofocus would take it from the answer field. Ignored while a text
+  /// field has focus, so Ctrl+Z undoes typing there.
   bool _handleUndoKey(KeyEvent event) {
     final onUndo = widget.onUndo;
     if (onUndo == null || event is! KeyDownEvent) return false;
@@ -201,16 +182,13 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
       answerState = isCorrect ? AnswerState.correct : AnswerState.incorrect;
     });
 
-    // Only focus the continue button when it will actually be shown.
-    // In SRS mode after a correct answer the sheet appears instead — focusing
-    // the continue button here would let Enter skip the quality selection.
+    // Focusing the continue button while the SRS panel shows would let Enter
+    // skip the rating.
     final srsSheetWillAppear = widget.spacedRepetitionMode &&
         isCorrect &&
         widget.question.answerType != AnswerType.flashcard;
 
-    // Flashcards grade themselves with explicit Correct/Incorrect buttons, so
-    // there is nothing left to read once one is pressed — advance immediately
-    // like the SRS quality buttons do, rather than showing the continue button.
+    // Flashcards are graded by their own buttons, so they advance at once.
     final autoContinue = widget.question.answerType == AnswerType.flashcard &&
         !widget.spacedRepetitionMode;
 
@@ -224,8 +202,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
       _shakeController.forward(from: 0);
     } else if (effectsLevelOf(context).atLeast(EffectsLevel.subtle) &&
         !autoContinue) {
-      // No confetti on flashcards: they advance straight away, and pausing for
-      // the burst breaks the review flow.
+      // Flashcards advance at once, with no time for confetti.
       _confettiController.play();
     }
 
@@ -238,10 +215,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     if (autoContinue) _handleContinue();
   }
 
-  // Flashcards in SRS mode never route through _handleAnswer — the card's
-  // quality buttons answer directly — so record the daily/answer-type stats
-  // here. "again" counts as an incorrect answer; hard/good/easy as correct.
-  // Either way the question counts as answered.
+  // SRS flashcards bypass _handleAnswer, so their statistics are recorded here.
   void _handleFlashcardSrsAnswered(SrsQuality quality) {
     final wasCorrect = quality != SrsQuality.again;
     StatisticsService().recordAnswer(
@@ -250,9 +224,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     widget.onContinue(wasCorrect, quality);
   }
 
-  /// External quizzes advance as soon as the score is in: the score is the
-  /// grade, so there is no rating panel and no continue button. In SRS mode
-  /// it counts as correct unless it grades Again.
+  /// The score is the grade, so there is no rating panel or continue button. In
+  /// SRS mode anything but Again counts as correct.
   void _handleExternalScored(int correct, int total) {
     final wasCorrect = widget.spacedRepetitionMode
         ? ExternalConfig.gradeFor(
@@ -272,9 +245,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     }
   }
 
-  /// The SRS quality buttons after a correct answer: a dimmed barrier over the
-  /// whole screen (app bar included) with the buttons sliding up from below,
-  /// matching the modal bottom sheet this used to be.
+  /// The barrier covers the whole screen, app bar included.
   Widget _buildSrsPanel(BuildContext context) {
     return Stack(
       children: [
@@ -327,12 +298,10 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     widget.onContinue(wasCorrect, null);
   }
 
-  /// The session progress readout shown in the AppBar, or null when there is
-  /// no progress to show or the user turned the indicator off.
+  /// Null when there is no progress to show or the indicator is off.
   Widget? _buildProgress(BuildContext context, EffectsLevel level) {
     final progress = _buildProgressIndicator(context, level);
-    // The combo meter sits above the progress, in a fixed height so nothing
-    // moves when it appears. Only in a session (onRevealed set).
+    // Fixed height, so nothing moves when the meter appears.
     if (!level.atLeast(EffectsLevel.lively) || widget.onRevealed == null) {
       return progress;
     }
@@ -364,15 +333,13 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     }
 
     final cs = Theme.of(context).colorScheme;
-    // During a combo the fill warms toward the meter's colour.
+    // The fill warms toward the meter's colour during a combo.
     final combo = _combo;
     final fill = level.atLeast(EffectsLevel.lively) && combo >= 5
         ? Color.lerp(cs.primary, comboColor(combo),
             ((combo - 4) / 10).clamp(0.0, 0.8))!
         : cs.primary;
-    // Phones keep the compact width the bar already fits well at; wider
-    // desktop windows let it grow to ~3/5 of the app bar, still centred and
-    // well clear of the back button.
+    // About 3/5 of the app bar on wide windows, clear of the back button.
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxBarWidth = screenWidth < 600 ? 220.0 : screenWidth * 0.6;
     Widget bar(double value) => ConstrainedBox(
@@ -391,9 +358,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     final fraction = number / total;
     if (level == EffectsLevel.off) return bar(fraction);
 
-    // A fresh QuestionDisplayScreen is built per question (the session screens
-    // key it on the index), so tweening from the previous question's fraction
-    // slides the fill forward on every advance.
+    // Each question builds a new screen, so the bar animates from the previous
+    // question's fraction.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: (number - 1) / total, end: fraction),
       duration: const Duration(milliseconds: 300),
@@ -402,7 +368,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     );
   }
 
-  /// The map stays light in dark mode, so what is drawn over it does too.
+  /// The map is light in dark mode too, and so is what is drawn over it.
   Widget _onLightMap(Widget child) =>
       widget.question.answerType == AnswerType.mapRegion
           ? Theme(data: mapLightTheme, child: child)
@@ -410,9 +376,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Flashcards never show the continue button: in SRS mode the quality
-    // buttons advance, otherwise Correct/Incorrect auto-continue. External
-    // quizzes advance on submitting the score.
+    // Flashcards and external quizzes advance by themselves.
     final showContinue = answerState != AnswerState.unanswered &&
         !(widget.spacedRepetitionMode && answerState == AnswerState.correct) &&
         widget.question.answerType != AnswerType.flashcard &&
@@ -473,14 +437,12 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
       body: Stack(
         children: [
 
-          /// MAIN CONTENT
           SafeArea(
             top: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // Question text is large by default but capped to ~40% of the
-                // available height; AutoScaleText shrinks the font when the
-                // text (e.g. a long question above a big image) needs the room.
+                // Capped at 40% of the height; AutoScaleText shrinks the text
+                // to fit.
                 final maxQuestionHeight = constraints.maxHeight * 0.4;
                 final header = AnimatedBuilder(
                   animation: _shakeController,
@@ -497,9 +459,8 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                   child: widget.question.answerType == AnswerType.flashcard
                       ? const SizedBox.shrink()
                       : widget.question.answerType == AnswerType.mapRegion
-                      // One line of fixed height, so every question on a map
-                      // leaves the map exactly the same room and its view
-                      // carries over without moving.
+                      // Fixed height, so every question leaves the map the same
+                      // room and its view carries over unchanged.
                       ? Padding(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                           child: SizedBox(
@@ -517,8 +478,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                         )
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                          // Same width cap as the options below, so long
-                          // text doesn't stretch across a desktop window.
+                          // Same width cap as the options.
                           child: Center(
                             heightFactor: 1,
                             child: ConstrainedBox(
@@ -577,7 +537,6 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
             ),
           ),
 
-          /// CONTINUE BUTTON — overlaid, never affects layout
           Positioned(
             right: 0,
             bottom: MediaQuery.of(context).padding.bottom,
@@ -598,7 +557,6 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
             ),
           ),
 
-          /// CONFETTI
           Align(
             alignment: Alignment.bottomCenter,
             child: IgnorePointer(
@@ -612,7 +570,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
                   Colors.pink,
                   Colors.orange,
                 ],
-                // Full makes the burst grow with the combo.
+                // On full, the burst grows with the combo.
                 numberOfParticles:
                     level == EffectsLevel.full ? 10 + min(_combo, 30) : 10,
                 maxBlastForce: 20,
@@ -626,7 +584,7 @@ class _QuestionDisplayScreenState extends State<QuestionDisplayScreen>
     );
 
     return PopScope(
-      // Back stays blocked while the rating panel asks for a quality.
+      // Back is blocked until the answer is rated.
       canPop: !_showSrsPanel,
       child: ExplanationOverlay(
         explanation: explanation,

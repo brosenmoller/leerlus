@@ -10,7 +10,6 @@ import 'package:http/io_client.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// One map tile: zoom level and column/row in the Web Mercator tile grid.
 @immutable
 class TileKey {
   final int z, x, y;
@@ -30,25 +29,23 @@ class TileKey {
   String toString() => '$z/$x/$y';
 }
 
-/// Web Mercator tile maths, with Mercator coordinates in radians and y
-/// pointing down (as `.lmap` files store them, see [MapGeo]).
+/// Web Mercator tile maths, in radians with y down (see [MapGeo]).
 abstract final class TileMath {
   static const maxZoom = 18;
 
-  /// Logical pixels a tile is drawn at (OSM tiles are 256 px images).
+  /// In logical pixels; OSM tiles are 256 px images.
   static const tileSize = 256.0;
 
   /// Mercator units per tile at zoom [z].
   static double tileSpan(int z) => 2 * math.pi / (1 << z);
 
-  /// The zoom whose tiles show at about [tileSize] logical pixels when one
-  /// Mercator radian is [pxPerRadian] logical pixels on screen.
+  /// The zoom whose tiles show at about [tileSize], given logical pixels per
+  /// Mercator radian.
   static int zoomFor(double pxPerRadian) {
     final z = (math.log(pxPerRadian * 2 * math.pi / tileSize) / math.ln2).round();
     return z.clamp(0, maxZoom);
   }
 
-  /// The tile at zoom [z] containing Mercator point ([mx], [my]).
   static TileKey tileAt(int z, double mx, double my) {
     final n = 1 << z;
     final x = ((mx + math.pi) / tileSpan(z)).floor().clamp(0, n - 1);
@@ -56,33 +53,20 @@ abstract final class TileMath {
     return TileKey(z, x, y);
   }
 
-  /// The tile's top-left corner in Mercator coordinates.
+  /// Top-left corner in Mercator coordinates.
   static (double, double) origin(TileKey t) =>
       (t.x * tileSpan(t.z) - math.pi, t.y * tileSpan(t.z) - math.pi);
 }
 
-/// Online map tiles for map questions: the OpenStreetMap standard style from
-/// tile.openstreetmap.org, which needs no API key. Tiles once seen are kept on
-/// disk, so a map looked at online also works offline afterwards.
+/// OpenStreetMap tiles for map questions, cached on disk.
 ///
-/// Follows the OSM tile usage policy: an identifying User-Agent, at most
-/// [_maxConcurrent] requests at a time, only for tiles the view still wants,
-/// tiles cached locally, no bulk prefetching, and a failed tile is not asked
-/// again for [_retryAfter]. Notifies listeners when a tile becomes available.
+/// Follows the OSM tile usage policy: an identifying User-Agent, few concurrent
+/// requests, only for tiles in view, and no retry of a failed tile within
+/// [_retryAfter].
 ///
-/// [reachable] turns false when a download fails for lack of a connection, and
-/// the map then draws its offline style. While a map is open ([watch]), one
-/// tile is tried again every [_retryAfter] until the server answers, and at
-/// once when a map opens or the app returns to the foreground.
-///
-/// A network failure also throws the HTTP client away: on Android its pooled
-/// connections go stale after the app is suspended or the phone switches
-/// networks, and a request on such a client can keep failing until the app
-/// restarts. The next request builds a new one.
-///
-/// (CARTO's basemaps, used before, now need an API key and answer without one
-/// with a 200 "API key required" watermark image. Such placeholders are
-/// refused rather than cached, see [_isPlaceholder].)
+/// A network failure sets [reachable] false and drops the HTTP client: on
+/// Android its pooled connections go stale after a suspend or network switch.
+/// While a map is open ([watch]), one tile is retried every [_retryAfter].
 class MapTiles extends ChangeNotifier {
   static final MapTiles _instance = MapTiles._();
   factory MapTiles() => _instance;
@@ -94,7 +78,7 @@ class MapTiles extends ChangeNotifier {
   static const _memoryCapacity = 64;
   static const _retryAfter = Duration(seconds: 30);
   static const _cacheFolder = 'osm';
-  // Earlier tile caches to delete: 'voyager' holds CARTO watermark tiles.
+  // Deleted on first use. 'voyager' holds CARTO watermark tiles.
   static const _oldCacheFolders = ['voyager'];
 
   http.Client Function() _clientFactory = _defaultClient;
@@ -102,13 +86,12 @@ class MapTiles extends ChangeNotifier {
 
   http.Client get _http => _client ??= _clientFactory();
 
-  /// Short connect and idle timeouts, so a dead connection fails fast and an
-  /// idle one is not reused after a long suspend.
+  /// Short timeouts, so dead connections fail fast and are not reused.
   static http.Client _defaultClient() => IOClient(HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
     ..idleTimeout = const Duration(seconds: 10));
 
-  /// Builds the HTTP client (tests). Setting it drops the current client.
+  /// Setting it drops the current client.
   @visibleForTesting
   http.Client Function() get clientFactory => _clientFactory;
   @visibleForTesting
@@ -117,39 +100,37 @@ class MapTiles extends ChangeNotifier {
     _dropClient(_client);
   }
 
-  /// Closes [client] (aborting its connections) and, if it is still the
-  /// current one, lets the next request build a new one.
+  /// Aborts the connections of [client]. The next request builds a new one.
   void _dropClient(http.Client? client) {
     if (client == null) return;
     if (identical(_client, client)) _client = null;
     client.close();
   }
 
-  // Insertion order is recency order: a hit is moved to the end.
+  // Insertion order is recency order.
   final _memory = <TileKey, ui.Image>{};
   final _inFlight = <TileKey>{};
   final _failedAt = <TileKey, DateTime>{};
-  // Wanted but not started, most recently wanted last.
+  // Most recently wanted last.
   final _queue = <TileKey>[];
   Directory? _dir;
 
-  /// False after a download failed for lack of a connection, until one
-  /// succeeds again. Tiles already on disk keep loading either way.
+  /// False after a connection failure, until a request succeeds. Tiles on disk
+  /// load either way.
   final reachable = ValueNotifier<bool>(true);
 
-  // The tile the view wanted most, used to probe the connection.
+  // Used to probe the connection.
   TileKey? _lastWanted;
   int _watchers = 0;
   Timer? _probeTimer;
   bool _probing = false;
   AppLifecycleListener? _lifecycle;
 
-  /// Points the disk cache at [dir] (tests).
   @visibleForTesting
   set cacheDir(Directory dir) => _dir = dir;
 
-  /// A map showing online tiles is open: while [reachable] is false, keep
-  /// checking whether the connection is back. Pair with [unwatch].
+  /// Call when a map opens. Probes the connection while [reachable] is false.
+  /// Pair with [unwatch].
   void watch() {
     _watchers++;
     _lifecycle ??= AppLifecycleListener(onResume: _onResume);
@@ -157,8 +138,7 @@ class MapTiles extends ChangeNotifier {
     if (!reachable.value) unawaited(probe());
   }
 
-  /// Back from the background: the old connections may be dead, so start
-  /// with a new client, and check at once if the map was offline.
+  /// Connections may be dead after a suspend, so this starts a new client.
   void _onResume() {
     if (_inFlight.isEmpty) _dropClient(_client);
     if (!reachable.value && _watchers > 0) unawaited(probe());
@@ -171,7 +151,7 @@ class MapTiles extends ChangeNotifier {
 
   void _setReachable(bool value) {
     if (reachable.value == value) return;
-    // Tiles that failed while offline are worth asking for again at once.
+    // Tiles that failed while offline can be retried at once.
     if (value) _failedAt.clear();
     reachable.value = value;
     _updateProbe();
@@ -187,7 +167,7 @@ class MapTiles extends ChangeNotifier {
     }
   }
 
-  /// Tries one tile to learn whether the server can be reached again.
+  /// Requests one tile to see whether the server is reachable.
   @visibleForTesting
   Future<void> probe() async {
     if (_probing) return;
@@ -195,22 +175,21 @@ class MapTiles extends ChangeNotifier {
     try {
       await _download(_lastWanted ?? const TileKey(0, 0, 0));
     } catch (_) {
-      // Still offline: [_download] has already said so.
+      // Still offline; [_download] already handled it.
     } finally {
       _probing = false;
     }
   }
 
-  /// The decoded tile if it is in memory; null otherwise. Does not load.
+  /// Null when the tile is not in memory. Does not load it.
   ui.Image? peek(TileKey key) {
     final img = _memory.remove(key);
     if (img != null) _memory[key] = img;
     return img;
   }
 
-  /// Replaces the wanted tiles with [keys], in priority order. Tiles already
-  /// loading keep loading; queued ones no longer wanted are dropped, so
-  /// panning across a map does not leave a backlog of stale requests.
+  /// Replaces the queue with [keys], in priority order. Tiles already loading
+  /// continue.
   void want(List<TileKey> keys) {
     if (keys.isNotEmpty) _lastWanted = keys.first;
     _queue
@@ -275,8 +254,8 @@ class MapTiles extends ChangeNotifier {
     return Directory(p.join(root, _cacheFolder));
   }
 
-  /// A tile server's stand-in image (a watermark served with status 200),
-  /// recognised by its `wm-` ETag. Never cached or shown.
+  /// Some servers answer with a watermark image and status 200, recognised by
+  /// its `wm-` ETag.
   static bool _isPlaceholder(http.Response res) =>
       (res.headers['etag'] ?? '').replaceAll('"', '').startsWith('wm-');
 
@@ -304,7 +283,7 @@ class MapTiles extends ChangeNotifier {
       }
       rethrow;
     }
-    // Any answer at all means the server is reachable; a 404 is about the tile.
+    // Any answer means the server is reachable; a 404 is about the tile.
     _setReachable(true);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
     if (_isPlaceholder(res)) {

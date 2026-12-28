@@ -3,21 +3,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:leerlus/data/database/app_database.dart';
 
-/// Regression tests for the folder/quiz deletion-propagation fixes.
-///
-/// The building blocks exercised here are what `_applyIncomingTombstones`
-/// relies on:
-///  - Fix 1: `deleteQuestion(touchQuizzes: false)` must NOT bump the parent
-///    quiz's `updatedAt`. During tombstone apply, questions are deleted before
-///    their quizzes; if deleting a question touched the quiz, the quiz would
-///    look newer than its own incoming tombstone and wrongly survive.
-///  - Fix 2: `folderHasContentNewerThan` detects peer content added/changed
-///    after a deletion (so the folder deletion is cancelled to preserve it),
-///    and `touchFolder` revives the folder so it wins last-write-wins.
-///  - Fix 3: `quizHasQuestionEditedSince` spares a quiz whose questions were
-///    edited after its deletion, `folderHasChildren` keeps a folder that still
-///    holds content, and `rescueOrphans` moves anything left under a missing
-///    parent back to the root.
+/// The building blocks of `_applyIncomingTombstones`:
+/// - `deleteQuestion(touchQuizzes: false)` leaves the quiz's `updatedAt` alone,
+/// so the quiz does not outlive its own tombstone.
+/// - `folderHasContentNewerThan` and `touchFolder` keep a folder with newer
+/// content.
+/// - `quizHasQuestionEditedSince`, `folderHasChildren` and `rescueOrphans` keep
+/// edited questions reachable.
 void main() {
   late AppDatabase db;
 
@@ -55,8 +47,8 @@ void main() {
     });
 
     test('default delete (touchQuizzes:true) still bumps the quiz', () async {
-      // Drift stores DateTime as whole unix seconds, so start from a time
-      // well in the past to observe the bump.
+      // Drift stores whole seconds, so a start well in the past makes the bump
+      // visible.
       final before = DateTime(2020);
       final qzId = await db.insertQuiz(
           QuizzesCompanion(title: const Value('Q'), updatedAt: Value(before)));

@@ -14,7 +14,7 @@ class ExternalSection extends StatelessWidget {
   final Set<String> appPlatforms;
   final ValueChanged<Set<String>> onAppPlatformsChanged;
 
-  /// The question being edited, for its score history. Null in add mode.
+  /// For the score history. Null for a new question.
   final String? questionId;
 
   const ExternalSection({

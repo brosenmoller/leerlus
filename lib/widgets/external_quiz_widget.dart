@@ -7,8 +7,7 @@ import 'package:leerlus/utils/text_field_selection_fix.dart';
 import 'package:leerlus/widgets/external_score_history.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Display names for [ExternalConfig.allPlatforms]. Product names, so they
-/// are the same in every language.
+/// Product names, so not localized.
 const externalPlatformLabels = {
   'android': 'Android',
   'ios': 'iOS',
@@ -17,20 +16,18 @@ const externalPlatformLabels = {
   'linux': 'Linux',
 };
 
-/// An external quiz: links to where it is practised (a website, an app, or
-/// both, whichever fits this device), then takes the score of the round.
+/// Shows where an external quiz is practised on this device, then takes the
+/// score.
 class ExternalQuizWidget extends StatefulWidget {
   final QuestionData question;
   final bool locked;
 
-  /// The round's score, once submitted.
   final void Function(int correct, int total) onScored;
 
-  /// Moves on without grading. Offered when the quiz cannot be practised on
-  /// this platform; null hides the button.
+  /// Shown when the quiz cannot be practised on this platform. Null hides it.
   final VoidCallback? onSkip;
 
-  /// Share of a round that counts as well remembered, drawn on the history.
+  /// Drawn in the score history.
   final double? gradeTarget;
 
   const ExternalQuizWidget({

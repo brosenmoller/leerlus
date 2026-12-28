@@ -44,21 +44,17 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   int totalQuestions = 0;
   int skipped = 0;
 
-  /// Combo and answer times, for the effects and the end screen's highlights.
   late SessionTracker _tracker;
   final _effectsKey = GlobalKey<SessionEffectsLayerState>();
 
-  /// How long the current question took, from its reveal.
+  /// From showing the question to its answer.
   Duration? _answerTime;
 
-  /// Bumped when the current question is edited, so its display screen is
-  /// rebuilt fresh (unanswered) with the saved version.
+  /// Part of the display's key, so an edited question is shown again fresh.
   int _editRevision = 0;
 
-  /// Opens the current question in the editor. After a save it is shown
-  /// again, updated and unanswered; closing the editor changes nothing. An
-  /// answer given before the edit has already counted in the daily
-  /// statistics, so answering again counts it twice.
+  /// After a save the question is shown again, unanswered. An answer given
+  /// before the edit stays in the statistics.
   Future<void> _editCurrent() async {
     final index = currentIndex;
     final updated = await editQuestionFromSession(
@@ -74,7 +70,7 @@ class _QuizSessionScreenState extends State<QuizSessionScreen> {
   @override
   void initState() {
     super.initState();
-    // A map's zoom carries over within this session only.
+    // A map's zoom carries over within one session only.
     MapCache().forgetView();
 
     questions = widget.overrideQuestions != null

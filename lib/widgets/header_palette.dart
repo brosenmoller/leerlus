@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// Colors of the big gradient headers (home, browse, SRS, favorites).
-///
-/// Light keeps the full accent gradient. In dark the accents are light pastel
-/// tones, and a full gradient of them glares against the grey surfaces, so the
-/// header becomes a soft tint of the same hues over the surface, with the
-/// normal text color on top.
+/// Colors of the large gradient headers. In dark mode a full gradient of the
+/// pastel accents would glare, so it becomes a soft tint over the surface.
 class HeaderPalette {
-  /// Background of the pinned (collapsed) bar.
+  /// The collapsed bar.
   final Color bar;
   final List<Color> gradient;
 
-  /// Title, icons and breadcrumbs.
   final Color foreground;
 
-  /// The large faded icon in the corner.
   final Color watermark;
 
   const HeaderPalette._(

@@ -13,9 +13,6 @@ import 'package:leerlus/services/map_cache.dart';
 import 'package:leerlus/services/settings_service.dart';
 import 'package:leerlus/widgets/map_region_widget.dart';
 
-/// Tapping regions of a map question: the right region grades correct, a
-/// neighbour grades wrong and names what was tapped, the sea is ignored.
-///
 /// The map is a 100x100 grid: `big` is the square 0..60 with a hole 20..40,
 /// which is the region `enclave`.
 void main() {
@@ -67,8 +64,8 @@ void main() {
         mapRegionConfig: MapRegionConfig(regionId: regionId),
       );
 
-  /// Pumps the widget at 416x416 (a 400x400 map after the 8px padding) and
-  /// waits for the map to load. Returns the answers it reported.
+  /// Pumps the widget at 416x416 (a 400x400 map after padding) and returns the
+  /// answers it reports.
   Future<List<bool>> pump(WidgetTester tester, QuestionData q,
       {AnswerState state = AnswerState.unanswered, bool? showBorders}) async {
     tester.view.devicePixelRatio = 1;
@@ -88,17 +85,16 @@ void main() {
             ),
           ),
         );
-    // Load first, for real: file I/O and the parsing isolate never complete
-    // under fake async. The widget then gets the cached, completed future.
+    // File I/O and the parsing isolate never complete under fake async.
     await tester.runAsync(() => MapCache().load(mapPath));
     await tester.pumpWidget(build(state));
-    // The completed future delivers to the widget in the real zone.
+    // The completed future is delivered in the real zone.
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pump();
     return answers;
   }
 
-  /// The global position of grid point ([x], [y]) on the 400x400 map.
+  /// Global position of grid point ([x], [y]).
   Offset at(WidgetTester tester, double x, double y) {
     final box = tester.getRect(find.byType(InteractiveViewer));
     return box.topLeft + Offset(box.width * x / 100, box.height * y / 100);
@@ -130,12 +126,12 @@ void main() {
 
   group('borders', () {
     testWidgets('practice has a toggle that is remembered', (tester) async {
-      // Hive writes do real file I/O, which never completes in fake async.
+      // Hive's file writes never complete under fake async.
       await tester.runAsync(() => SettingsService().setPracticeMapBorders(true));
       await pump(tester, question('enclave'));
       expect(find.byTooltip('Hide borders'), findsOneWidget);
-      // In the real zone, so the setting write the tap starts completes
-      // (later writes to the box queue behind it).
+      // In the real zone, so the setting write completes. Later writes queue
+      // behind it.
       await tester.runAsync(() async {
         await tester.tap(find.byTooltip('Hide borders'));
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -168,8 +164,8 @@ void main() {
   });
 
   group('a layered map, cities layer', () {
-    // States West (0..50) and East (50..100) on the land 0..100 x 0..60
-    // (also the context); cities Westtown and Port are small squares on it.
+    // States West (0..50) and East (50..100) on the land 0..100 x 0..60 (also
+    // the context); cities Westtown and Port are small squares on it.
     late String layeredPath;
 
     setUpAll(() {
@@ -262,8 +258,7 @@ void main() {
 
     testWidgets('a region of another layer is not an answer', (tester) async {
       final answers = await pumpLayered(tester, city('port'), showBorders: true);
-      // Inside the state East, but on no city: with borders shown every
-      // answer is in sight, so this tap does nothing.
+      // In East but on no city: with borders shown the tap does nothing.
       await tester.tapAt(at(tester, 70, 40));
       expect(answers, isEmpty);
     });
@@ -366,8 +361,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(416, 424);
     addTearDown(tester.view.reset);
-    // Like the session screens: a new widget per question, keyed by index.
-    // Flutter builds the new one before it disposes the old one.
+    // Like the session screens: keyed by index, so the new widget is built
+    // before the old one is disposed.
     Widget session(int index, String regionId) => MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -396,13 +391,11 @@ void main() {
     controller().value = view; // the user pans and zooms
     await tester.pump();
 
-    // One frame: the next question is on screen with the map drawn (no
-    // loading frame) and the very same view.
+    // In one frame: the map is drawn, with the same view.
     await tester.pumpWidget(session(1, 'big'));
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(controller().value, view);
 
-    // And the question after that too.
     await tester.pumpWidget(session(2, 'enclave'));
     expect(controller().value, view);
   });

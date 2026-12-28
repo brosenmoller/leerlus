@@ -14,7 +14,7 @@ class FsrsScheduler {
   /// Retention assumed behind SM-2 intervals (Anki's default).
   static const double sm2Retention = 0.9;
 
-  /// Seeded so a preview and the real answer get the same interval.
+  /// Seeded, so a preview and the real answer get the same interval.
   fsrs.Scheduler _scheduler(int seed) {
     // ignore: invalid_use_of_visible_for_testing_member
     return fsrs.Scheduler.customRandom(
@@ -126,7 +126,7 @@ class FsrsScheduler {
     d.lastReviewed = c.lastReview!.toLocal();
     d.nextReview = c.due.toLocal();
 
-    // Mirror to SM-2, which at streak 0 graduates from intervalSeconds.
+    // SM-2 graduates from intervalSeconds at streak 0.
     final step = c.due.difference(c.lastReview!).inSeconds.toDouble();
     if (review) {
       d.streak += 1;

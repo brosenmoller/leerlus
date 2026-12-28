@@ -6,19 +6,15 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Outcome of asking the OS for notification permission.
 enum NotifPermission {
-  /// Granted — notifications will be shown.
   granted,
 
-  /// Denied this time, but the system dialog can still be shown again later.
+  /// The system dialog can still be shown again.
   denied,
 
-  /// Denied permanently ("don't ask again"). The system dialog will no longer
-  /// appear; the only way back is the app-settings screen ([openSettings]).
+  /// The system dialog no longer appears; only [openSettings] helps.
   permanentlyDenied,
 
-  /// Notifications aren't supported on this platform.
   unsupported,
 }
 
@@ -35,37 +31,29 @@ class NotificationService {
 
   bool get isSupported => _supported;
 
-  /// The most recent failure from init/scheduling, for display in the UI.
-  /// Failures used to be swallowed silently, which hid why reminders never
-  /// fired on release builds.
+  /// The last init or scheduling failure, shown in the UI.
   String? lastError;
 
-  /// The old single repeating reminder. Only cancelled now, so an upgrade
-  /// doesn't leave it firing alongside the one-shot ones.
+  /// The old repeating reminder, only cancelled now.
   static const _legacyReminderId = 0;
   static const _testId = 1;
 
-  /// The reminder is a run of one-shot notifications, one per day, with ids
-  /// `_reminderBaseId + dayOffset`. A repeating notification can't skip a
-  /// day: on Android the plugin ignores the date it is given whenever
-  /// `matchDateTimeComponents` is set and fires at the next matching time,
-  /// so it went off even on days the streak was already extended.
+  /// One-shot notifications with ids `_reminderBaseId + dayOffset`. A repeating
+  /// one cannot skip a day: on Android the plugin ignores the given date when
+  /// `matchDateTimeComponents` is set.
   static const _reminderBaseId = 100;
 
-  /// How many days ahead are scheduled. The window is rebuilt on every app
-  /// start and every study session, so it only runs out if the app goes
-  /// unopened for this long.
+  /// Days scheduled ahead. Rebuilt on every app start and session.
   static const reminderWindowDays = 30;
   static const _icon = '@drawable/ic_launcher_monochrome';
   static const _channelPrefix = 'streak_reminder';
-  // Shown in the system's notification settings, so it follows the app language.
+  // Shown in the system settings.
   String get _channelName => SettingsService().l10n.notificationChannelName;
   String get _channelDescription =>
       SettingsService().l10n.notificationChannelDescription;
 
-  /// Sound/vibration are locked into a channel when it's first created, so each
-  /// combination needs its own channel id. The reminder is always high
-  /// importance (heads-up — pops up at the top of the screen).
+  /// A channel's sound and vibration are fixed at creation, so each combination
+  /// has its own id.
   String _channelIdFor({required bool sound, required bool vibration}) =>
       '${_channelPrefix}_s${sound ? 1 : 0}_v${vibration ? 1 : 0}';
 
@@ -86,11 +74,8 @@ class NotificationService {
     }
   }
 
-  /// Whether the OS currently allows this app to post notifications.
-  ///
-  /// This reflects the *live* OS state, so it catches the case where the
-  /// in-app reminder toggle is on but the user later revoked the permission
-  /// (in which case scheduled notifications are silently dropped).
+  /// The live system state. Without permission, notifications are silently
+  /// dropped.
   Future<bool> hasPermission() async {
     if (!_supported) return false;
     if (!Platform.isAndroid) return true;
@@ -103,15 +88,9 @@ class NotificationService {
     }
   }
 
-  /// Requests POST_NOTIFICATIONS permission on Android 13+, reporting whether
-  /// the request was permanently denied so the caller can route the user to
-  /// the app-settings screen.
-  ///
-  /// On Android 13+ the system permission dialog only appears the first time
-  /// (or two). After the user dismisses/denies it, further requests resolve
-  /// immediately to [NotifPermission.permanentlyDenied] without showing
-  /// anything — the user must re-enable it from the app's settings page via
-  /// [openSettings].
+  /// Requests POST_NOTIFICATIONS (Android 13+). After a denial or two the
+  /// system stops showing the dialog and answers
+  /// [NotifPermission.permanentlyDenied] at once.
   Future<NotifPermission> ensurePermission() async {
     if (!_supported) return NotifPermission.unsupported;
     if (!Platform.isAndroid) return NotifPermission.granted;
@@ -126,15 +105,10 @@ class NotificationService {
     }
   }
 
-  /// Opens the system settings page for this app so the user can manually
-  /// grant notification permission after a permanent denial.
   Future<void> openSettings() => openAppSettings();
 
-  /// Whether the OS will currently deliver *exact* alarms. On Android 12+
-  /// (API 31+) exact alarms are gated behind a permission; if it isn't held,
-  /// scheduling with [AndroidScheduleMode.exactAllowWhileIdle] throws, so we
-  /// fall back to inexact instead of silently failing. With `USE_EXACT_ALARM`
-  /// in the manifest this returns true without any user action.
+  /// Android 12+ may withhold exact alarms, and scheduling one then throws.
+  /// Always true with `USE_EXACT_ALARM` in the manifest.
   Future<bool> _canScheduleExact() async {
     if (!Platform.isAndroid) return true;
     try {
@@ -146,11 +120,8 @@ class NotificationService {
     }
   }
 
-  /// Creates the channel matching the requested [sound]/[vibration] settings
-  /// and removes any stale reminder channels (including the legacy bare-id one)
-  /// so the user only ever sees a single "Daily Reminder" channel in system
-  /// settings. Each channel id always maps to identical settings, so deleting
-  /// and later recreating one is safe.
+  /// Creates the channel for these settings and removes the others, so only one
+  /// shows in the system settings.
   Future<void> _ensureChannel(
       {required bool sound, required bool vibration}) async {
     if (!Platform.isAndroid) return;
@@ -163,7 +134,7 @@ class NotificationService {
       id,
       _channelName,
       description: _channelDescription,
-      importance: Importance.high, // heads-up: pops at the top of the screen
+      importance: Importance.high, // heads-up
       playSound: sound,
       enableVibration: vibration,
     ));
@@ -197,7 +168,7 @@ class NotificationService {
         linux: const LinuxNotificationDetails(),
       );
 
-  /// Schedules one-shot notification [id] at [when] (any time zone).
+  /// [when] may be in any time zone.
   Future<void> _schedule({
     required int id,
     required String title,
@@ -220,11 +191,9 @@ class NotificationService {
     );
   }
 
-  /// Cancels any existing reminders and schedules one at [hour]:[minute] (local
-  /// time) for each of the next [reminderWindowDays] days. [sound] and
-  /// [vibration] control the reminder channel (both off = a silent heads-up).
-  /// Set [skipToday] when the streak was already extended today, so today's
-  /// reminder is left out. Returns false (and sets [lastError]) on failure.
+  /// Replaces the reminders with one at [hour]:[minute] local time for each of
+  /// the next [reminderWindowDays] days. Returns false and sets [lastError] on
+  /// failure.
   Future<bool> rescheduleReminder({
     required int hour,
     required int minute,
@@ -239,8 +208,7 @@ class NotificationService {
       await _cancelReminders();
       await _ensureChannel(sound: sound, vibration: vibration);
 
-      // Built per day from local components, so each one lands on the right
-      // wall-clock time across DST changes.
+      // Built from local components, so DST changes do not shift the time.
       final now = DateTime.now();
       for (var day = 0; day < reminderWindowDays; day++) {
         if (day == 0 && skipToday) continue;
@@ -271,9 +239,8 @@ class NotificationService {
     }
   }
 
-  /// Shows a notification now and schedules a second one a minute out through
-  /// the same path as the daily reminder, so the user can check on-device that
-  /// both delivery and scheduling work. Returns null on success, else the error.
+  /// Shows a notification now and schedules another a minute out, to test both
+  /// paths. Returns null on success, else the error.
   Future<String?> sendTestNotification({
     required String title,
     required String body,

@@ -4,18 +4,17 @@ import 'package:leerlus/models/occlusion_data.dart';
 import 'package:leerlus/screens/manage_content_screens/image_occlusion_selector_screen.dart';
 
 class OcclusionSection extends StatelessWidget {
-  /// Images that support occlusion for this question.
-  /// Empty means the section is hidden entirely.
+  /// Empty hides the section.
   final List<OcclusionImageEntry> images;
 
-  /// Occlusion data keyed by [OcclusionImageEntry.key].
+  /// Keyed by [OcclusionImageEntry.key].
   final Map<String, OcclusionData> occlusionDataByImage;
 
-  /// Called with the full updated map (empty map = clear all).
+  /// Called with the full map; an empty map clears all.
   final ValueChanged<Map<String, OcclusionData>> onChanged;
 
-  /// Shows the "first image only" warning: a flashcard side with occlusion
-  /// also has other image variants, which are shown without it.
+  /// Warns that a flashcard side has more attachments, which show without the
+  /// occlusion.
   final bool firstVariantOnlyWarning;
 
   const OcclusionSection({

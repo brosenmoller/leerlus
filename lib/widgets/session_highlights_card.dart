@@ -10,8 +10,7 @@ import 'package:leerlus/services/statistics_service.dart';
 import 'package:leerlus/utils/session_highlights.dart';
 import 'package:leerlus/widgets/effects/effects.dart';
 
-/// Gathers what the end screen shows. Call once, when the session is
-/// complete.
+/// Call once, when the session is complete.
 Future<SessionSummary> finishSessionSummary(SessionTracker tracker) async {
   final stats = StatisticsService();
   final recent =
@@ -19,8 +18,7 @@ Future<SessionSummary> finishSessionSummary(SessionTracker tracker) async {
   return SessionSummary.fromTracker(
     tracker,
     allTimeAnswered: stats.getTotalAnswered(),
-    // This session's answers are already in the daily counts; compare with
-    // what came before it.
+    // The daily counts already include this session, so it is subtracted.
     recent: (
       answered: max(0, recent.answered - tracker.answered),
       correct: max(0, recent.correct - tracker.correct),
@@ -28,8 +26,7 @@ Future<SessionSummary> finishSessionSummary(SessionTracker tracker) async {
   );
 }
 
-/// The achievement chips and one fun fact of a finished session. Empty below
-/// [EffectsLevel.lively]; at [EffectsLevel.full] the chips pop in one by one.
+/// Achievement chips and a fun fact. Empty below [EffectsLevel.lively].
 class SessionHighlightsCard extends StatefulWidget {
   final SessionSummary summary;
 
@@ -185,7 +182,7 @@ class _HighlightChip extends StatelessWidget {
   }
 }
 
-/// Scales its child in after [delay]; shows it as is when not [enabled].
+/// Scales its child in after [delay], when [enabled].
 class _PopIn extends StatelessWidget {
   final bool enabled;
   final Duration delay;
@@ -216,8 +213,8 @@ class _PopIn extends StatelessWidget {
   }
 }
 
-/// A full-screen confetti burst for a perfect session, at
-/// [EffectsLevel.full] only. Put it on top of the end screen's Stack.
+/// Confetti for a perfect session, at [EffectsLevel.full] only. Goes on top of
+/// the end screen's Stack.
 class SessionCelebration extends StatefulWidget {
   final SessionSummary? summary;
 
@@ -282,7 +279,7 @@ class _SessionCelebrationState extends State<SessionCelebration> {
   }
 }
 
-/// A number that counts up from 0 at [EffectsLevel.full], else shows as is.
+/// Counts up from 0, at [EffectsLevel.full] only.
 class CountUpText extends StatelessWidget {
   final int value;
   final String Function(int) format;

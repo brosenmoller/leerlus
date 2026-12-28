@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:leerlus/services/anki/anki_html.dart';
 
-/// One side of a card rendered from its template, as HTML.
+/// One side of a card, as HTML.
 class AnkiRendered {
   final String html;
 
-  /// The field named in a `{{type:Field}}` tag, if the side has one.
+  /// The field of a `{{type:Field}}` tag.
   final String? typeField;
 
   /// Whether that tag was `{{type:cloze:Field}}`.
@@ -15,8 +15,8 @@ class AnkiRendered {
   const AnkiRendered(this.html, {this.typeField, this.typeCloze = false});
 }
 
-/// Marks where `{{FrontSide}}` went on the answer side, so the front is not
-/// repeated on the back face.
+/// Marks `{{FrontSide}}` on the answer side, to leave the front out of the
+/// back.
 const _frontMarker = '\u0000front\u0000';
 final _answerDivider =
     RegExp(r'''<hr\s+id\s*=\s*["']?answer["']?\s*/?>''', caseSensitive: false);
@@ -24,23 +24,21 @@ final _tag = RegExp(r'\{\{(.+?)\}\}', dotAll: true);
 final _clozeConditional = RegExp(r'^c(\d+)$');
 final _furigana = RegExp(r' ?([^ >]+?)\[(.+?)\]');
 
-/// Renders Anki card templates: `{{Field}}`, `{{#Field}}`/`{{^Field}}`
-/// sections, `{{FrontSide}}` and the filters a plain-text card can use
-/// (`text`, `type`, `cloze`, `cloze-only`, `hint`, `furigana`, `kana`, `kanji`,
-/// `tts`). Unknown filters pass the value through; unknown fields are empty.
+/// Renders Anki card templates: fields, sections, `{{FrontSide}}` and the
+/// filters a plain-text card can use. Unknown filters pass the value through;
+/// unknown fields are empty.
 class AnkiCardRenderer {
   final Map<String, String> fields;
 
-  /// The card's cloze number (card ord + 1) for cloze note types.
+  /// Card ord + 1, for cloze note types.
   final int? clozeOrd;
 
   AnkiCardRenderer(this.fields, {this.clozeOrd});
 
   AnkiRendered question(String qfmt) => _render(qfmt, question: true);
 
-  /// The answer side with the front part removed: everything after
-  /// `<hr id=answer>` when the template has it, else the template minus
-  /// `{{FrontSide}}`.
+  /// The answer side without the front: what follows `<hr id=answer>`, or else
+  /// the template minus `{{FrontSide}}`.
   AnkiRendered answer(String afmt) {
     final rendered = _render(afmt, question: false);
     var html = rendered.html;
@@ -114,7 +112,7 @@ class AnkiCardRenderer {
       return '';
     }
     var value = _field(name) ?? '';
-    // Filters apply innermost (rightmost) first.
+    // Innermost (rightmost) filter first.
     for (final filter in filters.reversed) {
       value = _applyFilter(filter, value, question);
     }
@@ -134,8 +132,8 @@ class AnkiCardRenderer {
       case 'cloze-only':
         return clozeOrd == null ? '' : clozeAnswers(value, clozeOrd!).join(', ');
       case 'hint':
-        // A hint sits behind a "show hint" link in Anki; on a plain card it
-        // would give the answer away, so it is left out.
+        // Anki hides a hint behind a link; showing it would give the answer
+        // away.
         return '';
       case 'furigana':
         return value.replaceAllMapped(_furigana, (m) => '${m[1]}(${m[2]})');
@@ -185,7 +183,7 @@ List<_Node> _parseTemplate(String template) {
       stack.add((section, current));
       current = section.children;
     } else if (inner.startsWith('/')) {
-      // A stray closer is ignored, like Anki does with a broken template.
+      // Anki ignores a stray closer too.
       if (stack.isNotEmpty) current = stack.removeLast().$2;
     } else if (inner.startsWith('!') || inner.startsWith('=')) {
       // Comments and delimiter changes.
@@ -253,8 +251,7 @@ List<_ClozeSeg> _parseCloze(String text) {
   return root;
 }
 
-/// Moves everything after the first `::` in a deletion's own text into its
-/// hint.
+/// Moves everything after the first `::` into the deletion's hint.
 void _splitHint(_Cloze cloze) {
   for (var k = 0; k < cloze.children.length; k++) {
     final seg = cloze.children[k];
@@ -277,9 +274,8 @@ String _plain(_ClozeSeg seg) => switch (seg) {
       _Cloze(:final children) => children.map(_plain).join(),
     };
 
-/// Renders cloze [text] for deletion number [ord]: on the question side the
-/// deletion shows as `[...]` (or `[hint]`), on the answer side as `[answer]`.
-/// Other deletions show their text.
+/// Deletion [ord] shows as `[...]` or `[hint]` on the question side and as
+/// `[answer]` on the answer side. Other deletions show their text.
 String renderCloze(String text, int ord, {required bool question}) {
   String render(List<_ClozeSeg> segs) {
     final out = StringBuffer();
@@ -303,7 +299,7 @@ String renderCloze(String text, int ord, {required bool question}) {
   return render(_parseCloze(text));
 }
 
-/// The text of every deletion numbered [ord], in order.
+/// Every deletion numbered [ord], in order.
 List<String> clozeAnswers(String text, int ord) {
   final result = <String>[];
   void visit(List<_ClozeSeg> segs) {
@@ -323,7 +319,7 @@ List<String> clozeAnswers(String text, int ord) {
   return result;
 }
 
-/// The deletion numbers used in [text], ascending.
+/// Ascending.
 List<int> clozeNumbers(String text) {
   final numbers = <int>{};
   for (final m in _clozeOpen.allMatches(text)) {

@@ -14,20 +14,14 @@ IconData iconForMediaKind(MediaKind kind) => switch (kind) {
       MediaKind.video => Icons.movie_outlined,
     };
 
-/// A square tile standing in for one attachment.
-///
-/// Images show themselves; audio and video have no still to show, so they get a
-/// tinted icon tile carrying the filename — enough to tell two clips apart in
-/// the manage list.
+/// A square tile for one attachment. Audio and video get an icon with the
+/// filename.
 class MediaThumbnail extends StatelessWidget {
   final String path;
   final double size;
 
-  /// Smallest tile that still fits the icon plus two lines of filename. Below
-  /// this the label is dropped and the icon takes the whole tile: two lines of
-  /// `labelSmall` alone run to roughly 30dp, so squeezing them into a 32dp
-  /// row-leading tile overflows it — and at that scale the text is unreadable
-  /// anyway, with the basename already spelled out beside the tile.
+  /// Smallest tile that fits the icon and two lines of filename. Smaller ones
+  /// show the icon only.
   static const _minSizeForLabel = 72.0;
 
   const MediaThumbnail({super.key, required this.path, this.size = 100});
@@ -84,15 +78,8 @@ class MediaThumbnail extends StatelessWidget {
   }
 }
 
-/// Full view of a single attachment: the picture, or a player for a clip.
-///
-/// Deliberately a bare [Dialog] rather than an [AlertDialog]: AlertDialog wraps
-/// its column in an `IntrinsicWidth`, so the box sizes to what the content
-/// *would like* to be instead of to the window. That left the audio scrubber
-/// sharing a near-minimum-width dialog with two buttons and a timestamp, and
-/// boxed the video into a fraction of the screen. Here the size is stated
-/// outright and the padding kept thin, because the whole point of opening a
-/// preview is to see the attachment.
+/// Full view of an attachment. A bare [Dialog], since AlertDialog's
+/// `IntrinsicWidth` would size it to the content instead of the window.
 class MediaPreviewDialog extends StatelessWidget {
   final String path;
 
@@ -114,8 +101,7 @@ class MediaPreviewDialog extends StatelessWidget {
 
     final screen = MediaQuery.sizeOf(context);
     final width = math.min(screen.width - 24, 1000.0);
-    // Header row plus the body padding, held back so the media can never push
-    // the dialog past the window.
+    // Leaves room for the header and padding.
     final mediaMaxHeight = math.max(screen.height * 0.85 - 72, 120.0);
 
     return Dialog(

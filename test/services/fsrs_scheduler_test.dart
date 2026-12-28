@@ -15,9 +15,6 @@ import 'package:leerlus/services/review_log_service.dart';
 
 import 'fsrs_golden_vectors.dart';
 
-/// Tests for [FsrsScheduler], the adapter between Leerlus cards and the
-/// `fsrs` package: the SM-2 conversion, dual-writing the SM-2 fields, and the
-/// guarantees that make switching back safe.
 void main() {
   const day = Duration(days: 1);
   const scheduler = FsrsScheduler(FsrsSettings());
@@ -173,15 +170,14 @@ void main() {
       scheduler.answer(d, SrsQuality.good, now: t0.add(day * 20));
       final fsrsInterval = d.intervalSeconds;
 
-      // Back on SM-2: it continues from the FSRS interval and drops the now
-      // stale FSRS state.
+      // SM-2 continues from the FSRS interval and clears the FSRS state.
       d.updateAfterAnswer(SrsQuality.good, const SrsSettings());
       expect(d.hasFsrsState, isFalse);
       expect(d.streak, 5);
       expect(d.intervalSeconds, greaterThan(fsrsInterval));
       expect(d.isDue, isFalse);
 
-      // And on to FSRS again: converted afresh from the SM-2 fields.
+      // Back to FSRS: converted afresh from the SM-2 fields.
       final c = scheduler.toCard(d);
       expect(c.state, fsrs.State.review);
       expect(c.stability, closeTo(d.intervalSeconds / day.inSeconds, 1e-9));
@@ -200,8 +196,8 @@ void main() {
     );
     final d = UserQuestionData(questionId: 'q', lastReviewed: t0);
     custom.answer(d, SrsQuality.good, now: t0);
-    // No learning steps: Good graduates straight away, with w[2] as the
-    // initial stability, and the lower retention stretches the interval.
+    // Without learning steps Good graduates at once, with w[2] as stability;
+    // the lower retention stretches the interval.
     expect(d.fsrsState, fsrs.State.review.value);
     expect(d.stability, 5.0);
     expect(d.nextReview.difference(d.lastReviewed).inDays, greaterThan(5));
@@ -322,8 +318,7 @@ void main() {
   });
 }
 
-/// The fields of [UserQuestionData] before FSRS, read the way the adapter
-/// generated for it did (`user_question_data.g.dart` before field 9).
+/// [UserQuestionData] as it was before FSRS (up to field 8).
 class _PreFsrsCard {
   final int streak;
   final double easeFactor;

@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Carries per-image info into the occlusion section / selector.
+/// An image offered in the occlusion editor.
 class OcclusionImageEntry {
-  /// Stable key used in the occlusion data map.
-  /// 'front' or 'back' for flashcard sides; image path for variants.
+  /// 'front' or 'back' for flashcard sides, the image path for variants.
   final String key;
 
-  /// Human-readable label shown in the UI (e.g. 'Front', 'Back', 'Image 1').
   final String label;
 
-  /// Resolved image path passed to AppImage / the selector.
   final String imagePath;
 
   const OcclusionImageEntry({
@@ -22,17 +19,15 @@ class OcclusionImageEntry {
 enum HighlightShapeType { rect, circle }
 
 class HighlightShape {
-  /// For rect: top-left corner; for circle: top-left of bounding box.
-  /// Normalized 0.0–1.0 relative to image dimensions.
+  /// Top-left of the (bounding) box, normalized to 0 to 1.
   final Offset p1;
 
-  /// For rect: bottom-right corner; for circle: bottom-right of bounding box.
-  /// Normalized 0.0–1.0 relative to image dimensions.
+  /// Bottom-right of the (bounding) box, normalized to 0 to 1.
   final Offset p2;
 
   final HighlightShapeType type;
 
-  /// ARGB color value (e.g. Colors.red.value).
+  /// ARGB
   final int colorValue;
 
   const HighlightShape({
@@ -70,10 +65,10 @@ class HighlightShape {
 }
 
 class OcclusionData {
-  /// List of polygons. Each polygon is a list of normalized (0.0–1.0) points.
+  /// Polygons in normalized (0 to 1) coordinates.
   final List<List<Offset>> hiddenAreas;
 
-  /// Highlight shapes drawn on top of the image (always visible).
+  /// Drawn on top of the image, always visible.
   final List<HighlightShape> highlights;
 
   const OcclusionData({
