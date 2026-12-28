@@ -916,7 +916,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get importUpdateExistingSubtitle =>
-      'Overschrijf items die al in je bibliotheek staan met de versie uit dit bestand. Je voortgang blijft behouden.';
+      'Overschrijf items die al in je bibliotheek staan met de versie uit dit bestand. Je voortgang en mapindeling blijven behouden.';
 
   @override
   String get importInProgress => 'Bezig met importeren…';

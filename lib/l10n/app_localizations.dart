@@ -1433,7 +1433,7 @@ abstract class AppLocalizations {
   /// No description provided for @importUpdateExistingSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Overwrite items already in your library with the version from this file. Your study progress is kept.'**
+  /// **'Overwrite items already in your library with the version from this file. Your study progress and folder layout are kept.'**
   String get importUpdateExistingSubtitle;
 
   /// No description provided for @importInProgress.

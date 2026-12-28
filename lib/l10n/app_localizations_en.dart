@@ -911,7 +911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importUpdateExistingSubtitle =>
-      'Overwrite items already in your library with the version from this file. Your study progress is kept.';
+      'Overwrite items already in your library with the version from this file. Your study progress and folder layout are kept.';
 
   @override
   String get importInProgress => 'Importing…';

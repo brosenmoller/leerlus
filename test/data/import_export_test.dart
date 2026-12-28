@@ -369,6 +369,87 @@ void main() {
     });
   });
 
+  group('import keeps the layout of the library', () {
+    Future<void> addFolder(AppDatabase db, String id, [String? parent]) =>
+        db.insertFolder(FoldersCompanion(
+            id: Value(id), title: Value(id), parentFolderId: Value(parent)));
+    Future<void> addQuiz(AppDatabase db, String id, String? folder) =>
+        db.insertQuiz(QuizzesCompanion(
+            id: Value(id), title: Value(id), folderId: Value(folder)));
+    Future<String?> parentOf(String id) async =>
+        (await target.getFolderById(id))!.parentFolderId;
+    Future<String?> folderOf(String id) async =>
+        (await target.getQuizById(id))!.folderId;
+    Future<ImportResult> import({bool update = true}) async =>
+        target.importFromJson(await source.exportToJsonMap(),
+            updateExisting: update);
+
+    // Pack: a > b > quiz, imported into a library with a folder "mine".
+    setUp(() async {
+      await addFolder(source, 'a');
+      await addFolder(source, 'b', 'a');
+      await addQuiz(source, 'quiz', 'b');
+      await import();
+      await addFolder(target, 'mine');
+    });
+
+    for (final update in [true, false]) {
+      test('moved items stay put (update: $update)', () async {
+        await target.moveFolderToParent('b', 'mine');
+        await target.moveQuizToFolder('quiz', 'a');
+        await source.updateQuiz(const QuizzesCompanion(
+            id: Value('quiz'), title: Value('New'), folderId: Value('b')));
+
+        await import(update: update);
+
+        expect(await parentOf('b'), 'mine');
+        expect(await folderOf('quiz'), 'a');
+        expect((await target.getQuizById('quiz'))!.title,
+            update ? 'New' : 'quiz');
+      });
+    }
+
+    test('a quiz moved to the root stays there', () async {
+      await target.moveQuizToFolder('quiz', null);
+      await import();
+      expect(await folderOf('quiz'), isNull);
+    });
+
+    test('an inverted hierarchy does not become a loop', () async {
+      await target.moveFolderToParent('b', null);
+      await target.moveFolderToParent('a', 'b');
+      await import();
+      expect(await parentOf('b'), isNull);
+      expect(await parentOf('a'), 'b');
+    });
+
+    test('new items follow a moved pack folder', () async {
+      await target.moveFolderToParent('b', 'mine');
+      await addFolder(source, 'c', 'b');
+      await addQuiz(source, 'quiz-2', 'b');
+      await import();
+      expect(await parentOf('b'), 'mine');
+      expect(await parentOf('c'), 'b');
+      expect(await folderOf('quiz-2'), 'b');
+    });
+
+    test('a deleted wrapper only returns when it gets new content', () async {
+      await target.moveFolderToParent('b', 'mine');
+      await target.deleteFolder('a');
+
+      final result = await import();
+      expect(result.inserted, 0);
+      expect(await target.getFolderById('a'), isNull);
+      expect(await parentOf('b'), 'mine');
+
+      await addQuiz(source, 'quiz-2', 'a');
+      await import();
+      expect(await parentOf('a'), isNull);
+      expect(await folderOf('quiz-2'), 'a');
+      expect(await parentOf('b'), 'mine');
+    });
+  });
+
   test('a selection export carries folder subtrees and loose quizzes',
       () async {
     await source.insertFolder(

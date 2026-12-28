@@ -368,6 +368,10 @@ class AppDatabase extends _$AppDatabase {
   /// the incoming version instead — this is how a corrected pack is delivered.
   /// The ids stay the same, so the SRS history (keyed by question id in Hive)
   /// survives; nothing on this path touches user data.
+  ///
+  /// An existing folder or quiz always stays where it is in this library, in
+  /// both modes: the user may have moved it, and putting it back could also
+  /// close a loop of folders. Only newly inserted items are placed by the file.
   Future<ImportResult> importFromJson(
     Map<String, dynamic> data, {
     bool updateExisting = false,
@@ -436,6 +440,9 @@ class AppDatabase extends _$AppDatabase {
       // 2 — Folders
       if (data.containsKey('folders')) {
         final foldersRaw = data['folders'] as List;
+        final insertedFolderIds = <String>{};
+        final emptyWrappers =
+            await _foldersLeftEmptyByImport(foldersRaw, quizzesRaw);
         // First pass: insert all folders without parent
         for (final f in foldersRaw) {
           final importedId = f['id'] as String;
@@ -446,8 +453,8 @@ class AppDatabase extends _$AppDatabase {
             if (updateExisting) {
               await updateFolder(FoldersCompanion(
                 id: Value(existing.id),
-                // Re-parenting is the second pass' job (below), same as for
-                // freshly inserted folders.
+                // Stays where the user has it; the second pass (below) only
+                // places freshly inserted folders.
                 parentFolderId: Value(existing.parentFolderId),
                 title: Value(f['title'] as String),
                 imagePath: Value(f['imagePath'] as String?),
@@ -460,6 +467,7 @@ class AppDatabase extends _$AppDatabase {
             }
             continue;
           }
+          if (emptyWrappers.contains(importedId)) continue;
 
           final newId = await insertFolder(FoldersCompanion(
             id: Value(importedId),
@@ -467,11 +475,13 @@ class AppDatabase extends _$AppDatabase {
             imagePath: Value(f['imagePath'] as String?),
           ));
           folderIdMap[importedId] = newId;
+          insertedFolderIds.add(importedId);
           await clearTombstone(importedId, 'folder');
           inserted++;
         }
-        // Second pass: set parent_folder_id
+        // Second pass: set parent_folder_id of the new folders
         for (final f in foldersRaw) {
+          if (!insertedFolderIds.contains(f['id'])) continue;
           final parentIdStr = f['parentFolderId'] as String?;
           if (parentIdStr != null) {
             final newId = folderIdMap[f['id'] as String]!;
@@ -524,9 +534,8 @@ class AppDatabase extends _$AppDatabase {
           if (updateExisting) {
             await updateQuiz(QuizzesCompanion(
               id: Value(existing.id),
-              // Keep the quiz where it is when the imported folder isn't part
-              // of this file (targetFolderId unresolved).
-              folderId: Value(targetFolderId ?? existing.folderId),
+              // Stays where the user has it, the root (null) included.
+              folderId: Value(existing.folderId),
               title: Value(quiz['title'] as String),
               imagePath: Value(quiz['imagePath'] as String?),
               languageCode: Value(quiz['languageCode'] as String?),
@@ -568,6 +577,48 @@ class AppDatabase extends _$AppDatabase {
     });
 
     return ImportResult(inserted: inserted, updated: updated);
+  }
+
+  /// Ids of the file's folders that are not in the library and would come out
+  /// empty: they hold content in the file, but all of it already exists here
+  /// and stays where it is. Typically a wrapper folder the user deleted after
+  /// moving its contents out. A folder that is empty in the file itself is not
+  /// included.
+  Future<Set<String>> _foldersLeftEmptyByImport(
+      List<dynamic> foldersRaw, List<dynamic> quizzesRaw) async {
+    final newFolderIds = <String>{};
+    final childFolderIds = <String, List<String>>{};
+    for (final f in foldersRaw) {
+      final id = f['id'] as String;
+      if (await getFolderById(id) == null) newFolderIds.add(id);
+      final parentId = f['parentFolderId'] as String?;
+      if (parentId != null) (childFolderIds[parentId] ??= []).add(id);
+    }
+
+    final withQuizzes = <String>{};
+    final withNewQuizzes = <String>{};
+    for (final q in quizzesRaw) {
+      final folderId = q['folderId'] as String?;
+      if (folderId == null) continue;
+      withQuizzes.add(folderId);
+      if (await getQuizById(q['id'] as String) == null) {
+        withNewQuizzes.add(folderId);
+      }
+    }
+
+    // [seen] guards against a malformed file whose folders form a loop.
+    bool isNeeded(String id, Set<String> seen) {
+      if (!newFolderIds.contains(id) || !seen.add(id)) return false;
+      if (withNewQuizzes.contains(id)) return true;
+      final children = childFolderIds[id] ?? const <String>[];
+      if (children.isEmpty) return !withQuizzes.contains(id);
+      return children.any((child) => isNeeded(child, seen));
+    }
+
+    return {
+      for (final id in newFolderIds)
+        if (!isNeeded(id, {})) id,
+    };
   }
 
   /// Appends the questions of an update-mode import that the existing quiz
