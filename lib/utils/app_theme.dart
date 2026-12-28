@@ -46,5 +46,13 @@ ThemeData buildDarkTheme() {
     colorScheme: scheme,
     useMaterial3: true,
     pageTransitionsTheme: _pageTransitions(),
+    // Material 3 inverts snackbars, which makes them near white here. A lifted
+    // grey still stands out from the page without glaring.
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: scheme.surfaceBright,
+      contentTextStyle: TextStyle(color: scheme.onSurface, fontSize: 14),
+      actionTextColor: scheme.primary,
+      closeIconColor: scheme.onSurfaceVariant,
+    ),
   );
 }

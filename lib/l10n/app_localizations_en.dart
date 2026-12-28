@@ -2613,9 +2613,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get srsCardSuspended => 'Card suspended';
 
   @override
-  String get srsCardUnsuspended => 'Card unsuspended';
-
-  @override
   String get srsEditQuestion => 'Edit question';
 
   @override
@@ -2640,6 +2637,45 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get srsSuspendedHint =>
       'Never due until you unsuspend them. Their schedule is kept.';
+
+  @override
+  String get srsSuspendSelected => 'Suspend';
+
+  @override
+  String get srsUnsuspendSelected => 'Unsuspend';
+
+  @override
+  String srsNCardsSuspended(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards suspended',
+      one: 'Card suspended',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsNCardsUnsuspended(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cards unsuspended',
+      one: 'Card unsuspended',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsNLapsesReset(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lapse counts reset',
+      one: 'Lapse count reset',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get srsLeechTag => 'leech';

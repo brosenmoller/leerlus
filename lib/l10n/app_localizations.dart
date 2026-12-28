@@ -4076,12 +4076,6 @@ abstract class AppLocalizations {
   /// **'Card suspended'**
   String get srsCardSuspended;
 
-  /// No description provided for @srsCardUnsuspended.
-  ///
-  /// In en, this message translates to:
-  /// **'Card unsuspended'**
-  String get srsCardUnsuspended;
-
   /// No description provided for @srsEditQuestion.
   ///
   /// In en, this message translates to:
@@ -4129,6 +4123,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Never due until you unsuspend them. Their schedule is kept.'**
   String get srsSuspendedHint;
+
+  /// No description provided for @srsSuspendSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspend'**
+  String get srsSuspendSelected;
+
+  /// No description provided for @srsUnsuspendSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsuspend'**
+  String get srsUnsuspendSelected;
+
+  /// No description provided for @srsNCardsSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Card suspended} other{{count} cards suspended}}'**
+  String srsNCardsSuspended(int count);
+
+  /// No description provided for @srsNCardsUnsuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Card unsuspended} other{{count} cards unsuspended}}'**
+  String srsNCardsUnsuspended(int count);
+
+  /// No description provided for @srsNLapsesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Lapse count reset} other{{count} lapse counts reset}}'**
+  String srsNLapsesReset(int count);
 
   /// No description provided for @srsLeechTag.
   ///

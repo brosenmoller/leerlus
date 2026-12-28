@@ -137,6 +137,23 @@ void main() {
       await settings.setLeechThreshold(0);
       expect(srs.leeches(), isEmpty);
     });
+
+    test('a bulk reset can be taken back, keeping newer lapses', () async {
+      final d = await enroll('c1');
+      d.lapses = 3;
+      await box().put('c1', d);
+      await enroll('c2');
+
+      final cleared = await srs.resetLapsesAll(['c1', 'c2', 'missing']);
+      expect(cleared, {'c1': 3});
+      expect(box().get('c1')!.lapses, 0);
+
+      final again = box().get('c1')!..lapses = 1;
+      await box().put('c1', again);
+      await srs.restoreLapses(cleared);
+      expect(box().get('c1')!.lapses, 4);
+      expect(box().get('c2')!.lapses, 0);
+    });
   });
 
   group('suspend', () {
@@ -152,6 +169,23 @@ void main() {
       await srs.setSuspended('c1', false);
       expect(box().get('c1')!.nextReview, next);
       expect(srs.suspendedCards(), isEmpty);
+    });
+
+    test('in bulk keeps every schedule and notifies once', () async {
+      final next = DateTime(2026, 1, 1);
+      for (final id in ['c1', 'c2']) {
+        final d = await enroll(id);
+        d.nextReview = next;
+        await box().put(id, d);
+      }
+      final revision = srs.enrollmentRevision.value;
+      await srs.setSuspendedAll(['c1', 'c2'], true);
+      expect(srs.enrollmentRevision.value, revision + 1);
+      expect(srs.suspendedCards().length, 2);
+      await srs.setSuspendedAll(['c1', 'c2'], false);
+      expect(srs.suspendedCards(), isEmpty);
+      expect(box().get('c1')!.nextReview, next);
+      expect(box().get('c2')!.nextReview, next);
     });
 
     test('a suspended queued card is not released', () async {

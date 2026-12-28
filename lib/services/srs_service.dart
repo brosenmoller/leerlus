@@ -373,15 +373,25 @@ class SrsService {
 
   /// Suspends or unsuspends [questionId]. A suspended card is never due and
   /// keeps its schedule, so unsuspending makes it due on its old date.
-  Future<void> setSuspended(String questionId, bool value) async {
-    final data = _box.get(questionId) ??
-        UserQuestionData(
-          questionId: questionId,
-          easeFactor: SettingsService().srsSettings.initialEase,
-        );
-    data.suspended = value;
-    data.suspendedChangedAt = DateTime.now();
-    await _box.put(questionId, data);
+  Future<void> setSuspended(String questionId, bool value) =>
+      setSuspendedAll([questionId], value);
+
+  /// [setSuspended] for several cards in one write and one notification.
+  Future<void> setSuspendedAll(Iterable<String> questionIds, bool value) async {
+    final now = DateTime.now();
+    final changed = <String, UserQuestionData>{};
+    for (final id in questionIds) {
+      final data = _box.get(id) ??
+          UserQuestionData(
+            questionId: id,
+            easeFactor: SettingsService().srsSettings.initialEase,
+          );
+      data.suspended = value;
+      data.suspendedChangedAt = now;
+      changed[id] = data;
+    }
+    if (changed.isEmpty) return;
+    await _box.putAll(changed);
     enrollmentRevision.value++;
   }
 
@@ -422,11 +432,39 @@ class SrsService {
   /// Clears the lapse count, e.g. after the card was rewritten. Does not touch
   /// the schedule or [UserQuestionData.lastReviewed], so a sync merge can
   /// bring the old count back from a peer whose schedule wins.
-  Future<void> resetLapses(String questionId) async {
-    final data = _box.get(questionId);
-    if (data == null) return;
-    data.lapses = 0;
-    await _box.put(questionId, data);
+  Future<void> resetLapses(String questionId) => resetLapsesAll([questionId]);
+
+  /// [resetLapses] for several cards in one write and one notification.
+  /// Returns the counts it cleared, for [restoreLapses]; cards that had none
+  /// are left out.
+  Future<Map<String, int>> resetLapsesAll(Iterable<String> questionIds) async {
+    final cleared = <String, int>{};
+    final changed = <String, UserQuestionData>{};
+    for (final id in questionIds) {
+      final data = _box.get(id);
+      if (data == null || data.lapses == 0) continue;
+      cleared[id] = data.lapses;
+      data.lapses = 0;
+      changed[id] = data;
+    }
+    if (changed.isEmpty) return cleared;
+    await _box.putAll(changed);
+    enrollmentRevision.value++;
+    return cleared;
+  }
+
+  /// Takes back a [resetLapsesAll]. Adds to the current count, so a lapse
+  /// made since the reset is kept.
+  Future<void> restoreLapses(Map<String, int> counts) async {
+    final changed = <String, UserQuestionData>{};
+    counts.forEach((id, count) {
+      final data = _box.get(id);
+      if (data == null) return;
+      data.lapses += count;
+      changed[id] = data;
+    });
+    if (changed.isEmpty) return;
+    await _box.putAll(changed);
     enrollmentRevision.value++;
   }
 

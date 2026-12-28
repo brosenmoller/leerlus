@@ -2629,9 +2629,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get srsCardSuspended => 'Kaart gepauzeerd';
 
   @override
-  String get srsCardUnsuspended => 'Pauze opgeheven';
-
-  @override
   String get srsEditQuestion => 'Vraag bewerken';
 
   @override
@@ -2656,6 +2653,45 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get srsSuspendedHint =>
       'Nooit aan de beurt tot je de pauze opheft. Hun planning blijft bewaard.';
+
+  @override
+  String get srsSuspendSelected => 'Pauzeren';
+
+  @override
+  String get srsUnsuspendSelected => 'Pauze opheffen';
+
+  @override
+  String srsNCardsSuspended(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kaarten gepauzeerd',
+      one: 'Kaart gepauzeerd',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsNCardsUnsuspended(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pauze van $count kaarten opgeheven',
+      one: 'Pauze opgeheven',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String srsNLapsesReset(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Aantal keer vergeten gewist voor $count kaarten',
+      one: 'Aantal keer vergeten gewist',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get srsLeechTag => 'lastig';

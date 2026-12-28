@@ -21,7 +21,9 @@ class ProblemCardsScreen extends StatefulWidget {
   State<ProblemCardsScreen> createState() => _ProblemCardsScreenState();
 }
 
-enum _CardAction { edit, suspend, unsuspend, resetLapses }
+enum _CardAction { edit, suspend, unsuspend, resetLapses, delete }
+
+enum _BulkMenuAction { suspend, unsuspend, resetLapses, delete }
 
 class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
   final SrsService _srs = SrsService();
@@ -29,6 +31,8 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
   final _searchFocusNode = FocusNode();
   bool _searching = false;
   String _query = '';
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
 
   @override
   void initState() {
@@ -65,6 +69,115 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     });
   }
 
+  // ── Selection ─────────────────────────────────────────────────────────────
+
+  void _toggleSelection(String id) {
+    setState(() {
+      _selectionMode = true;
+      if (!_selectedIds.remove(id)) _selectedIds.add(id);
+      // Deselecting the last card leaves selection mode, like the questions list.
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  void _exitSelection() {
+    if (!mounted) return;
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
+
+  /// Selects every card in [visible], or clears them when they already are.
+  void _toggleAll(List<UserQuestionData> visible) {
+    final ids = visible.map((d) => d.questionId).toSet();
+    setState(() {
+      if (ids.every(_selectedIds.contains)) {
+        _selectedIds.removeAll(ids);
+      } else {
+        _selectedIds.addAll(ids);
+      }
+    });
+  }
+
+  // ── Actions ───────────────────────────────────────────────────────────────
+  // Shared by the tile menus and the selection bar.
+
+  void _showUndoSnackBar(
+      ScaffoldMessengerState messenger, String text, VoidCallback onUndo) {
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      // A snackbar with an action persists by default; this one is a
+      // short-lived offer, so let it time out.
+      persist: false,
+      content: Text(text),
+      action: SnackBarAction(
+        label: AppLocalizations.of(context).undo,
+        onPressed: onUndo,
+      ),
+    ));
+  }
+
+  Future<void> _setSuspended(List<String> ids, bool suspend) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    await _srs.setSuspendedAll(ids, suspend);
+    if (!mounted) return;
+    _showUndoSnackBar(
+      messenger,
+      suspend
+          ? l10n.srsNCardsSuspended(ids.length)
+          : l10n.srsNCardsUnsuspended(ids.length),
+      () => _srs.setSuspendedAll(ids, !suspend),
+    );
+  }
+
+  Future<void> _resetLapses(List<String> ids) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final cleared = await _srs.resetLapsesAll(ids);
+    if (!mounted || cleared.isEmpty) return;
+    _showUndoSnackBar(
+      messenger,
+      l10n.srsNLapsesReset(cleared.length),
+      () => _srs.restoreLapses(cleared),
+    );
+  }
+
+  Future<void> _delete(List<String> ids) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.deleteNQuestionsTitle(ids.length)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    // An undo still on screen could bring back SRS data of a deleted card.
+    messenger.hideCurrentSnackBar();
+    for (final id in ids) {
+      await widget.db.deleteQuestion(id);
+      await _srs.deleteUserData(id);
+    }
+    await QuestionService().refresh();
+    if (!mounted) return;
+    _exitSelection();
+    messenger.showSnackBar(
+        SnackBar(content: Text(l10n.deleteNQuestionsDone(ids.length))));
+  }
+
   bool _matches(UserQuestionData data, String query) {
     if (query.isEmpty) return true;
     final question = QuestionService().getQuestion(data.questionId);
@@ -79,8 +192,6 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
   }
 
   Future<void> _onAction(_CardAction action, UserQuestionData data) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     switch (action) {
       case _CardAction.edit:
         final quiz = quizOfQuestion(data.questionId);
@@ -100,22 +211,11 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
         _refresh();
       case _CardAction.suspend:
       case _CardAction.unsuspend:
-        final suspend = action == _CardAction.suspend;
-        await _srs.setSuspended(data.questionId, suspend);
-        messenger.hideCurrentSnackBar();
-        messenger.showSnackBar(SnackBar(
-          // A snackbar with an action persists by default; this one is a
-          // short-lived offer, so let it time out.
-          persist: false,
-          content:
-              Text(suspend ? l10n.srsCardSuspended : l10n.srsCardUnsuspended),
-          action: SnackBarAction(
-            label: l10n.undo,
-            onPressed: () => _srs.setSuspended(data.questionId, !suspend),
-          ),
-        ));
+        await _setSuspended([data.questionId], action == _CardAction.suspend);
       case _CardAction.resetLapses:
-        await _srs.resetLapses(data.questionId);
+        await _resetLapses([data.questionId]);
+      case _CardAction.delete:
+        await _delete([data.questionId]);
     }
   }
 
@@ -130,9 +230,23 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     final suspended = allSuspended.where((d) => _matches(d, query)).toList();
     final leeches = allLeeches.where((d) => _matches(d, query)).toList();
 
+    // Drop selected cards that are no longer listed (unleeched, or changed by
+    // a sync), and the mode itself once there is nothing left to select.
+    final visibleIds = {
+      for (final d in leeches) d.questionId,
+      for (final d in suspended) d.questionId,
+    };
+    _selectedIds.retainAll(visibleIds);
+    if (visibleIds.isEmpty) _selectionMode = false;
+
     return ScreenShortcuts(
-      onSearch: hasCards ? _startSearch : null,
-      onEscape: _searching ? _stopSearch : null,
+      onSearch: hasCards && !_selectionMode ? _startSearch : null,
+      // Selection can be started from search results, so it is left first.
+      onEscape: _selectionMode
+          ? _exitSelection
+          : _searching
+              ? _stopSearch
+              : null,
       child: _buildScaffold(l10n, leeches, suspended, hasCards),
     );
   }
@@ -142,12 +256,18 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
       return AppBar(
         title: Text(l10n.srsProblemCardsTitle),
         actions: [
-          if (hasCards)
+          if (hasCards) ...[
+            IconButton(
+              icon: const Icon(Icons.checklist),
+              tooltip: l10n.selectItems,
+              onPressed: () => setState(() => _selectionMode = true),
+            ),
             IconButton(
               icon: const Icon(Icons.search),
               tooltip: l10n.searchTooltip,
               onPressed: _startSearch,
             ),
+          ],
         ],
       );
     }
@@ -173,10 +293,81 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
     );
   }
 
+  AppBar _buildSelectionAppBar(
+      AppLocalizations l10n, List<UserQuestionData> visible) {
+    final selected =
+        visible.where((d) => _selectedIds.contains(d.questionId)).toList();
+    List<String> idsWhere(bool Function(UserQuestionData) test) =>
+        [for (final d in selected.where(test)) d.questionId];
+    // Each action only touches the cards it changes, so its undo reverts
+    // exactly those.
+    final toSuspend = idsWhere((d) => !d.suspended);
+    final toUnsuspend = idsWhere((d) => d.suspended);
+    final toReset = idsWhere((d) => d.lapses > 0);
+
+    return AppBar(
+      leading: IconButton(
+        icon: const Icon(Icons.close),
+        tooltip: l10n.cancel,
+        onPressed: _exitSelection,
+      ),
+      title: Text(l10n.nSelected(selected.length)),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.select_all),
+          tooltip: l10n.selectAll,
+          onPressed: () => _toggleAll(visible),
+        ),
+        PopupMenuButton<_BulkMenuAction>(
+          enabled: selected.isNotEmpty,
+          onSelected: (action) {
+            switch (action) {
+              case _BulkMenuAction.suspend:
+                _exitSelection();
+                _setSuspended(toSuspend, true);
+              case _BulkMenuAction.unsuspend:
+                _exitSelection();
+                _setSuspended(toUnsuspend, false);
+              case _BulkMenuAction.resetLapses:
+                _exitSelection();
+                _resetLapses(toReset);
+              case _BulkMenuAction.delete:
+                _delete([for (final d in selected) d.questionId]);
+            }
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(
+              value: _BulkMenuAction.suspend,
+              enabled: toSuspend.isNotEmpty,
+              child: Text(l10n.srsSuspendSelected),
+            ),
+            PopupMenuItem(
+              value: _BulkMenuAction.unsuspend,
+              enabled: toUnsuspend.isNotEmpty,
+              child: Text(l10n.srsUnsuspendSelected),
+            ),
+            PopupMenuItem(
+              value: _BulkMenuAction.resetLapses,
+              enabled: toReset.isNotEmpty,
+              child: Text(l10n.srsResetLapses),
+            ),
+            PopupMenuItem(
+              value: _BulkMenuAction.delete,
+              child:
+                  Text(l10n.delete, style: const TextStyle(color: Colors.red)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildScaffold(AppLocalizations l10n, List<UserQuestionData> leeches,
       List<UserQuestionData> suspended, bool hasCards) {
     return Scaffold(
-      appBar: _buildAppBar(l10n, hasCards),
+      appBar: _selectionMode
+          ? _buildSelectionAppBar(l10n, [...leeches, ...suspended])
+          : _buildAppBar(l10n, hasCards),
       body: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -222,15 +413,29 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
       if (data.lapses > 0) l10n.srsLapseCount(data.lapses),
     ].join(' · ');
 
+    final isSelected = _selectedIds.contains(data.questionId);
+    void toggle() => _toggleSelection(data.questionId);
+
     return ListTile(
-      leading: CircleAvatar(
-        backgroundColor:
-            data.suspended ? cs.surfaceContainerHighest : cs.errorContainer,
-        child: Icon(
-          data.suspended ? Icons.pause_rounded : Icons.bug_report_outlined,
-          color: data.suspended ? cs.onSurfaceVariant : cs.onErrorContainer,
-        ),
-      ),
+      key: ValueKey(data.questionId),
+      tileColor:
+          isSelected ? cs.primaryContainer.withValues(alpha: 0.45) : null,
+      onTap: _selectionMode ? toggle : null,
+      onLongPress: _selectionMode ? null : toggle,
+      leading: _selectionMode
+          ? Checkbox(value: isSelected, onChanged: (_) => toggle())
+          : CircleAvatar(
+              backgroundColor: data.suspended
+                  ? cs.surfaceContainerHighest
+                  : cs.errorContainer,
+              child: Icon(
+                data.suspended
+                    ? Icons.pause_rounded
+                    : Icons.bug_report_outlined,
+                color:
+                    data.suspended ? cs.onSurfaceVariant : cs.onErrorContainer,
+              ),
+            ),
       title: Text(
         _promptOf(question),
         maxLines: 2,
@@ -247,7 +452,7 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
           ],
         ],
       ),
-      trailing: PopupMenuButton<_CardAction>(
+      trailing: _selectionMode ? null : PopupMenuButton<_CardAction>(
         onSelected: (a) => _onAction(a, data),
         itemBuilder: (_) => [
           PopupMenuItem(
@@ -269,6 +474,10 @@ class _ProblemCardsScreenState extends State<ProblemCardsScreen> {
               value: _CardAction.resetLapses,
               child: Text(l10n.srsResetLapses),
             ),
+          PopupMenuItem(
+            value: _CardAction.delete,
+            child: Text(l10n.delete, style: const TextStyle(color: Colors.red)),
+          ),
         ],
       ),
     );
