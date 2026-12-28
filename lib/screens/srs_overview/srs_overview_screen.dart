@@ -75,7 +75,6 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
         onStart: colorScheme.onError);
 
     final entries = computeSrsEntries(questionService, srsService);
-    final (leechCount, suspendedCount) = _problemCounts();
 
     // Order is randomized by SrsSessionScreen (see scrambleQuestions), which
     // also keeps chained flashcards apart, so no shuffle is needed here.
@@ -107,6 +106,7 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
             pinned: true,
             backgroundColor: header.bar,
             iconTheme: IconThemeData(color: header.foreground),
+            actions: [_buildMenu(header.foreground, l10n)],
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsets.fromLTRB(0, 0, 20, 16),
               title: CollapsibleAppBarTitle(
@@ -144,14 +144,6 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
           if (srsService.queuedCount > 0)
             SliverToBoxAdapter(
               child: _centered(child: _buildQueueRow(colorScheme, l10n)),
-            ),
-
-          if (leechCount + suspendedCount > 0)
-            SliverToBoxAdapter(
-              child: _centered(
-                child: _buildProblemRow(
-                    colorScheme, l10n, leechCount, suspendedCount),
-              ),
             ),
 
           if (entries.isEmpty)
@@ -217,40 +209,38 @@ class _SrsOverviewScreenState extends State<SrsOverviewScreen> {
         srsService.suspendedCards().length,
       );
 
-  /// Same quiet style as the queue row: a way in, not a call to action.
-  Widget _buildProblemRow(ColorScheme colorScheme, AppLocalizations l10n,
-      int leeches, int suspended) {
-    final style = Theme.of(context)
-        .textTheme
-        .bodySmall
-        ?.copyWith(color: colorScheme.outline);
-    final parts = [
-      if (leeches > 0) l10n.srsLeechCount(leeches),
-      if (suspended > 0) l10n.srsSuspendedCount(suspended),
-    ];
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => ProblemCardsScreen(db: widget.db)),
-        );
-        if (mounted) setState(() {});
+  /// Tucked in a menu because problem cards are rarely needed. The counts are
+  /// taken when it opens, not in [build], which runs every second.
+  Widget _buildMenu(Color iconColor, AppLocalizations l10n) {
+    return PopupMenuButton<void>(
+      iconColor: iconColor,
+      itemBuilder: (_) {
+        final (leeches, suspended) = _problemCounts();
+        final parts = [
+          if (leeches > 0) l10n.srsLeechCount(leeches),
+          if (suspended > 0) l10n.srsSuspendedCount(suspended),
+        ];
+        return [
+          PopupMenuItem<void>(
+            onTap: _openProblemCards,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.bug_report_outlined),
+              title: Text(l10n.srsProblemCardsTitle),
+              subtitle: parts.isEmpty ? null : Text(parts.join(' · ')),
+            ),
+          ),
+        ];
       },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Icon(Icons.bug_report_outlined,
-                size: 16, color: colorScheme.outline),
-            const SizedBox(width: 6),
-            Expanded(child: Text(parts.join(' · '), style: style)),
-            Icon(Icons.chevron_right, size: 18, color: colorScheme.outline),
-          ],
-        ),
-      ),
     );
+  }
+
+  Future<void> _openProblemCards() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ProblemCardsScreen(db: widget.db)),
+    );
+    if (mounted) setState(() {});
   }
 
   Widget _buildViewToggle(ColorScheme colorScheme, AppLocalizations l10n) {

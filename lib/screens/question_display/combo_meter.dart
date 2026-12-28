@@ -20,13 +20,24 @@ class ComboMeter extends StatefulWidget {
 }
 
 class _ComboMeterState extends State<ComboMeter> with TickerProviderStateMixin {
-  late final AnimationController _pop = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 380));
-  late final AnimationController _break = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 650));
+  late final AnimationController _pop;
+  late final AnimationController _break;
 
   /// The combo that just broke, shown while [_break] runs.
   int _broken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not lazily in the field: a meter that never animated would then first
+    // create them in dispose(), which throws in debug and cuts the cleanup of
+    // the whole question screen short. Its Scaffold stays registered for
+    // snackbars, and the next showSnackBar throws.
+    _pop = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 380));
+    _break = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 650));
+  }
 
   @override
   void didUpdateWidget(ComboMeter old) {

@@ -113,10 +113,15 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
   /// can never interleave.
   bool _busy = false;
 
+  /// True once the last card is done. Wrapping up can take seconds (Android
+  /// reschedules the daily reminders one by one), and until the end screen
+  /// opens the finished card must not stay up looking answerable.
+  bool _finishing = false;
+
   /// Takes back the newest step: the card returns to its earlier state and is
   /// shown again, unanswered.
   Future<void> _undo() async {
-    if (_busy || _undoStack.isEmpty) return;
+    if (_busy || _finishing || _undoStack.isEmpty) return;
     _busy = true;
     try {
       final step = _undoStack.removeLast();
@@ -187,6 +192,9 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    // Move on before showing the message, so a problem there can never leave
+    // the session stuck on a card that is already handled.
+    _nextQuestion(false, skipped: true);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(SnackBar(
       // A snackbar with an action persists by default; the app-bar undo
@@ -199,7 +207,10 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
           // Still in the session with this suspend the newest step: a full
           // undo, which also brings the card back. Otherwise (the session
           // ended) just unsuspend it.
-          if (mounted && _undoStack.isNotEmpty && _undoStack.last == step) {
+          if (mounted &&
+              !_finishing &&
+              _undoStack.isNotEmpty &&
+              _undoStack.last == step) {
             _undo();
           } else {
             _srsService.setSuspended(question.id, false);
@@ -207,7 +218,6 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
         },
       ),
     ));
-    _nextQuestion(false, skipped: true);
   }
 
   @override
@@ -226,8 +236,9 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
     if (wasCorrect && !skipped) correctAnswers++;
 
     if (currentIndex < _questions.length - 1) {
-      setState(() => currentIndex++);
+      if (mounted) setState(() => currentIndex++);
     } else {
+      if (mounted) setState(() => _finishing = true);
       final streakEvent = await StreakService().recordActivity();
       await StatisticsService().recordSessionComplete(true);
       final answered = _questions.length - _skippedIds.length;
@@ -277,6 +288,13 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       );
     }
 
+    if (_finishing) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     final question = _questions[currentIndex];
 
     final display = QuestionDisplayScreen(
@@ -291,6 +309,8 @@ class _SrsSessionScreenState extends State<SrsSessionScreen> {
       combo: _tracker.combo,
       onRevealed: (correct, elapsed) {
         _answerTime = elapsed;
+        // The suspend snackbar would cover the continue button.
+        _hideSnackBar();
         final feedback = _tracker.preview(correct);
         _effectsKey.currentState?.celebrate(feedback);
         return feedback;
