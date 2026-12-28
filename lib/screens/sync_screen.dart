@@ -8,6 +8,9 @@ import 'package:leerlus/models/sync_models.dart';
 import 'package:leerlus/services/sync_service.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+/// Keeps long messages from stretching a dialog across a wide window.
+const _dialogConstraints = BoxConstraints(minWidth: 280, maxWidth: 440);
+
 enum _SyncState { idle, requesting, syncing, done, error }
 
 class SyncScreen extends StatefulWidget {
@@ -157,6 +160,7 @@ class _SyncScreenState extends State<SyncScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
+        constraints: _dialogConstraints,
         title: Text(l10n.syncAcceptTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -217,6 +221,7 @@ class _SyncScreenState extends State<SyncScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateDlg) => AlertDialog(
+          constraints: _dialogConstraints,
           title: Text(l10n.syncTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -279,6 +284,7 @@ class _SyncScreenState extends State<SyncScreen> {
       final overrideConfirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
+          constraints: _dialogConstraints,
           title: Text(l10n.syncOverrideTitle(peer.deviceName)),
           content: Text(l10n.syncOverrideConfirm(peer.deviceName)),
           actions: [
