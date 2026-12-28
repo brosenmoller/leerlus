@@ -2,7 +2,7 @@ name: leerlus
 description: "A general purpose spaced repetition quiz app with many question types"
 publish_to: 'none'
 
-version: 4.3.0+6
+version: 4.4.0+7
 
 environment:
   sdk: ^3.11.0
