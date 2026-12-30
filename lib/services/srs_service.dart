@@ -426,7 +426,8 @@ class SrsService {
   // ── Forecast ──────────────────────────────────────────────────────────────
 
   /// Cards due on each of the next [days] calendar days, today first. Overdue
-  /// cards count as today; queued and suspended cards are left out.
+  /// cards count as today; queued and suspended cards are left out, external
+  /// quizzes are included.
   List<int> dueForecast(int days, {DateTime? now}) {
     final counts = List<int>.filled(days, 0);
     if (days <= 0) return counts;
@@ -515,9 +516,12 @@ class SrsService {
   }
 
   /// Leaves out external quizzes, whose schedule does not follow single
-  /// recalls.
+  /// recalls, and entries whose question no longer exists.
   List<UserQuestionData> getRecallUserData() =>
-      _box.values.where((d) => !_isExternal(d.questionId)).toList();
+      _box.values.where((d) {
+        final question = _questionService.getQuestion(d.questionId);
+        return question != null && question.answerType != AnswerType.external;
+      }).toList();
 
   Future<void> deleteUserData(String questionId) async {
     await _box.delete(questionId);

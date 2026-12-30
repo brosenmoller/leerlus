@@ -759,8 +759,8 @@ class _ForecastCardState extends State<_ForecastCard> {
             Text(
               [
                 l10n.statsForecastTomorrow(forecast[1]),
-                l10n.statsForecastWeek(sum(1, 8)),
-                l10n.statsForecastMonth(sum(1, 30)),
+                l10n.statsForecastWeek(sum(0, 7)),
+                l10n.statsForecastMonth(sum(0, 30)),
               ].join(' · '),
               style: TextStyle(
                   fontSize: 13, color: cs.onSurface.withValues(alpha: 0.8)),
@@ -787,6 +787,7 @@ class _MemoryCard extends StatelessWidget {
       logs: ReviewLogService().entries,
       scheduler: srs.fsrsScheduler,
     );
+    final dueNextWeek = srs.dueForecast(7).fold(0, (a, b) => a + b);
     final settings = SettingsService();
     String pct(double? v) => v == null ? '-' : '${(v * 100).round()}%';
 
@@ -808,7 +809,7 @@ class _MemoryCard extends StatelessWidget {
               _memoryChip(l10n.statsTrueRetention, pct(stats.trueRetention)),
               _memoryChip(
                   l10n.statsAvgRetrievability, pct(stats.averageRetrievability)),
-              _memoryChip(l10n.statsDueNextWeek, '${stats.dueNextWeek}'),
+              _memoryChip(l10n.statsDueNextWeek, '$dueNextWeek'),
             ]),
             if (settings.srsAlgorithm == SrsAlgorithm.fsrs) ...[
               const SizedBox(height: 8),

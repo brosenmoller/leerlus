@@ -269,8 +269,9 @@ void main() {
         );
     final stats = MemoryStats.compute(
       cards: [
-        sm2Card(interval: day * 10), // due now, retrievability 0.9
-        sm2Card(interval: day * 100), // not due this week
+        sm2Card(interval: day * 10), // retrievability 0.9
+        sm2Card(interval: day * 100),
+        sm2Card(interval: day)..suspended = true, // left out
         UserQuestionData(
             questionId: 'new', spacedRepetitionEnabled: true, nextReview: t0),
         UserQuestionData(
@@ -288,7 +289,6 @@ void main() {
     );
     expect(stats.reviewCount, 3);
     expect(stats.trueRetention, closeTo(2 / 3, 1e-9));
-    expect(stats.dueNextWeek, 2, reason: 'the due card and the new one');
     expect(stats.averageRetrievability, inExclusiveRange(0.9, 1.0));
   });
 

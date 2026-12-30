@@ -128,6 +128,11 @@ void main() {
     expect(srs.getUserData(ext).isDue, isTrue);
   });
 
+  test('the forecast includes external quizzes', () async {
+    await srs.setQuestionSrs(QuestionService().getQuestion('ext')!, true);
+    expect(srs.dueForecast(7).first, 1);
+  });
+
   test('memory statistics leave external quizzes out', () async {
     await srs.setQuestionSrs(QuestionService().getQuestion('ext')!, true);
     await srs.setQuestionSrs(QuestionService().getQuestion('card')!, true);

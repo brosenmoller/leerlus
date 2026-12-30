@@ -12,14 +12,10 @@ class MemoryStats {
   /// Mean predicted recall of studied cards. Null without studied cards.
   final double? averageRetrievability;
 
-  /// Includes overdue cards.
-  final int dueNextWeek;
-
   const MemoryStats({
     required this.trueRetention,
     required this.reviewCount,
     required this.averageRetrievability,
-    required this.dueNextWeek,
   });
 
   static MemoryStats compute({
@@ -38,12 +34,10 @@ class MemoryStats {
       if (e.quality != SrsQuality.again) passed++;
     }
 
-    final weekEnd = at.add(const Duration(days: 7));
-    var due = 0, rCount = 0;
+    var rCount = 0;
     var rSum = 0.0;
     for (final d in cards) {
-      if (!d.spacedRepetitionEnabled || d.queued) continue;
-      if (d.nextReview.isBefore(weekEnd)) due++;
+      if (!d.spacedRepetitionEnabled || d.queued || d.suspended) continue;
       final r = scheduler.retrievability(d, now: at);
       if (r != null) {
         rSum += r;
@@ -55,7 +49,6 @@ class MemoryStats {
       trueRetention: reviews == 0 ? null : passed / reviews,
       reviewCount: reviews,
       averageRetrievability: rCount == 0 ? null : rSum / rCount,
-      dueNextWeek: due,
     );
   }
 }
