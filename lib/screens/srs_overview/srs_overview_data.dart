@@ -27,8 +27,8 @@ class SrsFolderNode {
       quizEntries.fold<int>(0, (sum, e) => sum + e.allQuestions.length) +
       subfolders.fold<int>(0, (sum, s) => sum + s.totalCardsRecursive);
 
-  /// Soonest review in this folder and below. Null when every card is still
-  /// queued.
+  /// Soonest review in this folder and below. Null when every card is
+  /// queued or suspended.
   DateTime? get nextUpcomingRecursive {
     DateTime? best;
     for (final e in quizEntries) {
@@ -84,16 +84,19 @@ List<SrsQuizEntry> computeSrsEntries(
         ? null
         : dueDates.reduce((a, b) => a.isBefore(b) ? a : b);
 
-    // Queued cards have no review scheduled yet.
+    // Queued cards have no review scheduled yet, and a suspended card keeps a
+    // date on which it will not become due.
     final upcomingDates = questions
         .map(srsService.getUserData)
-        .where((d) => !d.queued)
+        .where((d) => !d.queued && !d.suspended)
         .map((d) => d.nextReview);
     final DateTime? nextUpcoming = upcomingDates.isEmpty
         ? null
         : upcomingDates.reduce((a, b) => a.isBefore(b) ? a : b);
-    final queuedCount =
-        questions.where((q) => srsService.getUserData(q).queued).length;
+    final queuedCount = questions
+        .map(srsService.getUserData)
+        .where((d) => d.queued && !d.suspended)
+        .length;
 
     final folderTitle = quiz.parentFolderId != null
         ? questionService.getFolder(quiz.parentFolderId!)?.title
@@ -117,7 +120,7 @@ List<SrsQuizEntry> computeSrsEntries(
     if (aDue && bDue) return a.oldestDue!.compareTo(b.oldestDue!);
     if (aDue) return -1;
     if (bDue) return 1;
-    // Fully queued quizzes go last.
+    // Quizzes with only queued or suspended cards go last.
     final aNext = a.nextUpcoming;
     final bNext = b.nextUpcoming;
     if (aNext == null || bNext == null) {

@@ -21,10 +21,10 @@ class SrsQuizEntry {
   final List<QuestionData> allQuestions;
   final DateTime? oldestDue;
 
-  /// Null when every card is still queued.
+  /// Null when every card is queued or suspended.
   final DateTime? nextUpcoming;
 
-  /// Cards in the new-question queue.
+  /// Cards in the new-question queue, without suspended ones.
   final int queuedCount;
 
   const SrsQuizEntry({

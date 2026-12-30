@@ -8,6 +8,7 @@ import 'package:hive/hive.dart';
 import 'package:leerlus/data/database/app_database.dart';
 import 'package:leerlus/models/answer_configs.dart';
 import 'package:leerlus/models/user_question_data.dart';
+import 'package:leerlus/screens/srs_overview/srs_overview_data.dart';
 import 'package:leerlus/services/question_service.dart';
 import 'package:leerlus/services/review_log_service.dart';
 import 'package:leerlus/services/settings_service.dart';
@@ -241,6 +242,34 @@ void main() {
       ));
       expect(box().get('c1')!.lapses, 4);
     });
+  });
+
+  test('the overview leaves suspended cards out of next and queued', () async {
+    Future<void> put(String id, DateTime next,
+            {bool queued = false, bool suspended = false}) =>
+        box().put(
+            id,
+            UserQuestionData(
+              questionId: id,
+              spacedRepetitionEnabled: true,
+              queued: queued,
+              suspended: suspended,
+              nextReview: next,
+            ));
+    final past = DateTime.now().subtract(const Duration(hours: 1));
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+
+    await put('c1', past, suspended: true);
+    await put('c2', past, queued: true, suspended: true);
+    var entry = computeSrsEntries(QuestionService(), srs).single;
+    expect(entry.dueQuestions, isEmpty);
+    expect(entry.nextUpcoming, isNull);
+    expect(entry.queuedCount, 0);
+
+    await put('c3', tomorrow);
+    entry = computeSrsEntries(QuestionService(), srs).single;
+    expect(entry.dueQuestions, isEmpty);
+    expect(entry.nextUpcoming, tomorrow);
   });
 
   test('dueForecast buckets by local day and skips queued and suspended',

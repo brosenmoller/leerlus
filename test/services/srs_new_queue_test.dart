@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
@@ -27,8 +28,27 @@ void main() {
     }
     await settings.init();
     await srs.init();
-    // The queue reads the quiz order from here; an empty library is fine.
+    // The queue skips entries whose question does not exist.
     db = AppDatabase.forTesting(NativeDatabase.memory());
+    final quizId = await db.insertQuiz(const QuizzesCompanion(
+      id: Value('quiz'),
+      title: Value('Quiz'),
+    ));
+    for (final id in [
+      for (var i = 0; i < 50; i++) 'q$i',
+      for (var i = 0; i < 6; i++) 'a$i',
+      for (var i = 0; i < 20; i++) 'b$i',
+    ]) {
+      await db.insertQuestionIntoQuiz(
+        question: QuestionsCompanion(
+          id: Value(id),
+          questionText: Value(id),
+          answerType: const Value('flashcard'),
+          answerConfig: const Value('{"frontText":"f","backText":"b"}'),
+        ),
+        quizId: quizId,
+      );
+    }
     await QuestionService().init(db);
   });
 
@@ -169,6 +189,26 @@ void main() {
     await srs.setQuestionSrs(question(queuedId), false);
     expect(stored(queuedId).queued, isFalse);
     expect(srs.queuedCount, 4);
+  });
+
+  test('entries of deleted questions are not counted or released', () async {
+    await settings.setSrsNewCardLimit(1);
+    UserQuestionData leftover(String id, {required bool queued}) =>
+        UserQuestionData(
+          questionId: id,
+          spacedRepetitionEnabled: true,
+          enrollmentChangedAt: DateTime(2026),
+          queued: queued,
+        );
+    await srs.upsertUserData(leftover('gone1', queued: true));
+    await srs.upsertUserData(leftover('gone2', queued: false));
+    expect(srs.queuedCount, 0);
+
+    await srs.setQuestionSrs(question('q0'), true);
+    expect(srs.queuedCount, 1);
+    expect(await srs.releaseNewCards(), 1);
+    expect(stored('q0').queued, isFalse);
+    expect(stored('gone1').queued, isTrue);
   });
 
   group('sync merge', () {

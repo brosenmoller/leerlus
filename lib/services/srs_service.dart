@@ -144,9 +144,17 @@ class SrsService {
   // ── New-question queue ────────────────────────────────────────────────────
 
   /// Enrolled cards still waiting in the new-question queue.
-  int get queuedCount => _box.values
-      .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
-      .length;
+  int get queuedCount => _box.values.where(_isWaiting).length;
+
+  bool _isWaiting(UserQuestionData d) =>
+      d.spacedRepetitionEnabled &&
+      d.queued &&
+      !d.suspended &&
+      _questionExists(d);
+
+  /// A sync can bring back the entry of a deleted question.
+  bool _questionExists(UserQuestionData d) =>
+      _questionService.getQuestion(d.questionId) != null;
 
   /// Moves queued never-studied cards into rotation and returns how many.
   ///
@@ -175,6 +183,7 @@ class SrsService {
                 !d.queued &&
                 !d.suspended &&
                 !d.hasProgress &&
+                _questionExists(d) &&
                 !_isExternal(d.questionId))
             .length;
         final budget = limit - settings.newCardsReleasedToday;
@@ -200,9 +209,7 @@ class SrsService {
 
   /// Oldest enrollment first; ties keep the quiz's question order.
   List<UserQuestionData> _queueInOrder() {
-    final queue = _box.values
-        .where((d) => d.spacedRepetitionEnabled && d.queued && !d.suspended)
-        .toList();
+    final queue = _box.values.where(_isWaiting).toList();
     if (queue.isEmpty) return queue;
 
     final position = <String, int>{};
